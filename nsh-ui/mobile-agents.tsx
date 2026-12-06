@@ -8,6 +8,8 @@ import { MOBILE, MobileEmpty, MobileSectionHeader, mobileInputStyle } from "./mo
 import {
   agentAge,
   agentGroupLabel,
+  agentCollapsedGroups,
+  toggleAgentGroup,
   agentModel,
   agentProviderName,
   agentStatusColor,
@@ -176,6 +178,26 @@ function SessionCard(props: { task: () => AgentTask; onOpen: () => void }) {
   );
 }
 
+function MobileGroupHeader(props: { group: () => { key: string; label: string; tasks: AgentTask[] } }) {
+  const collapsed = () => !!agentCollapsedGroups()[props.group().key];
+  return (
+    <Button
+      onPress={() => toggleAgentGroup(props.group().key)}
+      style={{ height: MOBILE.sectionBar, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
+      hoverStyle={{ backgroundColor: T.hover }}
+      focusVisibleStyle={focusRing}
+      accessibilityLabel={`${props.group().label}, ${props.group().tasks.length} sessions`}
+      accessibilityHint={collapsed() ? "Shows the group" : "Hides the group"}
+    >
+      <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={12} opacity={0.7} />
+      <Text style={{ flex: 1, color: T.subtle, fontSize: MOBILE.section, fontWeight: "700", fontFamily: T.ui }}>
+        {props.group().label.toUpperCase()}
+      </Text>
+      <Text style={{ color: T.faint, fontSize: MOBILE.micro, fontFamily: T.mono }}>{props.group().tasks.length}</Text>
+    </Button>
+  );
+}
+
 export function MobileAgents(props: { onOpen: (task: AgentTask) => void; onNewTask: () => void }) {
   const groups = () => mobileAgentGroups(query());
   return (
@@ -203,13 +225,15 @@ export function MobileAgents(props: { onOpen: (task: AgentTask) => void; onNewTa
             <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>New Agent Task</Text>
           </Button>
         </MobileEmpty>}>
-          <Each of={groups()} key={(group) => group.status}>
+          <Each of={groups()} key={(group) => group.key}>
             {(group) => (
               <View>
-                <MobileSectionHeader title={group().label} detail={String(group().tasks.length)} />
-                <Each of={group().tasks} key={(task: AgentTask) => task.id}>
-                  {(task) => <SessionCard task={task} onOpen={() => props.onOpen(task())} />}
-                </Each>
+                <MobileGroupHeader group={group} />
+                <If when={!agentCollapsedGroups()[group().key] || !!query().trim()}>
+                  <Each of={group().tasks} key={(task: AgentTask) => task.id}>
+                    {(task) => <SessionCard task={task} onOpen={() => props.onOpen(task())} />}
+                  </Each>
+                </If>
               </View>
             )}
           </Each>

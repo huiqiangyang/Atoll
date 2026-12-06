@@ -16,7 +16,9 @@ import {
   agentModel,
   agentStatusColor,
   agentTasks,
-  filterAgentGroups,
+  filterAgentTimeGroups,
+  agentCollapsedGroups,
+  toggleAgentGroup,
   agentUnread,
   archiveAgentTask,
   deleteAgentTask,
@@ -28,7 +30,6 @@ import {
 } from "../agent";
 import { activeAgentTask, openAgentHomeTab } from "../workbench";
 
-const collapsedGroups = signal<Record<string, boolean>>({ archived: true });
 const query = signal("");
 const renameTarget = signal<AgentTask | null>(null);
 const renameDraft = signal("");
@@ -238,10 +239,10 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
 }
 
 function GroupHeader(props: { label: () => string; count: () => number; group: () => string }) {
-  const collapsed = () => !!collapsedGroups()[props.group()];
+  const collapsed = () => !!agentCollapsedGroups()[props.group()];
   return (
     <Button
-      onPress={() => collapsedGroups.update((state) => ({ ...state, [props.group()]: !state[props.group()] }))}
+      onPress={() => toggleAgentGroup(props.group())}
       style={{
         height: 22,
         flexDirection: "row",
@@ -279,7 +280,7 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
 }
 
 export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTask?: () => void } = {}) {
-  const groups = () => filterAgentGroups(query());
+  const groups = () => filterAgentTimeGroups(query());
   const anySessions = () => Object.keys(agentTasks()).length > 0;
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
@@ -358,15 +359,15 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
               </If>
             </View>
           </If>
-          <Each of={groups()} key={(group) => group.status}>
+          <Each of={groups()} key={(group) => group.key}>
             {(group) => (
               <View>
                 <GroupHeader
                   label={() => group().label}
                   count={() => group().tasks.length}
-                  group={() => group().status}
+                  group={() => group().key}
                 />
-                <If when={!collapsedGroups()[group().status] || !!query().trim()}>
+                <If when={!agentCollapsedGroups()[group().key] || !!query().trim()}>
                   <Each of={group().tasks} key={(task) => task.id}>
                     {(task) => (
                       <SessionRow

@@ -28,6 +28,8 @@ import {
 } from "./git";
 import {
   agentGroupLabel,
+  filterAgentTimeGroups,
+  type AgentTimeGroup,
   agentTasks,
   filterAgentGroups,
   isAgentBusy,
@@ -215,8 +217,8 @@ export function mobileHistoryState(): { hasFilters: boolean; filterCount: number
 // Agents
 // ---------------------------------------------------------------------------
 
-export function mobileAgentGroups(query: string): AgentGroup[] {
-  return filterAgentGroups(query);
+export function mobileAgentGroups(query: string): AgentTimeGroup[] {
+  return filterAgentTimeGroups(query);
 }
 
 export function mobileSessionCount(): number {

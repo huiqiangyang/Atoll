@@ -654,6 +654,64 @@ export function filterAgentGroups(query: string): AgentGroup[] {
     .filter((group) => group.tasks.length > 0);
 }
 
+export type AgentTimeGroupKey = "today" | "yesterday" | "week" | "month" | "older" | "archived";
+export type AgentTimeGroup = { key: AgentTimeGroupKey; label: string; tasks: AgentTask[] };
+
+/** Collapse state is shared by the desktop and phone session lists. */
+export const agentCollapsedGroups = signal<Record<string, boolean>>({ archived: true, older: true });
+export function toggleAgentGroup(key: string): void {
+  agentCollapsedGroups.update((state) => ({ ...state, [key]: !state[key] }));
+}
+
+function startOfToday(now = new Date()): number {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
+/** The session list grouped by when the session last changed, newest first. */
+export function agentTimeGroups(): AgentTimeGroup[] {
+  const day = 24 * 60 * 60 * 1000;
+  const today = startOfToday();
+  const all = Object.values(agentTasks()).sort(byUpdated);
+  const buckets: Record<Exclude<AgentTimeGroupKey, "archived">, AgentTask[]> = {
+    today: [], yesterday: [], week: [], month: [], older: [],
+  };
+  for (const task of all) {
+    if (task.status === "archived") continue;
+    const at = task.updatedMs ?? task.createdMs ?? 0;
+    if (at >= today) buckets.today.push(task);
+    else if (at >= today - day) buckets.yesterday.push(task);
+    else if (at >= today - 7 * day) buckets.week.push(task);
+    else if (at >= today - 30 * day) buckets.month.push(task);
+    else buckets.older.push(task);
+  }
+  const groups: AgentTimeGroup[] = [
+    { key: "today", label: "Today", tasks: buckets.today },
+    { key: "yesterday", label: "Yesterday", tasks: buckets.yesterday },
+    { key: "week", label: "Previous 7 days", tasks: buckets.week },
+    { key: "month", label: "Previous 30 days", tasks: buckets.month },
+    { key: "older", label: "Older", tasks: buckets.older },
+  ].filter((group) => group.tasks.length > 0) as AgentTimeGroup[];
+  const archived = all.filter((task) => task.status === "archived");
+  if (archived.length) groups.push({ key: "archived", label: "Archived", tasks: archived });
+  return groups;
+}
+
+/** Time groups narrowed by the shared session search box. */
+export function filterAgentTimeGroups(query: string): AgentTimeGroup[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return agentTimeGroups();
+  return agentTimeGroups()
+    .map((group) => ({
+      ...group,
+      tasks: group.tasks.filter(
+        (task) =>
+          task.title.toLowerCase().includes(needle) ||
+          agentProviderName(task.provider).toLowerCase().includes(needle),
+      ),
+    }))
+    .filter((group) => group.tasks.length > 0);
+}
+
 /** "now", "3m", "2h", "5d". */
 export function agentAge(ms: number | null): string {
   if (!ms) return "";
