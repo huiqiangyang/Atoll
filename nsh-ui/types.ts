@@ -146,6 +146,11 @@ export interface AgentConfigOption {
   values: AgentConfigValue[];
 }
 
+export interface AgentQueued {
+  id: string;
+  prompt: { text: string; files: string[]; images: unknown[] };
+}
+
 export interface AgentInterrupted {
   reason: string;
   wasWaitingForInput?: boolean;
@@ -170,6 +175,7 @@ export interface AgentTask {
   createdMs: number | null;
   updatedMs: number | null;
   config: AgentConfigOption[];
+  queue?: AgentQueued[];
   usage: AgentUsage | null;
   interrupted?: AgentInterrupted | null;
   unread?: boolean;

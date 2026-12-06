@@ -3,8 +3,9 @@
 // answered, with the editor's width for long replies, tool output and diffs.
 import { Clipboard, List, Scroll, Text, View, effect, signal } from "nsh";
 import type { ListRef } from "nsh";
-import { Input } from "nsh/base";
+import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
+import { MenuItem } from "./ui-menu-item";
 import { M, T, disabled, focusRing } from "./theme";
 import type { AgentEntry, AgentQuestion, AgentTask } from "./types";
 import {
@@ -37,9 +38,11 @@ import {
   respondAgentPermission,
   removeAgentAttachment,
   sendAgentPrompt,
+  setAgentConfig,
   setAgentDraft,
   startAgentTask,
   stopAgentTask,
+  unqueueAgentPrompt,
 } from "./agent";
 import { project, projectName, relativePath, showNotice } from "./workbench";
 import { PathPickerHost, openPathPicker } from "./path-picker";
@@ -660,6 +663,58 @@ function TaskHeader(props: { task: () => AgentTask | undefined }) {
   );
 }
 
+function ConfigChip(props: { task: string; option: () => AgentTask["config"][number] }) {
+  const option = () => props.option();
+  const current = () => option().values.find((value) => value.value === option().current)?.name ?? option().current ?? option().name;
+  return (
+    <Menu
+      offset={4}
+      placement="top"
+      align="start"
+      popupStyle={{ minWidth: 220, padding: 4, borderRadius: M.islandRadius, borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.popup, boxShadow: T.shadowMenu }}
+      trigger={
+        <Button
+          style={{
+            height: 24,
+            paddingHorizontal: 8,
+            borderRadius: M.controlRadius,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ backgroundColor: T.hover }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel={`${option().name}: ${current()}`}
+        >
+          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>{option().name}</Text>
+          <Text style={{ maxWidth: 150, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{current()}</Text>
+        </Button>
+      }
+    >
+      <Each of={option().values} key={(value) => value.value}>
+        {(value) => (
+          <MenuItem
+            onSelect={() => void setAgentConfig(props.task, option().id, value().value)}
+            checked={value().value === option().current}
+            style={{ height: 30, paddingHorizontal: 8, borderRadius: M.controlRadius, cursor: "pointer" }}
+            hoverStyle={{ backgroundColor: T.hover }}
+            focusStyle={{ backgroundColor: T.hover }}
+          >
+            <Text style={{ flex: 1, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{value().name}</Text>
+            <If when={value().value === option().current}>
+              <Text style={{ color: T.accent, fontSize: M.tiny, fontFamily: T.ui }}>✓</Text>
+            </If>
+          </MenuItem>
+        )}
+      </Each>
+    </Menu>
+  );
+}
+
 /** The message being typed for this session, Send, and Stop while it works. */
 function Composer(props: { task: () => AgentTask | undefined; onSent: () => void }) {
   const id = () => props.task()?.id ?? "";
@@ -720,6 +775,43 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         }}
         focusStyle={{ borderColor: T.accent }}
       />
+      <If when={(props.task()?.queue?.length ?? 0) > 0}>
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+            {`QUEUED · ${props.task()!.queue!.length}`}
+          </Text>
+          <Each of={props.task()!.queue!} key={(queued) => queued.id}>
+            {(queued) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: M.controlRadius,
+                  borderWidth: 1,
+                  borderColor: T.border,
+                  backgroundColor: T.elev,
+                }}
+              >
+                <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                  {queued().prompt.text || "Attached context"}
+                </Text>
+                <Button
+                  onPress={() => void unqueueAgentPrompt(id(), queued().id)}
+                  style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", borderRadius: 4, cursor: "pointer" }}
+                  hoverStyle={{ backgroundColor: T.hover }}
+                  focusVisibleStyle={focusRing}
+                  accessibilityLabel="Remove queued prompt"
+                >
+                  <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>×</Text>
+                </Button>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
       <If when={attachments().length > 0}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
           <Each of={attachments()} key={(path) => path}>
@@ -763,6 +855,13 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 </Button>
               </View>
             )}
+          </Each>
+        </View>
+      </If>
+      <If when={(props.task()?.config?.length ?? 0) > 0}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+          <Each of={props.task()!.config!.filter((option) => option.values.length > 0)} key={(option) => option.id}>
+            {(option) => <ConfigChip task={id()} option={option} />}
           </Each>
         </View>
       </If>

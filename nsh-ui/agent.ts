@@ -380,6 +380,20 @@ export async function stopAgentTask(task: string): Promise<void> {
   });
 }
 
+/** Changes a session option (model, reasoning effort, mode…) for this task. */
+export async function setAgentConfig(task: string, option: string, value: string): Promise<void> {
+  await rpc.invoke("agent_set_config", { task, option, value }).catch((error: unknown) => {
+    showNotice(`Cannot change the agent setting: ${errorText(error)}`);
+  });
+}
+
+/** Removes one prompt from the running turn's queue. */
+export async function unqueueAgentPrompt(task: string, queued: string): Promise<void> {
+  await rpc.invoke("agent_unqueue", { task, queued }).catch((error: unknown) => {
+    showNotice(`Cannot remove the queued prompt: ${errorText(error)}`);
+  });
+}
+
 export async function answerAgentQuestion(task: string, question: string, answer: string): Promise<void> {
   await rpc.invoke("agent_answer_question", { task, question, answer }).catch((error: unknown) => {
     showNotice(`Cannot answer: ${errorText(error)}`);
