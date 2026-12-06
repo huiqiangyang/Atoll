@@ -454,6 +454,7 @@ export function PathPickerDialog() {
               icon="folder"
               label="Attach this folder"
               size={13}
+              disabled={!browsePath() || browseLoading()}
               style={{ width: 22, height: 22 }}
               onPress={() => finishPathPicker([browsePath()])}
             />

@@ -782,6 +782,8 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
       <If when={slashItems().length > 0}>
         <View
           style={{
+            width: "100%",
+            maxWidth: "100%",
             padding: 4,
             gap: 2,
             borderRadius: M.controlRadius,
@@ -789,6 +791,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
             borderColor: T.borderStrong,
             backgroundColor: T.popup,
             boxShadow: T.shadowMenu,
+            overflow: "hidden",
           }}
         >
           <Each of={slashItems()} key={(command) => command.name}>
@@ -812,7 +815,16 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
                   {command().name}
                 </Text>
-                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                <Text
+                  style={{
+                    flexShrink: 1,
+                    maxWidth: 160,
+                    color: T.faint,
+                    fontSize: M.tiny,
+                    fontFamily: T.ui,
+                    numberOfLines: 1,
+                  }}
+                >
                   {command().description}
                 </Text>
               </Button>
