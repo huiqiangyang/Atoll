@@ -169,12 +169,19 @@ function BlockView(props: { block: () => Block }) {
         </View>
       </If>
       <If when={block().kind === "code"}>
-        <View style={{ ...CODE_STYLE() }}>
-          <Scroll horizontal scrollbar={false}>
+        <View style={{ ...CODE_STYLE(), flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
+          <Scroll horizontal scrollbar={false} style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
               {(block() as Extract<Block, { kind: "code" }>).text || " "}
             </Text>
           </Scroll>
+          <IconButton
+            icon="copy"
+            label="Copy code"
+            size={11}
+            style={{ width: 20, height: 20, flexShrink: 0 }}
+            onPress={() => copy((block() as Extract<Block, { kind: "code" }>).text)}
+          />
         </View>
       </If>
       <If when={block().kind === "hr"}>
@@ -203,21 +210,6 @@ function MessageBody(props: { text: () => string; markdown?: boolean }) {
         </Each>
       </If>
     </View>
-  );
-}
-
-/** A muted text action (Copy…), the app's only inline message action. */
-function TextAction(props: { label: string; "aria-label"?: string; onPress: () => void }) {
-  return (
-    <Button
-      onPress={props.onPress}
-      style={{ height: 20, paddingHorizontal: 4, borderRadius: M.controlRadius, cursor: "pointer" }}
-      hoverStyle={{ backgroundColor: T.hover }}
-      focusVisibleStyle={focusRing}
-      accessibilityLabel={props["aria-label"] ?? props.label}
-    >
-      <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{props.label}</Text>
-    </Button>
   );
 }
 
@@ -297,7 +289,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{duration()}</Text>
         </If>
         <If when={!!output()}>
-          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{open() ? "Hide" : "Output"}</Text>
+          <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
         </If>
       </View>
       <If when={open()}>
@@ -320,8 +312,8 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
           <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
             <Lines text={() => output() || "No output."} color={T.subtle} mono />
           </Scroll>
-          <View style={{ flexDirection: "row" }}>
-            <TextAction label="Copy" aria-label="Copy the output" onPress={() => copy(output())} />
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <IconButton icon="copy" label="Copy the output" size={12} style={{ width: 22, height: 22 }} onPress={() => copy(output())} />
           </View>
         </View>
       </If>
@@ -484,19 +476,43 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
           </View>
           <Lines text={() => (entry() as Extract<AgentEntry, { type: "user" }>).text} />
           <If when={((entry() as Extract<AgentEntry, { type: "user" }>).attachments ?? []).length > 0}>
-            <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 16, fontFamily: T.mono }}>
-              {(entry() as Extract<AgentEntry, { type: "user" }>).attachments.join("  ")}
-            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+              <Each of={(entry() as Extract<AgentEntry, { type: "user" }>).attachments} key={(path) => path}>
+                {(path) => (
+                  <View
+                    style={{
+                      maxWidth: "100%",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingHorizontal: 6,
+                      height: 20,
+                      borderRadius: M.controlRadius,
+                      borderWidth: 1,
+                      borderColor: T.border,
+                      backgroundColor: T.island,
+                    }}
+                  >
+                    <Icon name="file-text" size={11} opacity={0.7} />
+                    <Text style={{ maxWidth: 240, color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                      {relativePath(path())}
+                    </Text>
+                  </View>
+                )}
+              </Each>
+            </View>
           </If>
         </View>
       </If>
       <If when={entry().type === "agent"}>
         <View style={{ paddingVertical: 3, gap: 2 }}>
           <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
-          <View style={{ flexDirection: "row" }}>
-            <TextAction
-              label="Copy"
-              aria-label="Copy the reply"
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <IconButton
+              icon="copy"
+              label="Copy the reply"
+              size={12}
+              style={{ width: 22, height: 22 }}
               onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
             />
           </View>

@@ -46,6 +46,7 @@ import more from "./assets/icons/more.svg";
 import atollMark from "./assets/icons/atoll-mark.svg";
 import refresh from "./assets/icons/refresh.svg";
 import send from "./assets/icons/send.svg";
+import copyIcon from "./assets/icons/copy.svg";
 import stop from "./assets/icons/stop.svg";
 import queue from "./assets/icons/queue.svg";
 import steer from "./assets/icons/steer.svg";
@@ -112,6 +113,7 @@ export const ICONS: Record<string, unknown> = {
   "atoll-mark": atollMark,
   "refresh": refresh,
   "send": send,
+  "copy": copyIcon,
   "stop": stop,
   "queue": queue,
   "steer": steer,
