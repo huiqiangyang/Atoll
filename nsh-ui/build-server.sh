@@ -9,7 +9,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="${TARGET:-x86_64-unknown-linux-musl}"
 PROFILE="${PROFILE:-fast}"
-TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.99.1-x86_64-unknown-linux-gnu}"
+TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.100.1-x86_64-unknown-linux-gnu}"
 
 export RUSTUP_TOOLCHAIN="$TOOLCHAIN"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/atoll-target}"
