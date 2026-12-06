@@ -39,9 +39,6 @@ jobs:
       server: ${{ steps.classify.outputs.server }}
       plugins: ${{ steps.classify.outputs.plugins }}
       deny: ${{ steps.classify.outputs.deny }}
-      frontend: ${{ steps.classify.outputs.frontend }}
-      e2e: ${{ steps.classify.outputs.e2e }}
-      catalog: ${{ steps.classify.outputs.catalog }}
     steps:
       - id: classify
         env:
@@ -49,7 +46,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          jobs="rust server plugins deny frontend e2e catalog"
+          jobs="rust server plugins deny"
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             for job in $jobs; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
             exit 0
@@ -59,26 +56,14 @@ jobs:
           cat files.txt
           # A change to CI itself runs everything.
           ci='^\.github/(workflows/ci\.yml|actions/)'
-          docs='^(docs/|\.agents/|\.claude/|\.idea/|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|[^/]+\.md$|LICENSE$|NOTICE$)'
-          # Frontend-only paths. The Rust code embeds a few files under src/; those stay out.
-          web='^(src/|e2e/|perf/|public/|scripts/|smoke/|evals/|index\.html$|vite\.config\.ts$|tsconfig[^/]*\.json$|knip\.ts$|playwright\.config\.ts$|\.oxlintrc\.json$|\.oxfmtrc\.json$)'
-          embedded='^src/(bindings\.ts|styles/tokens\.css|features/plugins/views/frame-bridge\.js|platform/keymaps/)'
+          docs='^(\.agents/|\.claude/|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|[^/]+\.md$|LICENSE$|NOTICE$)'
           # Plugin web pages are their own pnpm projects, checked by the Plugins job only.
           plugin_web='^plugins/official/[^/]+/web-src/'
-          # Paths the frontend checks never read...
-          backend='^(crates/|src-tauri/|sdk/|wit/|java/|fixtures/|Cargo\.(toml|lock)$|deny\.toml$|rustfmt\.toml$|rust-toolchain(\.toml)?$|\.cargo/)'
-          # ...except these, which frontend tests and e2e fixtures load (the crate manifests:
-          # scripts/smoke-paths.test.ts, through cargo metadata).
-          read_by_web='^(fixtures/(folding|django-app)/|(crates/[^/]+/)?Cargo\.toml$|crates/ide-plugin/tests/fixtures/|crates/ide-db/(src|tests/fixtures)/snowflake/|src-tauri/(icons|capabilities)/|src-tauri/tauri\.conf\.json$)'
-          # What the browser app and its e2e tests are built from.
-          app='^(src/|e2e/|public/|index\.html$|vite\.config\.ts$|tsconfig\.json$|playwright\.config\.ts$|package\.json$|pnpm-(lock|workspace)\.yaml$|crates/ide-plugin/tests/fixtures/|src-tauri/(icons|capabilities)/|src-tauri/tauri\.conf\.json$)'
           # The plugin workspaces: the SDK, the plugins, their interface and the host's fixture plugins.
           plugin_ws='^(sdk/|plugins/|wit/|crates/ide-plugin/tests/fixtures/|rust-toolchain(\.toml)?$)'
           # Never compiled into the atoll-server binary.
-          not_server='^(src-tauri/|sdk/|fixtures/|crates/[^/]+/(tests|benches)/)'
+          not_server='^(sdk/|fixtures/|crates/[^/]+/(tests|benches)/)'
           deps='(^|/)Cargo\.(toml|lock)$|^deny\.toml$'
-          # The text catalog test reads the string literals of every Rust source.
-          rust_source='^(crates|src-tauri/src)/.*\.rs$'
 
           any() { grep -Eq "$1" files.txt; }
           outside() { [ -n "$(grep -Ev "$1" files.txt || true)" ]; }
@@ -89,16 +74,11 @@ jobs:
             exit 0
           fi
           on() { if "${@:2}"; then set_job "$1" true; else set_job "$1" false; fi; }
-          rust_build() { outside "$1" || any "$embedded"; }
-          web_checks() { outside "$docs|$plugin_web|$backend" || any "$read_by_web"; }
-          catalog_only() { ! web_checks && any "$rust_source"; }
-          on rust rust_build "$docs|$web|$plugin_web"
-          on server rust_build "$docs|$web|$plugin_web|$not_server"
+          rust_build() { outside "$1"; }
+          on rust rust_build "$docs|$plugin_web"
+          on server rust_build "$docs|$plugin_web|$not_server"
           on plugins any "$plugin_ws"
           on deny any "$deps"
-          on frontend web_checks
-          on e2e any "$app"
-          on catalog catalog_only
 
   rust:
     name: Rust (${{ matrix.os }})

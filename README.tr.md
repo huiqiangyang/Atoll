@@ -16,10 +16,6 @@
 <p align="center">
   <a href="https://github.com/l0ng-ai/openidea/releases/latest"><b>İndir</b></a>
   &nbsp;·&nbsp;
-  <a href="https://openidea.sh">Belgeler</a>
-  &nbsp;·&nbsp;
-  <a href="#performans-karşılaştırması">Performans</a>
-  &nbsp;·&nbsp;
   <a href="#eklentiler">Eklentiler</a>
   &nbsp;·&nbsp;
   <a href="#topluluk">Topluluk</a>
@@ -39,26 +35,6 @@ macOS'ta Homebrew ile de kurabilirsiniz:
 brew install --cask l0ng-ai/tap/openidea
 ```
 
-## Performans karşılaştırması
-
-[freqtrade](https://github.com/freqtrade/freqtrade) projesini (Python, ~770 dosya)
-önbellekler hazırken açma, 5 çalıştırmanın ortancası:
-
-|                              | Atoll                | IntelliJ IDEA 2026.2.3 |
-| ---------------------------- | ----------------------- | ---------------------- |
-| Projeyle pencerenin açılması | **0,9 sn**              | 3,1 sn                 |
-| Hazır (CPU sakinleşti)       | **1,1 sn**              | 13,2 sn                |
-| Bellek (USS, tüm işlemler)   | **169 MB**              | 2011 MB                |
-| Hazır olana kadar CPU süresi | **2,4 sn**              | 47,9 sn                |
-| Boştayken CPU                | Bir çekirdeğin **%4**'ü | Bir çekirdeğin %7'si   |
-| Kapanma                      | **0,3 sn**              | 5,9 sn                 |
-
-`main` dalından derlenmiş bir Atoll sürümü ve varsayılan ayar ve eklentilerle IDEA;
-Windows 11, 32 çekirdekli AMD, 62 GB RAM.
-IDEA, Python'u daha derinlemesine analiz eder; yani "hazır" iki tarafta aynı işi ifade etmez.
-İkisi de dışarıdan, aynı yöntemle ölçüldü: kendi makinende ve projelerinde denemek için
-[`perf/compare`](perf/compare) klasörüne bak.
-
 ## Eklentiler
 
 Eklentiler; eylemler, kod tamamlama, hızlı düzeltmeler, araç pencereleri, özel editörler,
@@ -66,8 +42,8 @@ temalar, dosya simgeleri ve diller ekler. Korumalı (sandbox) WebAssembly bileş
 temalar, simge temaları ve diller için hiç kod yazmak gerekmez.
 
 Eklentileri Ayarlar › Eklentiler (Settings › Plugins) bölümünden kur ya da
-`openidea-plugin new` ile kendininkini başlat. Ayrıntılar için [Atoll eklentisi yazmak](https://openidea.sh/en/plugins) sayfasına ve
-[resmi eklentilere](plugins/official) bak. Eklenti API'si hâlâ önizleme aşamasında.
+`openidea-plugin new` ile kendininkini başlat. [Resmi eklentilere](plugins/official) ve
+[`plugins/README.md`](plugins/README.md) dosyasına bak. Eklenti API'si hâlâ önizleme aşamasında.
 
 ## Topluluk
 
@@ -76,7 +52,7 @@ Eklentileri Ayarlar › Eklentiler (Settings › Plugins) bölümünden kur ya d
 
   <img src=".github/assets/wechat-group-5.png" alt="WeChat grubu QR kodu" width="200">
 
-- Katkıda bulunmak için: [CONTRIBUTING.md](CONTRIBUTING.md) ve [katkıcı belgeleri](https://openidea.sh/en/contribute/setup).
+- Katkıda bulunmak için: [CONTRIBUTING.md](CONTRIBUTING.md) ve [AGENTS.md](AGENTS.md).
 
 ## Lisans
 

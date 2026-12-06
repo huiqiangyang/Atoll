@@ -30,9 +30,10 @@ Project layout, coding rules, commands, checks and the evidence a PR needs are i
   feature, copy-only and non-visual changes don't; write "No visible change" and say what
   you checked instead. [AGENTS.md](AGENTS.md#issues--prs) lists the evidence for each kind of
   change (tests, smoke output, perf numbers, real-machine logs…).
-- Changes to what users see follow [DESIGN.md](DESIGN.md) and the existing UI: tokens,
-  `src/ui/` primitives, both themes, keyboard access. Restructuring a layout or navigation
-  needs a maintainer's decision first.
+- Changes to what users see follow `AGENTS.md`, [`nsh-ui/README.md`](nsh-ui/README.md) and
+  the existing UI: reuse the shared components, prefer icons for actions, support both
+  themes and keyboard access. Restructuring a layout or navigation needs a maintainer's
+  decision first.
 - If a change needs a product decision you can't make, ask in the issue and stop
   rather than guessing.
 

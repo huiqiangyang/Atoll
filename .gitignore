@@ -37,7 +37,6 @@ CLAUDE.local.md
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/pr
-!.claude/skills/verify
 
 # Local reference screenshots
 pycharm-screenshots/
