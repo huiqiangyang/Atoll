@@ -664,6 +664,22 @@ function TaskHeader(props: { task: () => AgentTask | undefined }) {
   );
 }
 
+/** ACP agents sometimes publish the same choices as both `mode` and
+ *  `thought_level` (pi reports "Thinking: off" twice). Keep one of them; a
+ *  mode with different choices remains a separate control. */
+function sessionConfigs(task: AgentTask | undefined): AgentTask["config"] {
+  const config = task?.config ?? [];
+  const thought = config.find((option) => option.category === "thought_level");
+  if (!thought) return config;
+  return config.filter((option) => {
+    if (option.category !== "mode" || option.values.length !== thought.values.length) return true;
+    return !option.values.every((value, index) => {
+      const other = thought.values[index];
+      return other && value.value === other.value && value.name === other.name;
+    });
+  });
+}
+
 function configIcon(option: AgentTask["config"][number]): string {
   if (option.category === "model") return "tw-agents";
   if (option.category === "thought_level") return "intention-bulb";
@@ -673,6 +689,11 @@ function configIcon(option: AgentTask["config"][number]): string {
 function ConfigChip(props: { task: string; option: () => AgentTask["config"][number] }) {
   const option = () => props.option();
   const current = () => option().values.find((value) => value.value === option().current)?.name ?? option().current ?? option().name;
+  const shown = () => {
+    const value = current();
+    const prefix = `${option().name}: `;
+    return value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  };
   return (
     <Menu
       offset={4}
@@ -695,10 +716,10 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
           }}
           hoverStyle={{ backgroundColor: T.hover }}
           focusVisibleStyle={focusRing}
-          accessibilityLabel={`${option().name}: ${current()}`}
+          accessibilityLabel={`${option().name}: ${shown()}`}
         >
           <Icon name={configIcon(option())} size={12} opacity={0.75} />
-          <Text style={{ maxWidth: 150, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{current()}</Text>
+          <Text style={{ maxWidth: 150, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{shown()}</Text>
         </Button>
       }
     >
@@ -939,7 +960,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
       </If>
       <If when={(props.task()?.config?.length ?? 0) > 0}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
-          <Each of={props.task()!.config!.filter((option) => option.values.length > 0)} key={(option) => option.id}>
+          <Each of={sessionConfigs(props.task()).filter((option) => option.values.length > 0)} key={(option) => option.id}>
             {(option) => <ConfigChip task={id()} option={option} />}
           </Each>
         </View>
