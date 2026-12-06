@@ -151,6 +151,14 @@ opt-level = 2
 # `--config 'profile.dev.package.<crate>.debug=true'`.
 debug = false
 
+# Local server packaging: much quicker than release, still optimized enough
+# for a dev/remote backend. Keep `release` for distributable builds.
+[profile.fast]
+inherits = "release"
+codegen-units = 16
+lto = false
+strip = "symbols"
+
 [profile.release]
 codegen-units = 1
 # Thin LTO: fat LTO's whole-program link outgrew the 16 GB release runners
