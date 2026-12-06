@@ -45,6 +45,10 @@ import intentionBulb from "./assets/icons/intention-bulb.svg";
 import more from "./assets/icons/more.svg";
 import atollMark from "./assets/icons/atoll-mark.svg";
 import refresh from "./assets/icons/refresh.svg";
+import send from "./assets/icons/send.svg";
+import stop from "./assets/icons/stop.svg";
+import queue from "./assets/icons/queue.svg";
+import steer from "./assets/icons/steer.svg";
 import settings from "./assets/icons/settings.svg";
 import server from "./assets/icons/server.svg";
 import windowMinimize from "./assets/icons/window-minimize.svg";
@@ -107,6 +111,10 @@ export const ICONS: Record<string, unknown> = {
   "more": more,
   "atoll-mark": atollMark,
   "refresh": refresh,
+  "send": send,
+  "stop": stop,
+  "queue": queue,
+  "steer": steer,
   "settings": settings,
   "server": server,
   "window-minimize": windowMinimize,
