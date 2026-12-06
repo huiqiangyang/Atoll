@@ -8,7 +8,8 @@ import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
 import { MenuItem } from "./ui-menu-item";
 import { M, T, disabled, focusRing } from "./theme";
-import type { AgentEntry, AgentQuestion, AgentTask } from "./types";
+import { errorText, rpc } from "./rpc";
+import type { AgentEntry, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
 import {
   PI_AGENT_ID,
   addAgentAttachments,
@@ -220,6 +221,91 @@ function copy(text: string) {
   );
 }
 
+/** One changed file of an edit tool: its VCS diff opens inline, with a button
+ *  to open the file itself. */
+function DiffFileRow(props: { diff: AgentToolDiff }) {
+  const open = signal(false);
+  const text = signal<string | null>(null);
+  const error = signal("");
+  effect(() => {
+    if (!open() || text() !== null) return;
+    let live = true;
+    rpc.invoke<string>("vcs_diff_text", { path: props.diff.path, staged: false }).then(
+      (value) => { if (live) text.set(value); },
+      (cause) => { if (live) error.set(errorText(cause)); },
+    );
+    return () => { live = false; };
+  });
+  return (
+    <View style={{ gap: 2 }}>
+      <Button
+        onPress={() => open.set(!open())}
+        accessibilityLabel={`${open() ? "Hide" : "Show"} diff for ${relativePath(props.diff.path)}`}
+        style={{
+          minHeight: 26,
+          paddingHorizontal: 6,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          borderRadius: M.controlRadius,
+          cursor: "pointer",
+        }}
+        hoverStyle={{ backgroundColor: T.hover }}
+        focusVisibleStyle={focusRing}
+      >
+        <Icon name="file-text" size={12} opacity={0.7} />
+        <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+          {relativePath(props.diff.path)}
+        </Text>
+        <Text style={{ color: T.success, fontSize: M.tiny, fontFamily: T.mono }}>{`+${props.diff.added}`}</Text>
+        <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>{`\u2212${props.diff.removed}`}</Text>
+        <Icon name={open() ? "chevron-down" : "chevron-right"} size={11} opacity={0.45} />
+      </Button>
+      <If when={open()}>
+        <View
+          style={{
+            marginLeft: 16,
+            padding: 6,
+            borderRadius: M.controlRadius,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.island,
+            gap: 4,
+          }}
+        >
+          <If when={!!error()}>
+            <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.ui }}>{error()}</Text>
+          </If>
+          <If when={text() !== null && !error()}>
+            <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
+              <Each of={(text() || "No textual diff for this file.").split("\n")} key="index">
+                {(line) => (
+                  <Text
+                    style={{
+                      color: line().startsWith("+") && !line().startsWith("+++") ? T.success
+                        : line().startsWith("-") && !line().startsWith("---") ? T.danger
+                          : line().startsWith("@@") ? T.accent : T.muted,
+                      fontSize: M.tiny,
+                      lineHeight: 16,
+                      fontFamily: T.mono,
+                    }}
+                  >
+                    {line() || " "}
+                  </Text>
+                )}
+              </Each>
+            </Scroll>
+          </If>
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 2 }}>
+            <IconButton icon="editor" label="Open file" size={12} style={{ width: 22, height: 22 }} onPress={() => void openPath(props.diff.path)} />
+            <IconButton icon="copy" label="Copy diff" size={12} style={{ width: 22, height: 22 }} onPress={() => copy(text() || "")} />
+          </View>
+        </View>
+      </If>
+    </View>
+  );
+}
+
 function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; entryKey: string }) {
   const entry = () => props.entry();
   const open = () => isOpen(props.entryKey);
@@ -308,31 +394,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
           <If when={diffs().length > 0}>
             <View style={{ gap: 2 }}>
               <Each of={diffs()} key={(diff) => diff.path}>
-                {(diff) => (
-                  <Button
-                    onPress={() => void openPath(diff().path)}
-                    accessibilityLabel={`Open ${relativePath(diff().path)}`}
-                    style={{
-                      minHeight: 26,
-                      paddingHorizontal: 6,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                      borderRadius: M.controlRadius,
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ backgroundColor: T.hover }}
-                    focusVisibleStyle={focusRing}
-                  >
-                    <Icon name="file-text" size={12} opacity={0.7} />
-                    <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
-                      {relativePath(diff().path)}
-                    </Text>
-                    <Text style={{ color: T.success, fontSize: M.tiny, fontFamily: T.mono }}>{`+${diff().added}`}</Text>
-                    <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>{`\u2212${diff().removed}`}</Text>
-                    <Icon name="chevron-right" size={11} opacity={0.45} />
-                  </Button>
-                )}
+                {(diff) => <DiffFileRow diff={diff()} />}
               </Each>
             </View>
           </If>
