@@ -2,7 +2,7 @@
   "name": "Atoll",
   "id": "ai.l0ng.atoll.nsh",
   "version": "0.1.0",
-  "build": 26,
+  "build": 27,
   "appearance": "dark",
   "web": {
     "base": "/"
