@@ -403,12 +403,14 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
               {`$ ${entry().command ?? ""}`}
             </Text>
           </If>
-          <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
-            <Lines text={() => output() || "No output."} color={T.subtle} mono />
-          </Scroll>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-            <IconButton icon="copy" label="Copy the output" size={12} style={{ width: 22, height: 22 }} onPress={() => copy(output())} />
-          </View>
+          <If when={!!output()}>
+            <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
+              <Lines text={() => output()} color={T.subtle} mono />
+            </Scroll>
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <IconButton icon="copy" label="Copy the output" size={12} style={{ width: 22, height: 22 }} onPress={() => copy(output())} />
+            </View>
+          </If>
         </View>
       </If>
     </View>
