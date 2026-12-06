@@ -44,5 +44,6 @@ CLAUDE.local.md
 pycharm-screenshots/
 
 # Local packaging / fixture outputs
+/out/
 /out-android/
 fixtures/kotlin-gradle/bin/
