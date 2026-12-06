@@ -96,7 +96,7 @@ import { PluginDialogs, PluginOverlays } from "./plugin-surfaces";
 import { refreshPluginIcons } from "./plugin-icons";
 import { PluginConsentDialog } from "./plugin-consent";
 import { loadWorkbenchSettings, openSettings } from "./settings";
-import { agentAttentionCount, connectAgents } from "./agent";
+import { agentAttentionCount, connectAgents, resetAgentSubscription } from "./agent";
 
 export function frameStyle() {
   const name = project()?.name ?? "";
@@ -1359,7 +1359,15 @@ export function App() {
 // Boot
 // ---------------------------------------------------------------------------
 
-rpc.onStatus = (status) => connection.set(status);
+rpc.onStatus = (status) => {
+  connection.set(status);
+  if (status === "ready") {
+    // The socket's channels die with it. Reattach the Agents subscription to
+    // the new socket before the user sends another prompt.
+    resetAgentSubscription();
+    void connectAgents();
+  }
+};
 
 rpc.on("ide", (payload) => {
   const event = payload as { type?: string };

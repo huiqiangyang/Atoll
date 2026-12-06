@@ -76,6 +76,14 @@ export function disconnectAgents(): void {
   }
 }
 
+/** Drops the event subscription without clearing the sessions on screen.
+ *  The next connectAgents() reattaches it to the reconnected socket. */
+export function resetAgentSubscription(): void {
+  if (channelId) rpc.closeChannel(channelId);
+  channelId = 0;
+  subscribedRoot = null;
+}
+
 /** Subscribes this window to the project's sessions and lists them. */
 export async function connectAgents(): Promise<void> {
   const root = project()?.root ?? null;
@@ -107,6 +115,11 @@ export async function connectAgents(): Promise<void> {
     agentProviders.set(providers);
     agentLoaded.set(true);
     agentError.set("");
+    // Events sent while the socket was down are not replayed; reload the
+    // conversations that are open in editor tabs.
+    for (const tab of tabs()) {
+      if (tab.kind === "agent" && tab.task) void loadAgentEntries(tab.task);
+    }
     if (!agentHomeProvider()) {
       const installed = providers.find((provider) => provider.installed);
       if (installed) agentHomeProvider.set(installed.id);
