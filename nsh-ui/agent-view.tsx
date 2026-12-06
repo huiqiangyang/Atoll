@@ -45,6 +45,7 @@ import {
   startAgentTask,
   stopAgentTask,
   unqueueAgentPrompt,
+  withdrawAgentPrompt,
 } from "./agent";
 import { openPath, project, projectName, relativePath, showNotice } from "./workbench";
 import { PathPickerHost, openPathPicker } from "./path-picker";
@@ -311,7 +312,8 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
   const open = () => isOpen(props.entryKey);
   const output = () => entry().output ?? "";
   const diffs = () => entry().diffs ?? [];
-  const expandable = () => !!output() || diffs().length > 0;
+  const command = () => entry().command ?? (entry().kind === "execute" ? entry().title : null);
+  const expandable = () => !!output() || !!command() || diffs().length > 0;
   const mark = () => {
     switch (entry().status) {
       case "running":
@@ -337,8 +339,8 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
   };
   return (
     <View style={{ gap: 2 }}>
-      <View
-        onPressDown={() => expandable() && toggle(props.entryKey)}
+      <Button
+        onPress={() => expandable() && toggle(props.entryKey)}
         style={{
           minHeight: 24,
           flexDirection: "row",
@@ -349,6 +351,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
           cursor: expandable() ? "pointer" : "default",
         }}
         hoverStyle={expandable() ? { backgroundColor: T.hover } : undefined}
+        focusVisibleStyle={focusRing}
         accessibilityLabel={`${entry().title}, ${entry().status}`}
         accessibilityHint={expandable() ? "Shows the tool's details" : undefined}
       >
@@ -378,7 +381,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
         <If when={expandable()}>
           <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
         </If>
-      </View>
+      </Button>
       <If when={open()}>
         <View
           style={{
@@ -398,9 +401,9 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
               </Each>
             </View>
           </If>
-          <If when={!!entry().command}>
+          <If when={!!command()}>
             <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
-              {`$ ${entry().command ?? ""}`}
+              {`$ ${command() ?? ""}`}
             </Text>
           </If>
           <If when={!!output()}>
@@ -625,9 +628,11 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
       <If when={entry().type === "agent"}>
         <View style={{ paddingVertical: 3, gap: 2 }}>
           <If when={isSessionContext((entry() as Extract<AgentEntry, { type: "agent" }>).text)}>
-            <View
-              onPressDown={() => toggle(`${key()}:context`)}
+            <Button
+              onPress={() => toggle(`${key()}:context`)}
               style={{ minHeight: 24, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              focusVisibleStyle={focusRing}
               accessibilityLabel="Session context"
               accessibilityHint={isOpen(`${key()}:context`) ? "Hides the context" : "Shows the context"}
             >
@@ -642,7 +647,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
               </If>
               <View style={{ flex: 1 }} />
               <Icon name={isOpen(`${key()}:context`) ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
-            </View>
+            </Button>
             <If when={isOpen(`${key()}:context`)}>
               <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
             </If>
@@ -663,9 +668,11 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
       </If>
       <If when={entry().type === "thought"}>
         <View>
-          <View
-            onPressDown={() => toggle(`${key()}:thought`)}
+          <Button
+            onPress={() => toggle(`${key()}:thought`)}
             style={{ minHeight: 22, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
+            hoverStyle={{ backgroundColor: T.hover }}
+            focusVisibleStyle={focusRing}
             accessibilityLabel="The agent's reasoning"
             accessibilityHint="Shows or hides it"
           >
@@ -686,7 +693,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                 {firstLine((entry() as Extract<AgentEntry, { type: "thought" }>).text)}
               </Text>
             </If>
-          </View>
+          </Button>
           <If when={isOpen(`${key()}:thought`)}>
             <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.borderStrong }}>
               <Lines text={() => (entry() as Extract<AgentEntry, { type: "thought" }>).text} color={T.subtle} italic />
@@ -1056,9 +1063,28 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                   backgroundColor: T.elev,
                 }}
               >
-                <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
-                  {queued().prompt.text || "Attached context"}
-                </Text>
+                <Button
+                  onPress={() => void withdrawAgentPrompt(id(), queued().id)}
+                  accessibilityLabel="Edit queued prompt"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    height: 22,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingHorizontal: 2,
+                    borderRadius: 4,
+                    cursor: "pointer",
+                  }}
+                  hoverStyle={{ backgroundColor: T.hover }}
+                  focusVisibleStyle={focusRing}
+                >
+                  <Icon name="editor" size={11} opacity={0.6} />
+                  <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                    {queued().prompt.text || "Attached context"}
+                  </Text>
+                </Button>
                 <IconButton
                   icon="close"
                   label="Remove queued prompt"

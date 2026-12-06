@@ -416,6 +416,22 @@ export async function unqueueAgentPrompt(task: string, queued: string): Promise<
   });
 }
 
+/** Withdraws a queued prompt back into the composer so it can be edited. */
+export async function withdrawAgentPrompt(task: string, queued: string): Promise<void> {
+  try {
+    const item = await rpc.invoke<AgentQueued>("agent_unqueue", { task, queued });
+    setAgentDraft(task, item?.prompt?.text ?? "");
+    setAgentAttachments(task, (item?.prompt?.files ?? []) as string[]);
+    agentTasks.update((tasks) => {
+      const current = tasks[task];
+      if (!current) return tasks;
+      return { ...tasks, [task]: { ...current, queue: (current.queue ?? []).filter((entry) => entry.id !== queued) } };
+    });
+  } catch (error) {
+    showNotice(`Cannot withdraw the queued prompt: ${errorText(error)}`);
+  }
+}
+
 export async function answerAgentQuestion(task: string, question: string, answer: string): Promise<void> {
   await rpc.invoke("agent_answer_question", { task, question, answer }).catch((error: unknown) => {
     showNotice(`Cannot answer: ${errorText(error)}`);
