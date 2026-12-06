@@ -65,8 +65,13 @@ the language server through Settings › Languages and test with a real project.
 
 - Workbench state lives in signals in `nsh-ui/workbench.ts`; tool windows and
   mobile shells consume it rather than duplicating state.
-- Reuse `DiffRows`, `Splitter`, `IconButton`, `ProgressIndicator` and the shared
-  dialogs; do not add parallel implementations.
+- **Icons over words.** A user action is an icon button with an
+  `accessibilityLabel`; do not use a text button for it. Text is for values,
+  names and status, not for controls. Reuse `IconButton`, `Icon`, `Menu`,
+  `MenuItem` and `Choice` before adding a one-off control.
+- **Reuse our own components.** Reuse `DiffRows`, `Splitter`, `IconButton`,
+  `ProgressIndicator`, `ToggleSwitch`, `AgentRow`, `Choice` and the shared
+  dialogs; do not add parallel implementations of an existing control.
 - Long server work reports through `progress.ts`, not success toasts.
 - Do not add entries for unimplemented features.
 - Keep `nsh check` clean and run the real backend for behavior changes.

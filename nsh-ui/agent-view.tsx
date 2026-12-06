@@ -5,6 +5,7 @@ import { Clipboard, List, Scroll, Text, View, effect, signal } from "nsh";
 import type { ListRef } from "nsh";
 import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
+import { Icon, IconButton } from "./ui";
 import { MenuItem } from "./ui-menu-item";
 import { M, T, disabled, focusRing } from "./theme";
 import type { AgentEntry, AgentQuestion, AgentTask } from "./types";
@@ -663,6 +664,12 @@ function TaskHeader(props: { task: () => AgentTask | undefined }) {
   );
 }
 
+function configIcon(option: AgentTask["config"][number]): string {
+  if (option.category === "model") return "tw-agents";
+  if (option.category === "thought_level") return "intention-bulb";
+  return "settings";
+}
+
 function ConfigChip(props: { task: string; option: () => AgentTask["config"][number] }) {
   const option = () => props.option();
   const current = () => option().values.find((value) => value.value === option().current)?.name ?? option().current ?? option().name;
@@ -690,7 +697,7 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
           focusVisibleStyle={focusRing}
           accessibilityLabel={`${option().name}: ${current()}`}
         >
-          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>{option().name}</Text>
+          <Icon name={configIcon(option())} size={12} opacity={0.75} />
           <Text style={{ maxWidth: 150, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{current()}</Text>
         </Button>
       }
@@ -798,15 +805,13 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
                   {queued().prompt.text || "Attached context"}
                 </Text>
-                <Button
+                <IconButton
+                  icon="close"
+                  label="Remove queued prompt"
+                  size={11}
+                  style={{ width: 22, height: 22, borderRadius: 4, cursor: "pointer" }}
                   onPress={() => void unqueueAgentPrompt(id(), queued().id)}
-                  style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", borderRadius: 4, cursor: "pointer" }}
-                  hoverStyle={{ backgroundColor: T.hover }}
-                  focusVisibleStyle={focusRing}
-                  accessibilityLabel="Remove queued prompt"
-                >
-                  <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>×</Text>
-                </Button>
+                />
               </View>
             )}
           </Each>
@@ -883,22 +888,20 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
             : "Enter sends · Shift+Enter adds a line"}
         </Text>
         <If when={busy()}>
-          <Button
-            onPress={() => void stopAgentTask(id())}
+          <IconButton
+            icon="stop"
+            label="Stop the agent"
+            size={14}
             style={{
+              width: 28,
               height: 28,
-              paddingHorizontal: 12,
               borderRadius: M.controlRadius,
               borderWidth: 1,
               borderColor: T.borderStrong,
               cursor: "pointer",
             }}
-            hoverStyle={{ backgroundColor: T.hover }}
-            focusVisibleStyle={focusRing}
-            accessibilityLabel="Stop the agent"
-          >
-            <Text style={{ color: T.fg, fontSize: M.small, fontWeight: "500", fontFamily: T.ui }}>Stop</Text>
-          </Button>
+            onPress={() => void stopAgentTask(id())}
+          />
         </If>
         <Button
           onPress={send}
