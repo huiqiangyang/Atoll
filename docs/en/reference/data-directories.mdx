@@ -1,0 +1,107 @@
+---
+title: "Data directories and logs"
+description: "Where Atoll keeps its settings, user data, caches, downloaded tools and logs, and how to move the rebuildable data to another drive."
+---
+
+Atoll's application id is `ai.l0ng.atoll`, and every directory below is named after it.
+
+## Locations
+
+|                          | macOS                                            | Windows                                | Linux                                  |
+| ------------------------ | ------------------------------------------------ | -------------------------------------- | -------------------------------------- |
+| Configuration            | `~/Library/Application Support/ai.l0ng.atoll` | `%APPDATA%\ai.l0ng.atoll`           | `~/.config/ai.l0ng.atoll`           |
+| User data                | `~/Library/Application Support/ai.l0ng.atoll` | `%APPDATA%\ai.l0ng.atoll`           | `~/.local/share/ai.l0ng.atoll`      |
+| Local data (rebuildable) | `~/Library/Application Support/ai.l0ng.atoll` | `%LOCALAPPDATA%\ai.l0ng.atoll`      | `~/.local/share/ai.l0ng.atoll`      |
+| Logs                     | `~/Library/Logs/ai.l0ng.atoll`                | `%LOCALAPPDATA%\ai.l0ng.atoll\logs` | `~/.local/share/ai.l0ng.atoll/logs` |
+
+On macOS and Linux some of these are the same folder. **About Atoll** shows the configuration directory and has **Open Configuration Folder**.
+
+### Configuration
+
+- `settings.toml`: your global settings. See the [settings reference](/en/reference/settings).
+- `recent.json`, `recent-groups.json`: recent projects and their groups.
+- `languages/`: language definitions you added or overrode.
+
+### User data
+
+- `plugins/`: installed plugins.
+- `scratches/`: scratch files.
+- `history/`: Local History of every project.
+- `project-trust.json`: trusted projects and locations.
+
+### Local data
+
+Everything here can be downloaded or rebuilt, so it is safe to delete while Atoll is closed:
+
+- `tools/`: language servers, debug adapters, formatters and JDKs that Atoll installed.
+- `language-server-runtimes/`: runtimes the language servers run on.
+- `index/`: the symbol index of each project.
+- `cache/`: build tool sync results (Maven, Gradle) and other caches.
+- `lsp/`: language server workspaces, such as the Java server's import data.
+- `notebook-runtime/`, `server/`: the notebook runtime and remote-development server downloads.
+- `agents/tools/`, `agents/registry.json`: agent tools and the agent registry.
+
+To clear caches from inside the IDE, use **File › Invalidate Caches…**. The symbol index and syntax caches are always rebuilt; you can also check **Clear file system cache and Local History**, **Clear language server workspaces (Java import data and indexes)** and **Clear build tool caches (Maven / Gradle sync results)**. Choose **Invalidate and Restart**: the caches are removed at the next start, before any project opens.
+
+## Project folder
+
+Each project keeps its own files in `.atoll/` at the project root:
+
+- `settings.toml`: settings saved with **This project** selected.
+- `run.toml`: run configurations stored as project files, meant to be committed.
+- `run.local.toml`: run configurations kept to yourself. Atoll adds it to `.atoll/.gitignore`.
+- `data-source-folders.toml`: Database data source folders, saved with the project.
+- `workspace.json`: the projects of a workspace.
+
+## Move the local data
+
+The local data can grow large (JDKs, language servers, indexes). To keep it on another drive, set `ATOLL_LOCAL_DATA_DIR` to an absolute path before starting Atoll. The IDE then uses `<ATOLL_LOCAL_DATA_DIR>/ai.l0ng.atoll` and creates it if missing.
+
+On Windows, for example:
+
+```bat
+setx ATOLL_LOCAL_DATA_DIR "E:\Atoll"
+```
+
+On macOS and Linux, set it in the environment Atoll starts from.
+
+- If the path is relative or can't be written to, Atoll shows an error and exits instead of falling back to the default location.
+- Configuration, user data and logs stay where they are unless you move them too (see below). Logs are still written when the variable is wrong, so you can find out why.
+- Existing data is not moved. Either let Atoll download and rebuild it, or quit Atoll and move only `tools/`, `language-server-runtimes/`, `index/`, `cache/`, `lsp/`, `notebook-runtime/`, `server/`, `logs/`, `agents/tools/`, `agents/registry.json` and the top-level `java-usages-*.jar` / `java-usages-*.tmp` files, keeping their relative paths. Leave everything else in place.
+
+## Move configuration, user data or logs
+
+Each of the other directories has its own variable, set the same way as `ATOLL_LOCAL_DATA_DIR`: an absolute path, read when Atoll starts. Atoll then uses `<path>/ai.l0ng.atoll` and creates it if missing.
+
+| Variable              | Moves         |
+| --------------------- | ------------- |
+| `ATOLL_CONFIG_DIR` | Configuration |
+| `ATOLL_DATA_DIR`   | User data     |
+| `ATOLL_LOG_DIR`    | Logs          |
+
+- Set only the ones you want to move; the rest keep their default locations. Pointing several variables at the same path is fine.
+- If the configuration or user data path is relative or can't be used, Atoll shows an error and exits instead of falling back to the default location. A wrong log path only turns off the log file.
+- Existing files are not moved. To keep your settings, plugins and history, quit Atoll and copy the old folder's contents to the new location first.
+
+## Portable install
+
+Instead of setting variables, put a file named `atoll.properties` next to the Atoll executable (on Linux, next to the AppImage file; on macOS, in the folder that holds `Atoll.app`). Each line sets one of the four variables above; `#` starts a comment, and a relative path is taken from the file's folder. For example, to keep everything in a `data` folder beside the executable on a USB drive:
+
+```properties
+ATOLL_CONFIG_DIR=data
+ATOLL_DATA_DIR=data
+ATOLL_LOCAL_DATA_DIR=data
+```
+
+- A variable set in the environment wins over the file.
+- The file is read once at start. The IDE passes the locations on to the processes it starts, such as terminals.
+- Other lines are ignored.
+
+## Logs
+
+Atoll writes one log file per day, `atoll.<date>.log`, and keeps the last 7. Panics are written to the current log too.
+
+- Open the folder with **Help › Show Log in Finder** (macOS), **Help › Show Log in Explorer** (Windows) or **Help › Show Log in Files** (Linux). The same link is in **About Atoll**.
+- For more detail, start Atoll with the `RUST_LOG` environment variable set, for example `RUST_LOG=debug`. The default is `info`, with debug output from the app itself.
+
+Attach the log when you [report a problem](/en/reference/troubleshooting#report-a-problem).

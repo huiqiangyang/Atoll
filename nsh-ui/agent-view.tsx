@@ -1,0 +1,1208 @@
+// A session's conversation, shown in the editor island. The Agents tool window
+// keeps the list (what needs the user); this is where a session is read and
+// answered, with the editor's width for long replies, tool output and diffs.
+import { Clipboard, List, Scroll, Text, View, effect, signal } from "nsh";
+import type { ListRef } from "nsh";
+import { Input } from "nsh/base";
+import { Button } from "./ui-button";
+import { M, T, disabled, focusRing } from "./theme";
+import type { AgentEntry, AgentQuestion, AgentTask } from "./types";
+import {
+  PI_AGENT_ID,
+  addAgentAttachments,
+  agentAttachments,
+  agentDrafts,
+  agentEntries,
+  agentEntryState,
+  agentGroupLabel,
+  agentHomeIsolation,
+  agentHomeProvider,
+  agentHomeStarting,
+  agentHomeText,
+  agentInstalling,
+  agentModel,
+  agentProviderName,
+  agentProviders,
+  agentSending,
+  agentStatusColor,
+  agentTasks,
+  agentUnread,
+  answerAgentQuestion,
+  installAgent,
+  installCliAgent,
+  isAgentBusy,
+  isAgentInterrupted,
+  loadAgentEntries,
+  markAgentRead,
+  respondAgentPermission,
+  removeAgentAttachment,
+  sendAgentPrompt,
+  setAgentDraft,
+  startAgentTask,
+  stopAgentTask,
+} from "./agent";
+import { project, projectName, relativePath, showNotice } from "./workbench";
+import { PathPickerHost, openPathPicker } from "./path-picker";
+import { formatClock } from "./format";
+import { firstLine, parseMarkdown, type Block } from "./markdown";
+
+/** Tool output and reasoning open per entry; both stay closed so a long run of
+ *  tool calls stays scannable. */
+const expanded = signal<Record<string, boolean>>({});
+const isOpen = (key: string) => !!expanded()[key];
+const toggle = (key: string) => expanded.update((state) => ({ ...state, [key]: !state[key] }));
+
+/** The approval or question whose answer is on its way to the host. */
+const answering = signal<string | null>(null);
+
+
+function cardStyle() {
+  return {
+  padding: 10,
+  gap: 6,
+  borderRadius: M.islandRadius,
+  borderWidth: 1,
+  get borderColor() {
+    return T.borderStrong;
+  },
+  get backgroundColor() {
+    return T.elev;
+  },
+  };
+}
+
+/** A message's text, one `<Text>` per line. */
+function Lines(props: { text: () => string; color?: string; italic?: boolean; mono?: boolean }) {
+  const lines = () => (props.text() || " ").split("\n");
+  return (
+    <View style={{ gap: 0 }}>
+      <Each of={lines()} key="index">
+        {(line) => (
+          <Text
+            style={{
+              color: props.color ?? T.fg,
+              fontSize: props.mono ? M.small : M.ui,
+              lineHeight: props.mono ? 18 : 20,
+              fontFamily: props.mono ? T.mono : T.ui,
+              fontStyle: props.italic ? "italic" : "normal",
+            }}
+          >
+            {line() || " "}
+          </Text>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function CODE_STYLE() {
+  return {
+  padding: 8,
+  borderRadius: M.controlRadius,
+  borderWidth: 1,
+  get borderColor() {
+    return T.border;
+  },
+  get backgroundColor() {
+    return T.island;
+  },
+  };
+}
+
+/** One Markdown block: a heading, a line, a list item, a quote, code or a rule. */
+function BlockView(props: { block: () => Block }) {
+  const block = () => props.block();
+  return (
+    <View>
+      <If when={block().kind === "h"}>
+        <Text
+          style={{
+            paddingTop: 4,
+            color: T.fgStrong,
+            fontSize: (block() as Extract<Block, { kind: "h" }>).level <= 2 ? 15 : 14,
+            fontWeight: "600",
+            lineHeight: 22,
+            fontFamily: T.ui,
+          }}
+        >
+          {(block() as Extract<Block, { kind: "h" }>).text}
+        </Text>
+      </If>
+      <If when={block().kind === "p"}>
+        <Text style={{ color: T.fg, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui }}>
+          {(block() as Extract<Block, { kind: "p" }>).text || " "}
+        </Text>
+      </If>
+      <If when={block().kind === "list"}>
+        <View style={{ gap: 2 }}>
+          <Each of={(block() as Extract<Block, { kind: "list" }>).items} key="index">
+            {(item) => (
+              <View style={{ flexDirection: "row", gap: 6, paddingLeft: item().depth * 14 }}>
+                <Text
+                  style={{
+                    minWidth: 12,
+                    color: T.subtle,
+                    fontSize: M.ui,
+                    lineHeight: 20,
+                    fontFamily: T.ui,
+                  }}
+                >
+                  {item().marker}
+                </Text>
+                <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui }}>
+                  {item().text}
+                </Text>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={block().kind === "quote"}>
+        <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.borderStrong }}>
+          <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui, fontStyle: "italic" }}>
+            {(block() as Extract<Block, { kind: "quote" }>).text}
+          </Text>
+        </View>
+      </If>
+      <If when={block().kind === "code"}>
+        <View style={{ ...CODE_STYLE() }}>
+          <Scroll horizontal scrollbar={false}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+              {(block() as Extract<Block, { kind: "code" }>).text || " "}
+            </Text>
+          </Scroll>
+        </View>
+      </If>
+      <If when={block().kind === "hr"}>
+        <View style={{ height: 1, marginVertical: 4, backgroundColor: T.borderStrong }} />
+      </If>
+    </View>
+  );
+}
+
+/** The agent's reply as Markdown, or any plain text as its lines. */
+function MessageBody(props: { text: () => string; markdown?: boolean }) {
+  const blocks = () => (props.markdown === false ? [] : parseMarkdown(props.text()));
+  const plain = () => (props.text() || " ").split("\n");
+  return (
+    <View style={{ gap: 6 }}>
+      <If when={props.markdown === false}>
+        <Each of={plain()} key="index">
+          {(line) => (
+            <Text style={{ color: T.fg, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui }}>{line() || " "}</Text>
+          )}
+        </Each>
+      </If>
+      <If when={props.markdown !== false}>
+        <Each of={blocks()} key="index">
+          {(block) => <BlockView block={block} />}
+        </Each>
+      </If>
+    </View>
+  );
+}
+
+/** A muted text action (Copy…), the app's only inline message action. */
+function TextAction(props: { label: string; "aria-label"?: string; onPress: () => void }) {
+  return (
+    <Button
+      onPress={props.onPress}
+      style={{ height: 20, paddingHorizontal: 4, borderRadius: M.controlRadius, cursor: "pointer" }}
+      hoverStyle={{ backgroundColor: T.hover }}
+      focusVisibleStyle={focusRing}
+      accessibilityLabel={props["aria-label"] ?? props.label}
+    >
+      <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{props.label}</Text>
+    </Button>
+  );
+}
+
+function copy(text: string) {
+  void Clipboard.writeText(text).then(
+    () => showNotice("Copied"),
+    () => showNotice("Cannot copy"),
+  );
+}
+
+function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; entryKey: string }) {
+  const entry = () => props.entry();
+  const open = () => isOpen(props.entryKey);
+  const output = () => entry().output ?? "";
+  const diffs = () => entry().diffs ?? [];
+  const mark = () => {
+    switch (entry().status) {
+      case "running":
+        return "•";
+      case "completed":
+        return "✓";
+      case "failed":
+        return "✕";
+      default:
+        return "○";
+    }
+  };
+  const markColor = () =>
+    entry().status === "failed" ? T.danger : entry().status === "completed" ? T.success : T.subtle;
+  const added = () => diffs().reduce((sum, diff) => sum + diff.added, 0);
+  const removed = () => diffs().reduce((sum, diff) => sum + diff.removed, 0);
+  const duration = () => {
+    const started = entry().startedMs;
+    const ended = entry().endedMs;
+    if (!started || !ended || ended <= started) return "";
+    const seconds = Math.round((ended - started) / 1000);
+    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  };
+  return (
+    <View style={{ gap: 2 }}>
+      <View
+        onPressDown={() => output() && toggle(props.entryKey)}
+        style={{
+          minHeight: 24,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 6,
+          borderRadius: M.rowRadius,
+          cursor: output() ? "pointer" : "default",
+        }}
+        hoverStyle={output() ? { backgroundColor: T.hover } : undefined}
+        accessibilityLabel={`${entry().title}, ${entry().status}`}
+        accessibilityHint={output() ? "Shows the tool's output" : undefined}
+      >
+        <Text style={{ color: markColor(), fontSize: M.small, fontFamily: T.mono }}>{mark()}</Text>
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: T.muted,
+            fontSize: M.small,
+            fontFamily: T.ui,
+            numberOfLines: 1,
+          }}
+        >
+          {entry().title}
+        </Text>
+        <If when={diffs().length > 0}>
+          <Text style={{ color: T.success, fontSize: M.tiny, fontFamily: T.mono }}>{`+${added()}`}</Text>
+          <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>{`\u2212${removed()}`}</Text>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+            {`${diffs().length} file${diffs().length === 1 ? "" : "s"}`}
+          </Text>
+        </If>
+        <If when={!!duration()}>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{duration()}</Text>
+        </If>
+        <If when={!!output()}>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{open() ? "Hide" : "Output"}</Text>
+        </If>
+      </View>
+      <If when={open()}>
+        <View
+          style={{
+            marginLeft: 16,
+            padding: 8,
+            gap: 6,
+            borderRadius: M.controlRadius,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.island,
+          }}
+        >
+          <If when={!!entry().command}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+              {`$ ${entry().command ?? ""}`}
+            </Text>
+          </If>
+          <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
+            <Lines text={() => output() || "No output."} color={T.subtle} mono />
+          </Scroll>
+          <View style={{ flexDirection: "row" }}>
+            <TextAction label="Copy" aria-label="Copy the output" onPress={() => copy(output())} />
+          </View>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+function Choice(props: { label: string; danger?: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Button
+      onPress={props.onPress}
+      disabled={props.disabled}
+      style={{
+        height: 26,
+        paddingHorizontal: 10,
+        borderRadius: M.controlRadius,
+        borderWidth: 1,
+        borderColor: props.danger ? T.danger : T.borderStrong,
+        backgroundColor: props.danger ? "transparent" : T.island,
+        cursor: "pointer",
+      }}
+      hoverStyle={{ backgroundColor: T.hover }}
+      disabledStyle={disabled}
+      focusVisibleStyle={focusRing}
+      accessibilityLabel={props.label}
+    >
+      <Text
+        style={{
+          color: props.danger ? T.danger : T.fg,
+          fontSize: M.small,
+          fontWeight: "500",
+          fontFamily: T.ui,
+        }}
+      >
+        {props.label}
+      </Text>
+    </Button>
+  );
+}
+
+/** The answer a question card sends: the option itself, or a JSON object keyed
+ *  by question when the agent asked several at once. */
+function questionAnswer(questions: AgentQuestion[], label: string): string {
+  const first = questions[0];
+  if (questions.length <= 1 || !first) return label;
+  return JSON.stringify({ [first.question]: [label] });
+}
+
+function QuestionCard(props: { task: string; entry: () => Extract<AgentEntry, { type: "question" }> }) {
+  const entry = () => props.entry();
+  const key = () => `${props.task}:q:${entry().id}`;
+  const busy = () => answering() === key();
+  const pending = () => !entry().chosen;
+  return (
+    <View style={[{ ...cardStyle() }, pending() ? { borderColor: T.accent } : null]}>
+      <Text style={{ color: T.fgStrong, fontSize: M.ui, fontWeight: "600", fontFamily: T.ui }}>
+        {entry().title || "The agent needs an answer"}
+      </Text>
+      <Each of={entry().questions} key="index">
+        {(question) => (
+          <View style={{ gap: 5 }}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+              {question().question}
+            </Text>
+            <If when={pending()}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <Each of={question().options} key="index">
+                  {(option) => (
+                    <Choice
+                      label={option().label}
+                      disabled={busy()}
+                      onPress={() => {
+                        answering.set(key());
+                        void answerAgentQuestion(props.task, entry().id, questionAnswer(entry().questions, option().label))
+                          .catch(() => undefined)
+                          .finally(() => answering.set(null));
+                      }}
+                    />
+                  )}
+                </Each>
+              </View>
+            </If>
+          </View>
+        )}
+      </Each>
+      <If when={!!entry().chosen}>
+        <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>{`Answered: ${entry().chosen}`}</Text>
+      </If>
+    </View>
+  );
+}
+
+function PermissionCard(props: { task: string; entry: () => Extract<AgentEntry, { type: "permission" }> }) {
+  const entry = () => props.entry();
+  const key = () => `${props.task}:p:${entry().id}`;
+  const busy = () => answering() === key();
+  const pending = () => !entry().chosen;
+  return (
+    <View style={[{ ...cardStyle() }, pending() ? { borderColor: T.accent } : null]}>
+      <Text style={{ color: T.fgStrong, fontSize: M.ui, fontWeight: "600", fontFamily: T.ui }}>
+        {entry().title || "The agent asks for permission"}
+      </Text>
+      <If when={!!entry().command}>
+        <Text
+          style={{
+            padding: 6,
+            borderRadius: M.controlRadius,
+            backgroundColor: T.island,
+            color: T.fg,
+            fontSize: M.small,
+            lineHeight: 18,
+            fontFamily: T.mono,
+          }}
+        >
+          {entry().command ?? ""}
+        </Text>
+      </If>
+      <If when={pending()}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Each of={entry().options} key={(option) => option.id}>
+            {(option) => (
+              <Choice
+                label={option().name}
+                danger={option().kind.startsWith("reject")}
+                disabled={busy()}
+                onPress={() => {
+                  answering.set(key());
+                  void respondAgentPermission(props.task, entry().id, option().id)
+                    .catch(() => undefined)
+                    .finally(() => answering.set(null));
+                }}
+              />
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={!!entry().chosen}>
+        <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>{`Answered: ${entry().chosen}`}</Text>
+      </If>
+    </View>
+  );
+}
+
+function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
+  const entry = () => props.entry();
+  const key = () => `${props.task}:${props.index()}`;
+  return (
+    <View style={{ maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 6 : 0 }}>
+      <If when={entry().type === "user"}>
+        <View style={{ ...cardStyle() }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={{ flex: 1, color: T.subtle, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+              {(entry() as Extract<AgentEntry, { type: "user" }>).steered ? "YOU · SENT INTO THE TURN" : "YOU"}
+            </Text>
+            <If when={!!(entry() as Extract<AgentEntry, { type: "user" }>).sentMs}>
+              <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
+                {formatClock((entry() as Extract<AgentEntry, { type: "user" }>).sentMs ?? 0)}
+              </Text>
+            </If>
+          </View>
+          <Lines text={() => (entry() as Extract<AgentEntry, { type: "user" }>).text} />
+          <If when={((entry() as Extract<AgentEntry, { type: "user" }>).attachments ?? []).length > 0}>
+            <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 16, fontFamily: T.mono }}>
+              {(entry() as Extract<AgentEntry, { type: "user" }>).attachments.join("  ")}
+            </Text>
+          </If>
+        </View>
+      </If>
+      <If when={entry().type === "agent"}>
+        <View style={{ paddingVertical: 3, gap: 2 }}>
+          <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+          <View style={{ flexDirection: "row" }}>
+            <TextAction
+              label="Copy"
+              aria-label="Copy the reply"
+              onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
+            />
+          </View>
+        </View>
+      </If>
+      <If when={entry().type === "thought"}>
+        <View>
+          <View
+            onPressDown={() => toggle(`${key()}:thought`)}
+            style={{ minHeight: 22, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
+            accessibilityLabel="The agent's reasoning"
+            accessibilityHint="Shows or hides it"
+          >
+            <Text style={{ color: T.faint, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+              {isOpen(`${key()}:thought`) ? "THINKING" : "THINKING…"}
+            </Text>
+            <If when={!isOpen(`${key()}:thought`)}>
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  color: T.faint,
+                  fontSize: M.tiny,
+                  fontFamily: T.ui,
+                  numberOfLines: 1,
+                }}
+              >
+                {firstLine((entry() as Extract<AgentEntry, { type: "thought" }>).text)}
+              </Text>
+            </If>
+          </View>
+          <If when={isOpen(`${key()}:thought`)}>
+            <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.borderStrong }}>
+              <Lines text={() => (entry() as Extract<AgentEntry, { type: "thought" }>).text} color={T.subtle} italic />
+            </View>
+          </If>
+        </View>
+      </If>
+      <If when={entry().type === "tool"}>
+        <ToolRow entry={() => entry() as Extract<AgentEntry, { type: "tool" }>} entryKey={`${key()}:tool`} />
+      </If>
+      <If when={entry().type === "question"}>
+        <QuestionCard task={props.task} entry={() => entry() as Extract<AgentEntry, { type: "question" }>} />
+      </If>
+      <If when={entry().type === "permission"}>
+        <PermissionCard task={props.task} entry={() => entry() as Extract<AgentEntry, { type: "permission" }>} />
+      </If>
+      <If when={entry().type === "plan"}>
+        <View style={{ paddingVertical: 4, gap: 2 }}>
+          <Each of={(entry() as Extract<AgentEntry, { type: "plan" }>).items} key="index">
+            {(item) => (
+              <Text
+                style={{
+                  color: item().status === "completed" ? T.subtle : T.fg,
+                  fontSize: M.small,
+                  lineHeight: 18,
+                  fontFamily: T.ui,
+                }}
+              >
+                {`${item().status === "completed" ? "✓" : item().status === "in_progress" ? "•" : "○"} ${item().content}`}
+              </Text>
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={entry().type === "subagent"}>
+        <View
+          style={{
+            minHeight: 24,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 6,
+            borderRadius: M.rowRadius,
+          }}
+        >
+          <Text style={{ color: T.accent, fontSize: M.small, fontFamily: T.mono }}>◆</Text>
+          <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
+            {(entry() as Extract<AgentEntry, { type: "subagent" }>).title ?? "Subagent"}
+          </Text>
+          <If when={!!(entry() as Extract<AgentEntry, { type: "subagent" }>).activity}>
+            <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+              {(entry() as Extract<AgentEntry, { type: "subagent" }>).activity ?? ""}
+            </Text>
+          </If>
+          <If when={(entry() as Extract<AgentEntry, { type: "subagent" }>).tools > 0}>
+            <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+              {`${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools} tools`}
+            </Text>
+          </If>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
+            {(entry() as Extract<AgentEntry, { type: "subagent" }>).status}
+          </Text>
+        </View>
+      </If>
+      <If when={entry().type === "error"}>
+        <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+          {(entry() as Extract<AgentEntry, { type: "error" }>).message}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function formatTokens(tokens: number): string {
+  if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
+  if (tokens >= 1000) return `${Math.round(tokens / 1000)}k`;
+  return String(tokens);
+}
+
+/** Above the conversation: what the session is doing, on which agent and model. */
+function TaskHeader(props: { task: () => AgentTask | undefined }) {
+  const task = () => props.task();
+  return (
+    <View
+      style={{
+        height: M.navigationbar,
+        flexShrink: 0,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 10,
+        backgroundColor: T.island,
+      }}
+    >
+      <View
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: 4,
+          backgroundColor: task() ? agentStatusColor(task()!) : T.faint,
+          flexShrink: 0,
+        }}
+      />
+      <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
+        {task() ? agentGroupLabel(task()!) : "Agent"}
+      </Text>
+      <If when={task()}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
+        <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
+        <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
+          {agentProviderName(task()!.provider)}
+        </Text>
+        <If when={!!agentModel(task()!)}>
+          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
+          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
+            {agentModel(task()!) ?? ""}
+          </Text>
+        </If>
+        <If when={!!task()!.branch}>
+          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
+          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.mono, numberOfLines: 1 }}>
+            {task()!.branch ?? ""}
+          </Text>
+        </If>
+        </View>
+      </If>
+      <View style={{ flex: 1 }} />
+      <If when={!!task()?.usage}>
+        <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+          {`${formatTokens(task()!.usage!.used)} / ${formatTokens(task()!.usage!.size)} tokens`}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+/** The message being typed for this session, Send, and Stop while it works. */
+function Composer(props: { task: () => AgentTask | undefined; onSent: () => void }) {
+  const id = () => props.task()?.id ?? "";
+  const draft = () => agentDrafts()[id()] ?? "";
+  const attachments = () => agentAttachments()[id()] ?? [];
+  const busy = () => (props.task() ? isAgentBusy(props.task()!) : false);
+  const sending = () => !!agentSending()[id()];
+  const canSend = () => !!id() && (!!draft().trim() || attachments().length > 0) && !sending();
+  const send = () => {
+    if (!canSend()) return;
+    void sendAgentPrompt(id(), draft(), attachments());
+    props.onSent();
+  };
+  const attach = (mode: "file" | "dir") => {
+    const task = id();
+    if (!task || sending()) return;
+    void openPathPicker({
+      title: mode === "file" ? "Attach files" : "Attach a folder",
+      mode,
+      multiple: mode === "file",
+      initial: project()?.root,
+      source: "agent",
+    }).then((paths) => {
+      if (paths?.length) addAgentAttachments(task, paths);
+    });
+  };
+  return (
+    <View
+      style={{
+        flexShrink: 0,
+        padding: 10,
+        gap: 8,
+        borderTopWidth: 1,
+        borderTopColor: T.border,
+      }}
+    >
+      <Input
+        multiline
+        submitBehavior="submit"
+        value={draft()}
+        onChange={({ value }) => setAgentDraft(id(), value)}
+        onSubmit={send}
+        placeholder={busy() ? "Add to the running turn…" : "Message the agent"}
+        autoComplete="off"
+        style={{
+          minHeight: 64,
+          maxHeight: 220,
+          padding: 8,
+          borderRadius: M.controlRadius,
+          borderWidth: 1,
+          borderColor: T.borderStrong,
+          backgroundColor: T.island,
+          color: T.fg,
+          fontSize: M.ui,
+          lineHeight: 19,
+          fontFamily: T.ui,
+          placeholderColor: T.faint,
+        }}
+        focusStyle={{ borderColor: T.accent }}
+      />
+      <If when={attachments().length > 0}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+          <Each of={attachments()} key={(path) => path}>
+            {(path) => (
+              <View
+                style={{
+                  maxWidth: 300,
+                  height: 22,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingLeft: 8,
+                  paddingRight: 2,
+                  borderRadius: 11,
+                  borderWidth: 1,
+                  borderColor: T.borderStrong,
+                  backgroundColor: T.elev,
+                }}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    color: T.muted,
+                    fontSize: M.tiny,
+                    fontFamily: T.mono,
+                    numberOfLines: 1,
+                  }}
+                  accessibilityLabel={path()}
+                >
+                  {relativePath(path())}
+                </Text>
+                <Button
+                  onPress={() => removeAgentAttachment(id(), path())}
+                  style={{ width: 18, height: 18, borderRadius: 9, alignItems: "center", cursor: "pointer" }}
+                  hoverStyle={{ backgroundColor: T.hover }}
+                  focusVisibleStyle={focusRing}
+                  accessibilityLabel={`Remove ${relativePath(path())}`}
+                >
+                  <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>×</Text>
+                </Button>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Choice label="Attach File" disabled={sending() || !id()} onPress={() => attach("file")} />
+        <Choice label="Attach Folder" disabled={sending() || !id()} onPress={() => attach("dir")} />
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: busy() ? T.subtle : T.faint,
+            fontSize: M.tiny,
+            fontFamily: T.ui,
+            numberOfLines: 1,
+          }}
+        >
+          {busy()
+            ? `${props.task() ? agentGroupLabel(props.task()!) : "Working"} — Enter adds to the turn`
+            : "Enter sends · Shift+Enter adds a line"}
+        </Text>
+        <If when={busy()}>
+          <Button
+            onPress={() => void stopAgentTask(id())}
+            style={{
+              height: 28,
+              paddingHorizontal: 12,
+              borderRadius: M.controlRadius,
+              borderWidth: 1,
+              borderColor: T.borderStrong,
+              cursor: "pointer",
+            }}
+            hoverStyle={{ backgroundColor: T.hover }}
+            focusVisibleStyle={focusRing}
+            accessibilityLabel="Stop the agent"
+          >
+            <Text style={{ color: T.fg, fontSize: M.small, fontWeight: "500", fontFamily: T.ui }}>Stop</Text>
+          </Button>
+        </If>
+        <Button
+          onPress={send}
+          disabled={!canSend()}
+          style={{
+            height: 28,
+            paddingHorizontal: 14,
+            borderRadius: M.controlRadius,
+            backgroundColor: T.accent,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ filter: "brightness(1.08)" }}
+          disabledStyle={disabled}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel="Send the message"
+        >
+          <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>Send</Text>
+        </Button>
+      </View>
+      <PathPickerHost />
+    </View>
+  );
+}
+
+export function AgentConversation(props: { task: () => string }) {
+  const task = () => agentTasks()[props.task()];
+  const entries = () => agentEntries()[props.task()] ?? [];
+  const state = () => agentEntryState()[props.task()];
+  // A long reply can run past the viewport while the user reads further up: the
+  // list then offers a way back instead of pulling the view around.
+  const atEnd = signal(true);
+  let list: ListRef | null = null;
+  // A session open in the editor is read: clear its unread mark (the host keeps
+  // it for the other windows until it is told).
+  effect(() => {
+    const id = props.task();
+    if (!id) return;
+    if (agentEntries()[id] === undefined && agentEntryState()[id] === undefined) void loadAgentEntries(id);
+    if (agentUnread()[id]) void markAgentRead(id);
+  });
+  const working = () => !!task() && isAgentBusy(task()!);
+  return (
+    <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: T.island }}>
+      <TaskHeader task={task} />
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <List
+          each={entries()}
+          keyExtractor={(_entry, index) => String(index)}
+          estimatedItemSize={72}
+          initialScrollAtEnd
+          alignment="bottom"
+          maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
+          contentStyle={{ padding: 16, gap: 12 }}
+          style={{ flex: 1, minHeight: 0 }}
+          ref={(ref) => {
+            list = ref;
+          }}
+          onScroll={(event) => {
+            const distance = event.contentSize.height - (event.offset.y + event.size.height);
+            atEnd.set(distance < 48);
+          }}
+          footer={
+            <If when={working()}>
+              <View style={{ paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
+                <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.ui }}>Working…</Text>
+              </View>
+            </If>
+          }
+          empty={<ConversationEmpty task={task} state={state} onRetry={() => void loadAgentEntries(props.task())} />}
+        >
+          {(entry, index) => <EntryRow task={props.task()} entry={entry} index={index} />}
+        </List>
+        <If when={!atEnd()}>
+          <View style={{ position: "absolute", right: 16, bottom: 12 }}>
+            <Button
+              onPress={() => list?.scrollToEnd({ animated: true })}
+              style={{
+                height: 26,
+                paddingHorizontal: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                borderRadius: 13,
+                borderWidth: 1,
+                borderColor: T.borderStrong,
+                backgroundColor: T.popup,
+                cursor: "pointer",
+                boxShadow: T.shadowPopup,
+              }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              focusVisibleStyle={focusRing}
+              accessibilityLabel="Jump to the latest message"
+            >
+              <Text style={{ color: T.fg, fontSize: M.tiny, fontWeight: "500", fontFamily: T.ui }}>
+                Jump to latest
+              </Text>
+            </Button>
+          </View>
+        </If>
+      </View>
+      <Composer task={task} onSent={() => list?.scrollToEnd({ animated: true })} />
+    </View>
+  );
+}
+
+/** What the conversation shows before it has messages: loading, a failure, or
+ *  an empty session. */
+function ConversationEmpty(props: {
+  task: () => AgentTask | undefined;
+  state: () => "loading" | "ready" | "failed" | undefined;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={{ paddingVertical: 8, gap: 8 }}>
+      <If when={!props.task()}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+          This session is not in the project's list any more.
+        </Text>
+      </If>
+      <If when={!!props.task() && props.state() === "failed"}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={{ color: T.danger, fontSize: M.small, fontFamily: T.ui }}>
+            Cannot load this conversation.
+          </Text>
+          <Choice label="Retry" onPress={props.onRetry} />
+        </View>
+      </If>
+      <If when={!!props.task() && props.state() !== "failed"}>
+        <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>
+          {props.state() === "ready" ? "No messages yet — say what you want done." : "Loading conversation…"}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+/** The agents the New Task page offers: pi, plus the three CLIs most projects
+ *  already have. Other installed agents join them; the rest are installed from
+ *  Settings › Agents, so this page stays four rows long. */
+const FEATURED_AGENT_IDS = [PI_AGENT_ID, "claude", "codex", "gemini"];
+
+type AgentChoice = {
+  id: string;
+  name: string;
+  installed: boolean;
+  installable: boolean;
+  installCommand: string | null;
+};
+
+function agentChoices(): AgentChoice[] {
+  const providers = agentProviders();
+  const byId = new Map(providers.map((provider) => [provider.id, provider]));
+  const rows: AgentChoice[] = [];
+  for (const id of FEATURED_AGENT_IDS) {
+    const provider = byId.get(id);
+    if (provider) {
+      const installable = !provider.installed && (!!provider.cliInstallCommand || id === PI_AGENT_ID);
+      rows.push({
+        id,
+        name: provider.name,
+        installed: provider.installed,
+        installable,
+        installCommand: provider.cliInstallCommand ?? null,
+      });
+    } else if (id === PI_AGENT_ID) {
+      rows.push({ id, name: "pi", installed: false, installable: true, installCommand: null });
+    }
+  }
+  for (const provider of providers) {
+    if (!FEATURED_AGENT_IDS.includes(provider.id) && provider.installed) {
+      rows.push({ id: provider.id, name: provider.name, installed: true, installable: false, installCommand: null });
+    }
+  }
+  return rows;
+}
+
+function AgentRow(props: { choice: () => AgentChoice }) {
+  const choice = () => props.choice();
+  const selected = () => agentHomeProvider() === choice().id;
+  const installing = () => agentInstalling()?.id === choice().id;
+  const install = () => {
+    if (choice().installCommand) void installCliAgent(choice().id, choice().installCommand!);
+    else void installAgent(choice().id);
+  };
+  const pick = () => {
+    if (choice().installed) agentHomeProvider.set(choice().id);
+    else if (choice().installable) install();
+  };
+  const enabled = () => choice().installed || choice().installable;
+  return (
+    <View style={{ gap: 3 }}>
+      <Button
+        onPress={pick}
+        disabled={!enabled() || installing()}
+        style={{
+          height: 28,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingHorizontal: 8,
+          borderRadius: M.controlRadius,
+          borderWidth: 1,
+          borderColor: selected() ? T.accent : T.borderStrong,
+          backgroundColor: selected() ? T.selected : "transparent",
+          cursor: enabled() ? "pointer" : "default",
+        }}
+        hoverStyle={{ backgroundColor: selected() ? T.selected : T.hover }}
+        disabledStyle={choice().installed || choice().installable ? disabled : undefined}
+        focusVisibleStyle={focusRing}
+        accessibilityLabel={
+          choice().installed
+            ? `Start with ${choice().name}`
+            : choice().installable
+              ? `Install ${choice().name}`
+              : `${choice().name} is not installed`
+        }
+      >
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: selected() ? T.fgStrong : choice().installed ? T.fg : T.subtle,
+            fontSize: M.small,
+            fontWeight: selected() ? "600" : "400",
+            fontFamily: T.ui,
+            numberOfLines: 1,
+          }}
+        >
+          {choice().name}
+        </Text>
+        <If when={selected()}>
+          <Text style={{ color: T.accent, fontSize: M.small, fontFamily: T.ui }}>✓</Text>
+        </If>
+        <If when={!choice().installed}>
+          <Text
+            style={{
+              color: choice().installable ? T.link : T.faint,
+              fontSize: M.tiny,
+              fontWeight: choice().installable ? "600" : "400",
+              fontFamily: T.ui,
+            }}
+          >
+            {installing() ? "Installing…" : choice().installable ? "Install" : "not installed"}
+          </Text>
+        </If>
+      </Button>
+      <If when={installing()}>
+        <Text style={{ paddingLeft: 2, color: T.faint, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 2 }}>
+          {agentInstalling()?.text ?? ""}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function IsolationChoice(props: { value: "local" | "worktree"; label: string; hint: string }) {
+  const selected = () => agentHomeIsolation() === props.value;
+  return (
+    <Button
+      onPress={() => agentHomeIsolation.set(props.value)}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        flexDirection: "column",
+        alignItems: "stretch",
+        padding: 8,
+        gap: 2,
+        borderRadius: M.controlRadius,
+        borderWidth: 1,
+        borderColor: selected() ? T.accent : T.borderStrong,
+        backgroundColor: selected() ? T.selected : "transparent",
+        cursor: "pointer",
+      }}
+      hoverStyle={{ backgroundColor: selected() ? T.selected : T.hover }}
+      focusVisibleStyle={focusRing}
+      accessibilityLabel={props.label}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Text
+          style={{ flex: 1, color: selected() ? T.fgStrong : T.fg, fontSize: M.small, fontWeight: "500", fontFamily: T.ui }}
+        >
+          {props.label}
+        </Text>
+        <If when={selected()}>
+          <Text style={{ color: T.accent, fontSize: M.small, fontFamily: T.ui }}>✓</Text>
+        </If>
+      </View>
+      <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 15, fontFamily: T.ui }}>{props.hint}</Text>
+    </Button>
+  );
+}
+
+/** The New Task page: which agent, where it works, and the first message. */
+export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}) {
+  const canStart = () => !!agentHomeProvider() && !!agentHomeText().trim() && !agentHomeStarting();
+  return (
+    <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: T.island }}>
+      <If when={!props.hideHeader}>
+        <View
+          style={{
+            height: M.navigationbar,
+            flexShrink: 0,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingHorizontal: 10,
+          }}
+        >
+          <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>New Agent Task</Text>
+        </View>
+      </If>
+      <Scroll style={{ flex: 1, minHeight: 0 }} keyboardDismissMode="interactive" contentStyle={{ padding: props.mobile ? 14 : 20, gap: 16 }}>
+        <View style={{ width: "100%", maxWidth: 720, gap: 16 }}>
+          <View style={{ gap: 4 }}>
+            <Text style={{ color: T.fgStrong, fontSize: 16, fontWeight: "600", fontFamily: T.ui }}>
+              Start a task with a coding agent
+            </Text>
+            <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 19, fontFamily: T.ui }}>
+              It works in {projectName()} and reports here. The session joins the Agents list and
+              reopens as a tab.
+            </Text>
+          </View>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>AGENT</Text>
+            <View style={{ gap: 4 }}>
+              <Each of={agentChoices()} key={(choice) => choice.id}>
+                {(choice) => <AgentRow choice={choice} />}
+              </Each>
+            </View>
+          </View>
+          <If when={!!project()?.isGit}>
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
+                WHERE IT WORKS
+              </Text>
+              <View style={{ flexDirection: props.mobile ? "column" : "row", gap: 8 }}>
+                <IsolationChoice
+                  value="local"
+                  label="Local checkout"
+                  hint="Changes land in the project; you commit them."
+                />
+                <IsolationChoice
+                  value="worktree"
+                  label="New worktree"
+                  hint="Its own branch and folder, reviewed here."
+                />
+              </View>
+            </View>
+          </If>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
+              FIRST MESSAGE
+            </Text>
+            <Input
+              multiline
+              value={agentHomeText()}
+              onChange={({ value }) => agentHomeText.set(value)}
+              placeholder="What should the agent do?"
+              autoComplete="off"
+              style={{
+                minHeight: 104,
+                maxHeight: 360,
+                padding: 10,
+                borderRadius: M.controlRadius,
+                borderWidth: 1,
+                borderColor: T.borderStrong,
+                backgroundColor: T.island,
+                color: T.fg,
+                fontSize: M.ui,
+                lineHeight: 20,
+                fontFamily: T.ui,
+                placeholderColor: T.faint,
+              }}
+              focusStyle={{ borderColor: T.accent }}
+            />
+          </View>
+          <View style={{ flexDirection: props.mobile ? "column" : "row", alignItems: props.mobile ? "stretch" : "center", gap: 10 }}>
+            <Button
+              onPress={() => void startAgentTask()}
+              disabled={!canStart()}
+              style={{
+                height: 30,
+                paddingHorizontal: 16,
+                borderRadius: M.controlRadius,
+                backgroundColor: T.accent,
+                cursor: "pointer",
+                alignSelf: props.mobile ? "flex-start" : undefined,
+              }}
+              hoverStyle={{ filter: "brightness(1.08)" }}
+              disabledStyle={disabled}
+              focusVisibleStyle={focusRing}
+              accessibilityLabel="Start the task"
+            >
+              <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+                {agentHomeStarting() ? "Starting…" : "Start Task"}
+              </Text>
+            </Button>
+            <Text style={{ flex: props.mobile ? undefined : 1, color: T.faint, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>
+              The agent asks before it runs commands; answer it in the conversation.
+            </Text>
+          </View>
+        </View>
+      </Scroll>
+    </View>
+  );
+}

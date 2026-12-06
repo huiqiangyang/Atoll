@@ -1,0 +1,38 @@
+[tools]
+rust = { version = "1.100.0", profile = "minimal", components = ["rustfmt", "clippy"] }
+
+[tasks.setup]
+description = "Fetch the Rust workspace dependencies"
+run = "cargo fetch"
+
+[tasks.server]
+description = "Build the atoll-server host"
+run = "cargo build -p ide-host --bin atoll-server"
+
+[tasks.web]
+description = "Build the Atoll nsh workbench for the web"
+run = "bash nsh-ui/build.sh"
+
+[tasks.run]
+description = "Serve Atoll and its RPC on http://127.0.0.1:8090"
+run = "./target/debug/atoll-server --web --no-auth --host 127.0.0.1 --port 8090 --web-dir nsh-ui/dist"
+
+[tasks."package:macos"]
+description = "Package Atoll for macOS, client only"
+run = "bash nsh-ui/package.sh --target macos"
+
+[tasks."package:macos:server"]
+description = "Package Atoll for macOS with a bundled atoll-server"
+run = "bash nsh-ui/package.sh --target macos --bundle-server"
+
+[tasks.test]
+description = "Run the Rust workspace tests"
+run = "cargo test --workspace"
+
+[tasks.check]
+description = "Format, lint and test the Rust workspace"
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  { task = "test" },
+]

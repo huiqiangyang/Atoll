@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Package Atoll for a desktop target.
+#
+# Default: client only, exactly as before.
+#   bash nsh-ui/package.sh --target macos
+#
+# Bundle an atoll-server beside the client (same host platform):
+#   bash nsh-ui/package.sh --target macos --bundle-server
+#   bash nsh-ui/package.sh --target linux --bundle-server --server-bin target/release/atoll-server
+#
+# The server is copied into:
+#   macOS   Atoll.app/Contents/Resources/atoll-server
+#   Linux   Atoll/atoll-server
+#   Windows Atoll/atoll-server.exe
+# together with a minimal server-web/index.html, because atoll-server --web
+# requires a readable web directory even though the native client only uses its
+# WebSocket API.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+export PATH="$PATH:$HOME/.nsh/bin:$HOME/.cargo/bin"
+if ! command -v nsh >/dev/null 2>&1; then
+  echo "nsh CLI not found in PATH (expected ~/.nsh/bin/nsh)" >&2
+  exit 1
+fi
+
+TARGET=""
+OUT="nsh-ui/out"
+BUNDLE=0
+SERVER_BIN=""
+SIGN=""
+NAME="Atoll"
+ID="ai.l0ng.atoll.nsh"
+ICON="nsh-ui/icon-1024.png"
+
+usage() {
+  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+  cat <<'USAGE'
+Options:
+  --target <macos|linux|windows|web>   Target (default: this host)
+  --out <dir>                         Output directory (default: nsh-ui/out)
+  --bundle-server                     Copy atoll-server into the package
+  --server-bin <path>                 Server binary (default: target/release/atoll-server)
+  --sign <identity>                   macOS signing identity, passed to nsh and used for the re-sign
+  --name <name>                       Display name (default: Atoll)
+  --id <id>                           Bundle id (default: ai.l0ng.atoll.nsh)
+  --icon <png>                        Icon (default: nsh-ui/icon-1024.png)
+  -h, --help
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --target) TARGET="${2:-}"; shift 2 ;;
+    --out) OUT="${2:-}"; shift 2 ;;
+    --bundle-server) BUNDLE=1; shift ;;
+    --server-bin) SERVER_BIN="${2:-}"; BUNDLE=1; shift 2 ;;
+    --sign) SIGN="${2:-}"; shift 2 ;;
+    --name) NAME="${2:-}"; shift 2 ;;
+    --id) ID="${2:-}"; shift 2 ;;
+    --icon) ICON="${2:-}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [[ -z "$TARGET" ]]; then
+  case "$(uname -s)" in
+    Darwin) TARGET=macos ;;
+    Linux) TARGET=linux ;;
+    MINGW*|MSYS*|CYGWIN*) TARGET=windows ;;
+    *) echo "cannot infer target; pass --target" >&2; exit 2 ;;
+  esac
+fi
+if [[ "$TARGET" == "web" && "$BUNDLE" == 1 ]]; then
+  echo "--bundle-server is not supported for web; embed the server in your deployment instead" >&2
+  exit 2
+fi
+
+echo "→ packaging $NAME for $TARGET (bundle-server=$BUNDLE)"
+ARGS=(nsh-ui/App.tsx --target "$TARGET" --out "$OUT" --name "$NAME" --id "$ID" --icon "$ICON")
+if [[ -n "$SIGN" ]]; then ARGS+=(--sign "$SIGN"); fi
+nsh package "${ARGS[@]}"
+
+if [[ "$BUNDLE" == 0 ]]; then
+  echo "✓ client package ready in $OUT (server not bundled)"
+  exit 0
+fi
+
+case "$TARGET" in
+  windows) EXE_SUFFIX=".exe" ;;
+  *) EXE_SUFFIX="" ;;
+esac
+if [[ -z "$SERVER_BIN" ]]; then
+  SERVER_BIN="$ROOT/target/release/atoll-server$EXE_SUFFIX"
+fi
+if [[ ! -f "$SERVER_BIN" ]]; then
+  echo "server binary not found: $SERVER_BIN" >&2
+  echo "building it on this host…"
+  cargo build --release --bin atoll-server
+fi
+if [[ ! -f "$SERVER_BIN" ]]; then
+  echo "server binary not found after cargo build: $SERVER_BIN" >&2
+  exit 3
+fi
+
+case "$TARGET" in
+  macos)
+    APP="$OUT/$NAME.app"
+    RES="$APP/Contents/Resources"
+    SERVER_DEST="$RES/atoll-server"
+    WEB_DEST="$RES/server-web"
+    ;;
+  linux)
+    APP="$OUT/$NAME"
+    SERVER_DEST="$APP/atoll-server"
+    WEB_DEST="$APP/server-web"
+    ;;
+  windows)
+    APP="$OUT/$NAME"
+    SERVER_DEST="$APP/atoll-server.exe"
+    WEB_DEST="$APP/server-web"
+    ;;
+  *)
+    echo "unsupported bundled target: $TARGET" >&2
+    exit 2
+    ;;
+esac
+
+if [[ ! -d "$APP" ]]; then
+  echo "package output not found: $APP" >&2
+  exit 3
+fi
+
+mkdir -p "$WEB_DEST"
+cp "$SERVER_BIN" "$SERVER_DEST"
+chmod +x "$SERVER_DEST"
+# The official plugin catalog is read from the server's `plugins/` folder.
+if [[ -d "$ROOT/plugins/official" ]]; then
+  mkdir -p "$(dirname "$SERVER_DEST")/plugins"
+  rm -rf "$(dirname "$SERVER_DEST")/plugins/official"
+  cp -a "$ROOT/plugins/official" "$(dirname "$SERVER_DEST")/plugins/official"
+fi
+cat > "$WEB_DEST/index.html" <<'HTML'
+<!doctype html><meta charset="utf-8"><title>Atoll Server</title>
+HTML
+
+if [[ "$TARGET" == "macos" ]]; then
+  # Copying the server invalidates the package's signature; sign the nested
+  # executable and the app again. Ad hoc is enough for local use; for
+  # distribution pass --sign "Developer ID Application: …".
+  if [[ -n "$SIGN" ]]; then
+    codesign --force --deep --options runtime --timestamp --sign "$SIGN" "$APP"
+  else
+    codesign --force --deep --sign - "$APP"
+  fi
+fi
+
+if [[ "$TARGET" == "linux" && -f "$OUT/$NAME.tar.gz" ]]; then
+  rm -f "$OUT/$NAME.tar.gz"
+  tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
+fi
+
+if [[ "$TARGET" == "windows" ]]; then
+  if command -v zip >/dev/null 2>&1 && [[ -f "$OUT/$NAME.zip" ]]; then
+    rm -f "$OUT/$NAME.zip"
+    (cd "$OUT" && zip -qr "$NAME.zip" "$NAME")
+  else
+    echo "note: the nsh Windows installer/zip was created before the server was copied;" >&2
+    echo "      distribute the directory $APP or rebuild the installer after bundling." >&2
+  fi
+fi
+
+echo "✓ bundled package ready: $APP"
+echo "  server: $SERVER_DEST"

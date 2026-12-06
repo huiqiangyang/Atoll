@@ -1,0 +1,14 @@
+{
+  "name": "Atoll",
+  "id": "ai.l0ng.atoll.nsh",
+  "version": "0.1.0",
+  "build": 12,
+  "appearance": "dark",
+  "web": {
+    "base": "/"
+  },
+  "icon": "icon-1024.png",
+  "android": {
+    "usesCleartextTraffic": true
+  }
+}
