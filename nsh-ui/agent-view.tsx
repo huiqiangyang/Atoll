@@ -751,9 +751,9 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
   const busy = () => (props.task() ? isAgentBusy(props.task()!) : false);
   const sending = () => !!agentSending()[id()];
   const canSend = () => !!id() && (!!draft().trim() || attachments().length > 0) && !sending();
-  const send = () => {
+  const send = (now = false) => {
     if (!canSend()) return;
-    void sendAgentPrompt(id(), draft(), attachments());
+    void sendAgentPrompt(id(), draft(), attachments(), now);
     props.onSent();
   };
   const attachContext = () => {
@@ -858,8 +858,8 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         submitBehavior="submit"
         value={draft()}
         onChange={({ value }) => onChange(value)}
-        onSubmit={send}
-        placeholder={busy() ? "Add to the running turn… · @ context · / skills" : "Message the agent · @ context · / skills"}
+        onSubmit={() => send(false)}
+        placeholder={busy() ? "Queue a follow-up… · @ context · / skills" : "Message the agent · @ context · / skills"}
         autoComplete="off"
         style={{
           minHeight: 64,
@@ -977,7 +977,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           }}
         >
           {busy()
-            ? `${props.task() ? agentGroupLabel(props.task()!) : "Working"} — Enter adds to the turn`
+            ? `${props.task() ? agentGroupLabel(props.task()!) : "Working"} — Enter queues · steer sends now`
             : "Enter sends · @ context · / skills"}
         </Text>
         <If when={busy()}>
@@ -996,14 +996,36 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
             onPress={() => void stopAgentTask(id())}
           />
         </If>
-        <IconButton
-          icon="send"
-          label="Send the message"
-          size={15}
-          disabled={!canSend()}
-          style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
-          onPress={send}
-        />
+        <If when={busy()}>
+          <IconButton
+            icon="steer"
+            label="Steer the running turn"
+            size={15}
+            disabled={!canSend()}
+            style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+            unfiltered
+            onPress={() => send(true)}
+          />
+          <IconButton
+            icon="queue"
+            label="Queue follow-up"
+            size={15}
+            disabled={!canSend()}
+            style={{ width: 28, height: 28, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
+            onPress={() => send(false)}
+          />
+        </If>
+        <If when={!busy()}>
+          <IconButton
+            icon="send"
+            label="Send the message"
+            size={15}
+            disabled={!canSend()}
+            style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+            unfiltered
+            onPress={() => send(false)}
+          />
+        </If>
       </View>
       <PathPickerHost />
     </View>

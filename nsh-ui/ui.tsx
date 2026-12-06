@@ -39,6 +39,7 @@ export function IconButton(props: {
   disabled?: boolean;
   busy?: boolean;
   style?: Record<string, unknown>;
+  unfiltered?: boolean;
 }) {
   return (
     <Button
@@ -67,7 +68,7 @@ export function IconButton(props: {
       focusVisibleStyle={focusRing}
       accessibilityLabel={props.label}
     >
-      <Icon name={props.icon} size={props.size ?? 20} />
+      <Icon name={props.icon} size={props.size ?? 20} unfiltered={props.unfiltered} />
     </Button>
   );
 }

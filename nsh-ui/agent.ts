@@ -333,7 +333,7 @@ export function removeAgentAttachment(task: string, path: string): void {
 }
 
 /** Sends the composer's message as the next turn (or into the running one). */
-export async function sendAgentPrompt(task: string, text: string, files: string[] = []): Promise<void> {
+export async function sendAgentPrompt(task: string, text: string, files: string[] = [], now = false): Promise<void> {
   const message = text.trim();
   const attachments = uniquePaths(files);
   if (!message && attachments.length === 0) return;
@@ -347,6 +347,7 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     text: message,
     attachments,
     sentMs: Date.now(),
+    steered: now,
   };
   const before = agentEntries()[task];
   if (before) agentEntries.update((all) => ({ ...all, [task]: [...before, pending] }));
@@ -355,7 +356,7 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     await rpc.invoke("agent_prompt", {
       task,
       prompt: { text: message, files: attachments, images: [] },
-      now: false,
+      now,
     });
     setAgentAttachments(task, []);
   } catch (error) {
