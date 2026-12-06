@@ -45,7 +45,7 @@ import {
   stopAgentTask,
   unqueueAgentPrompt,
 } from "./agent";
-import { project, projectName, relativePath, showNotice } from "./workbench";
+import { openPath, project, projectName, relativePath, showNotice } from "./workbench";
 import { PathPickerHost, openPathPicker } from "./path-picker";
 import { formatClock } from "./format";
 import { firstLine, parseMarkdown, type Block } from "./markdown";
@@ -225,6 +225,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
   const open = () => isOpen(props.entryKey);
   const output = () => entry().output ?? "";
   const diffs = () => entry().diffs ?? [];
+  const expandable = () => !!output() || diffs().length > 0;
   const mark = () => {
     switch (entry().status) {
       case "running":
@@ -251,7 +252,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
   return (
     <View style={{ gap: 2 }}>
       <View
-        onPressDown={() => output() && toggle(props.entryKey)}
+        onPressDown={() => expandable() && toggle(props.entryKey)}
         style={{
           minHeight: 24,
           flexDirection: "row",
@@ -259,11 +260,11 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
           gap: 6,
           paddingHorizontal: 6,
           borderRadius: M.rowRadius,
-          cursor: output() ? "pointer" : "default",
+          cursor: expandable() ? "pointer" : "default",
         }}
-        hoverStyle={output() ? { backgroundColor: T.hover } : undefined}
+        hoverStyle={expandable() ? { backgroundColor: T.hover } : undefined}
         accessibilityLabel={`${entry().title}, ${entry().status}`}
-        accessibilityHint={output() ? "Shows the tool's output" : undefined}
+        accessibilityHint={expandable() ? "Shows the tool's details" : undefined}
       >
         <Text style={{ color: markColor(), fontSize: M.small, fontFamily: T.mono }}>{mark()}</Text>
         <Text
@@ -288,7 +289,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
         <If when={!!duration()}>
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{duration()}</Text>
         </If>
-        <If when={!!output()}>
+        <If when={expandable()}>
           <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
         </If>
       </View>
@@ -304,6 +305,37 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
             backgroundColor: T.island,
           }}
         >
+          <If when={diffs().length > 0}>
+            <View style={{ gap: 2 }}>
+              <Each of={diffs()} key={(diff) => diff.path}>
+                {(diff) => (
+                  <Button
+                    onPress={() => void openPath(diff().path)}
+                    accessibilityLabel={`Open ${relativePath(diff().path)}`}
+                    style={{
+                      minHeight: 26,
+                      paddingHorizontal: 6,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      borderRadius: M.controlRadius,
+                      cursor: "pointer",
+                    }}
+                    hoverStyle={{ backgroundColor: T.hover }}
+                    focusVisibleStyle={focusRing}
+                  >
+                    <Icon name="file-text" size={12} opacity={0.7} />
+                    <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                      {relativePath(diff().path)}
+                    </Text>
+                    <Text style={{ color: T.success, fontSize: M.tiny, fontFamily: T.mono }}>{`+${diff().added}`}</Text>
+                    <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>{`\u2212${diff().removed}`}</Text>
+                    <Icon name="chevron-right" size={11} opacity={0.45} />
+                  </Button>
+                )}
+              </Each>
+            </View>
+          </If>
           <If when={!!entry().command}>
             <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
               {`$ ${entry().command ?? ""}`}
@@ -457,6 +489,23 @@ function PermissionCard(props: { task: string; entry: () => Extract<AgentEntry, 
   );
 }
 
+function isSessionContext(text: string): boolean {
+  return /(^|\n)## (Context|Skills|Extensions)\b/.test(text);
+}
+
+function contextSummary(text: string): string {
+  const count = (heading: string) => {
+    const section = new RegExp(String.raw`\n## ${heading}\n([\s\S]*?)(?=\n## |$)`).exec(text)?.[1] ?? "";
+    return section.split("\n").filter((line) => /^\s*[-*]\s+/.test(line)).length;
+  };
+  const parts = [
+    count("Context") ? `${count("Context")} file${count("Context") === 1 ? "" : "s"}` : "",
+    count("Skills") ? `${count("Skills")} skill${count("Skills") === 1 ? "" : "s"}` : "",
+    count("Extensions") ? `${count("Extensions")} extension${count("Extensions") === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Session context";
+}
+
 function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
@@ -479,7 +528,9 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
               <Each of={(entry() as Extract<AgentEntry, { type: "user" }>).attachments} key={(path) => path}>
                 {(path) => (
-                  <View
+                  <Button
+                    onPress={() => void openPath(path())}
+                    accessibilityLabel={`Open ${relativePath(path())}`}
                     style={{
                       maxWidth: "100%",
                       flexDirection: "row",
@@ -491,13 +542,16 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                       borderWidth: 1,
                       borderColor: T.border,
                       backgroundColor: T.island,
+                      cursor: "pointer",
                     }}
+                    hoverStyle={{ backgroundColor: T.hover }}
+                    focusVisibleStyle={focusRing}
                   >
                     <Icon name="file-text" size={11} opacity={0.7} />
                     <Text style={{ maxWidth: 240, color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
                       {relativePath(path())}
                     </Text>
-                  </View>
+                  </Button>
                 )}
               </Each>
             </View>
@@ -506,7 +560,32 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
       </If>
       <If when={entry().type === "agent"}>
         <View style={{ paddingVertical: 3, gap: 2 }}>
-          <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+          <If when={isSessionContext((entry() as Extract<AgentEntry, { type: "agent" }>).text)}>
+            <View
+              onPressDown={() => toggle(`${key()}:context`)}
+              style={{ minHeight: 24, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
+              accessibilityLabel="Session context"
+              accessibilityHint={isOpen(`${key()}:context`) ? "Hides the context" : "Shows the context"}
+            >
+              <Icon name="tw-agents" size={12} opacity={0.65} />
+              <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+                SESSION CONTEXT
+              </Text>
+              <If when={!isOpen(`${key()}:context`)}>
+                <Text style={{ flex: 1, minWidth: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                  {contextSummary((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
+                </Text>
+              </If>
+              <View style={{ flex: 1 }} />
+              <Icon name={isOpen(`${key()}:context`) ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
+            </View>
+            <If when={isOpen(`${key()}:context`)}>
+              <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+            </If>
+          </If>
+          <If when={!isSessionContext((entry() as Extract<AgentEntry, { type: "agent" }>).text)}>
+            <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+          </If>
           <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
             <IconButton
               icon="copy"

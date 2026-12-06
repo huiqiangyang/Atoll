@@ -17,7 +17,7 @@ import {
   showNotice,
   tabs,
 } from "./workbench";
-import type { AgentEntry, AgentEvent, AgentProvider, AgentTask } from "./types";
+import type { AgentEntry, AgentEvent, AgentProvider, AgentQueued, AgentTask } from "./types";
 
 // ---------------------------------------------------------------------------
 // State
@@ -342,6 +342,10 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
   // Put the user's own entry in the conversation now, so the composer never
   // looks like it swallowed the message; the host's entry replaces it at the
   // same index when it arrives.
+  const taskState = agentTasks()[task];
+  // While a turn is running, a follow-up belongs in the queue until the host
+  // starts it; do not show it twice as a conversation bubble and a queued row.
+  const queued = !now && !!taskState && isAgentBusy(taskState);
   const pending: AgentEntry = {
     type: "user",
     text: message,
@@ -349,8 +353,15 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     sentMs: Date.now(),
     steered: now,
   };
+  const queueEntry: AgentQueued | null = queued
+    ? { id: `local-${Date.now()}`, prompt: { text: message, files: attachments, images: [] } }
+    : null;
   const before = agentEntries()[task];
-  if (before) agentEntries.update((all) => ({ ...all, [task]: [...before, pending] }));
+  if (queued && taskState && queueEntry) {
+    agentTasks.update((tasks) => ({ ...tasks, [task]: { ...taskState, queue: [...(taskState.queue ?? []), queueEntry] } }));
+  } else if (before) {
+    agentEntries.update((all) => ({ ...all, [task]: [...before, pending] }));
+  }
   agentSending.update((sending) => ({ ...sending, [task]: true }));
   try {
     await rpc.invoke("agent_prompt", {
@@ -360,7 +371,13 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     });
     setAgentAttachments(task, []);
   } catch (error) {
-    if (before) {
+    if (queueEntry) {
+      agentTasks.update((tasks) => {
+        const current = tasks[task];
+        if (!current) return tasks;
+        return { ...tasks, [task]: { ...current, queue: (current.queue ?? []).filter((item) => item.id !== queueEntry.id) } };
+      });
+    } else if (before) {
       agentEntries.update((all) => {
         const current = all[task];
         if (!current || current[current.length - 1] !== pending) return all;
