@@ -676,9 +676,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             accessibilityLabel="The agent's reasoning"
             accessibilityHint="Shows or hides it"
           >
-            <Text style={{ color: T.faint, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
-              {isOpen(`${key()}:thought`) ? "THINKING" : "THINKING…"}
-            </Text>
+            <Icon name="intention-bulb" size={12} opacity={0.65} />
             <If when={!isOpen(`${key()}:thought`)}>
               <Text
                 style={{

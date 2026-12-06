@@ -21,7 +21,7 @@ import { CommitWorkspace } from "./commit-workspace";
 import { CommitOptionsDialog, DiscardDialog } from "./panels/CommitPanel";
 import { MergeDialog } from "./merge-view";
 import { activeTab, cursor, refreshVcs, relativePath } from "./workbench";
-import { agentAttentionCount, agentGroupLabel } from "./agent";
+import { agentAttentionCount } from "./agent";
 import { openBlame, showFileHistory } from "./git";
 import { closeDiffState, diffView } from "./diff-state";
 import { diffMode } from "./diff";
@@ -413,7 +413,6 @@ export function MobileShell() {
           <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingBottom: inset().bottom }}>
             <MobileTopBar
               title={task()?.title ?? "Agent"}
-              subtitle={task() ? agentGroupLabel(task()!) : undefined}
               onBack={() => showMobileRoot("agents")}
             />
             <AgentConversation task={taskId} />
