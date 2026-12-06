@@ -357,8 +357,12 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     ? { id: `local-${Date.now()}`, prompt: { text: message, files: attachments, images: [] } }
     : null;
   const before = agentEntries()[task];
-  if (queued && taskState && queueEntry) {
-    agentTasks.update((tasks) => ({ ...tasks, [task]: { ...taskState, queue: [...(taskState.queue ?? []), queueEntry] } }));
+  if (queued && queueEntry) {
+    agentTasks.update((tasks) => {
+      const current = tasks[task];
+      if (!current) return tasks;
+      return { ...tasks, [task]: { ...current, queue: [...(current.queue ?? []), queueEntry] } };
+    });
   } else if (before) {
     agentEntries.update((all) => ({ ...all, [task]: [...before, pending] }));
   }
