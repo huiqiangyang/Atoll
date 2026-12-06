@@ -966,6 +966,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         borderTopColor: T.border,
       }}
     >
+      <View style={{ width: "100%", maxWidth: 940, gap: 8 }}>
       <If when={slashItems().length > 0}>
         <View
           style={{
@@ -1019,30 +1020,6 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           </Each>
         </View>
       </If>
-      <Input
-        multiline
-        submitBehavior="submit"
-        value={draft()}
-        onChange={({ value }) => onChange(value)}
-        onSubmit={() => send(false)}
-        placeholder={busy() ? "Queue a follow-up… · @ context · / skills" : "Message the agent · @ context · / skills"}
-        autoComplete="off"
-        style={{
-          minHeight: 64,
-          maxHeight: 220,
-          padding: 8,
-          borderRadius: M.controlRadius,
-          borderWidth: 1,
-          borderColor: T.borderStrong,
-          backgroundColor: T.island,
-          color: T.fg,
-          fontSize: M.ui,
-          lineHeight: 19,
-          fontFamily: T.ui,
-          placeholderColor: T.faint,
-        }}
-        focusStyle={{ borderColor: T.accent }}
-      />
       <If when={(props.task()?.queue?.length ?? 0) > 0}>
         <View style={{ gap: 4 }}>
           <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
@@ -1143,74 +1120,103 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           </Each>
         </View>
       </If>
-      <If when={(props.task()?.config?.length ?? 0) > 0}>
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: T.borderStrong,
+          borderRadius: M.islandRadius,
+          backgroundColor: T.island,
+          overflow: "hidden",
+        }}
+      >
+        <Input
+          multiline
+          submitBehavior="submit"
+          value={draft()}
+          onChange={({ value }) => onChange(value)}
+          onSubmit={() => send(false)}
+          placeholder={busy() ? "Queue a follow-up… · @ context · / skills" : "Message the agent · @ context · / skills"}
+          autoComplete="off"
+          style={{
+            minHeight: 64,
+            maxHeight: 220,
+            padding: 10,
+            borderWidth: 0,
+            backgroundColor: "transparent",
+            color: T.fg,
+            fontSize: M.ui,
+            lineHeight: 19,
+            fontFamily: T.ui,
+            placeholderColor: T.faint,
+          }}
+        />
+        <View
+          style={{
+            minHeight: 36,
+            paddingHorizontal: 7,
+            paddingVertical: 5,
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 4,
+            borderTopWidth: 1,
+            borderTopColor: T.border,
+          }}
+        >
           <Each of={sessionConfigs(props.task()).filter((option) => option.values.length > 0)} key={(option) => option.id}>
             {(option) => <ConfigChip task={id()} option={option} />}
           </Each>
+          <View style={{ flex: 1, minWidth: 8 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
+            <If when={busy()}>
+              <IconButton
+                icon="stop"
+                label="Stop the agent"
+                size={14}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: M.controlRadius,
+                  borderWidth: 1,
+                  borderColor: T.borderStrong,
+                  cursor: "pointer",
+                }}
+                onPress={() => void stopAgentTask(id())}
+              />
+            </If>
+            <If when={busy()}>
+              <IconButton
+                icon="steer"
+                label="Steer the running turn"
+                size={15}
+                disabled={!canSend()}
+                style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+                unfiltered
+                onPress={() => send(true)}
+              />
+              <IconButton
+                icon="queue"
+                label="Queue follow-up"
+                size={15}
+                disabled={!canSend()}
+                style={{ width: 28, height: 28, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
+                onPress={() => send(false)}
+              />
+            </If>
+            <If when={!busy()}>
+              <IconButton
+                icon="send"
+                label="Send the message"
+                size={15}
+                disabled={!canSend()}
+                style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+                unfiltered
+                onPress={() => send(false)}
+              />
+            </If>
+          </View>
         </View>
-      </If>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Text
-          style={{
-            flex: 1,
-            minWidth: 0,
-            color: busy() ? T.subtle : T.faint,
-            fontSize: M.tiny,
-            fontFamily: T.ui,
-            numberOfLines: 1,
-          }}
-        >
-          {busy()
-            ? `${props.task() ? agentGroupLabel(props.task()!) : "Working"} — Enter queues · steer sends now`
-            : "Enter sends · @ context · / skills"}
-        </Text>
-        <If when={busy()}>
-          <IconButton
-            icon="stop"
-            label="Stop the agent"
-            size={14}
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: M.controlRadius,
-              borderWidth: 1,
-              borderColor: T.borderStrong,
-              cursor: "pointer",
-            }}
-            onPress={() => void stopAgentTask(id())}
-          />
-        </If>
-        <If when={busy()}>
-          <IconButton
-            icon="steer"
-            label="Steer the running turn"
-            size={15}
-            disabled={!canSend()}
-            style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
-            unfiltered
-            onPress={() => send(true)}
-          />
-          <IconButton
-            icon="queue"
-            label="Queue follow-up"
-            size={15}
-            disabled={!canSend()}
-            style={{ width: 28, height: 28, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
-            onPress={() => send(false)}
-          />
-        </If>
-        <If when={!busy()}>
-          <IconButton
-            icon="send"
-            label="Send the message"
-            size={15}
-            disabled={!canSend()}
-            style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
-            unfiltered
-            onPress={() => send(false)}
-          />
-        </If>
+      </View>
       </View>
       <PathPickerHost />
     </View>
