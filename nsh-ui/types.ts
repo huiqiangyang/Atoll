@@ -138,6 +138,14 @@ export interface AgentConfigValue {
   description?: string | null;
 }
 
+export interface AgentCommand {
+  name: string;
+  description: string;
+  hint?: string | null;
+  source: string;
+  choices?: AgentConfigValue[];
+}
+
 export interface AgentConfigOption {
   id: string;
   name: string;
@@ -175,6 +183,7 @@ export interface AgentTask {
   createdMs: number | null;
   updatedMs: number | null;
   config: AgentConfigOption[];
+  commands?: AgentCommand[];
   queue?: AgentQueued[];
   usage: AgentUsage | null;
   interrupted?: AgentInterrupted | null;

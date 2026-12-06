@@ -735,18 +735,39 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
     void sendAgentPrompt(id(), draft(), attachments());
     props.onSent();
   };
-  const attach = (mode: "file" | "dir") => {
+  const attachContext = () => {
     const task = id();
     if (!task || sending()) return;
     void openPathPicker({
-      title: mode === "file" ? "Attach files" : "Attach a folder",
-      mode,
-      multiple: mode === "file",
+      title: "Attach context",
+      mode: "both",
+      multiple: true,
       initial: project()?.root,
       source: "agent",
     }).then((paths) => {
       if (paths?.length) addAgentAttachments(task, paths);
     });
+  };
+  const commands = () => props.task()?.commands ?? [];
+  const slashQuery = () => {
+    const text = draft();
+    return text.startsWith("/") && !text.includes("\n") ? text.slice(1).toLowerCase() : null;
+  };
+  const slashItems = () => {
+    const query = slashQuery();
+    if (query === null) return [];
+    return commands().filter((command) => command.name.toLowerCase().includes(query)).slice(0, 7);
+  };
+  const onChange = (value: string) => {
+    const task = id();
+    if (!task) return;
+    // @ at a word boundary opens the shared file/folder picker.
+    if (value.endsWith("@") && (value.length === 1 || /\s@$/.test(value))) {
+      setAgentDraft(task, value.slice(0, -1));
+      attachContext();
+      return;
+    }
+    setAgentDraft(task, value);
   };
   return (
     <View
@@ -758,13 +779,54 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         borderTopColor: T.border,
       }}
     >
+      <If when={slashItems().length > 0}>
+        <View
+          style={{
+            padding: 4,
+            gap: 2,
+            borderRadius: M.controlRadius,
+            borderWidth: 1,
+            borderColor: T.borderStrong,
+            backgroundColor: T.popup,
+            boxShadow: T.shadowMenu,
+          }}
+        >
+          <Each of={slashItems()} key={(command) => command.name}>
+            {(command) => (
+              <Button
+                onPress={() => setAgentDraft(id(), `/${command().name} `)}
+                style={{
+                  minHeight: 30,
+                  paddingHorizontal: 7,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                  borderRadius: M.controlRadius,
+                  cursor: "pointer",
+                }}
+                hoverStyle={{ backgroundColor: T.hover }}
+                focusVisibleStyle={focusRing}
+                accessibilityLabel={`Use ${command().name}`}
+              >
+                <Icon name={command().source === "command" ? "tw-terminal" : "intention-bulb"} size={13} opacity={0.75} />
+                <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                  {command().name}
+                </Text>
+                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                  {command().description}
+                </Text>
+              </Button>
+            )}
+          </Each>
+        </View>
+      </If>
       <Input
         multiline
         submitBehavior="submit"
         value={draft()}
-        onChange={({ value }) => setAgentDraft(id(), value)}
+        onChange={({ value }) => onChange(value)}
         onSubmit={send}
-        placeholder={busy() ? "Add to the running turn…" : "Message the agent"}
+        placeholder={busy() ? "Add to the running turn… · @ context · / skills" : "Message the agent · @ context · / skills"}
         autoComplete="off"
         style={{
           minHeight: 64,
@@ -871,8 +933,6 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         </View>
       </If>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Choice label="Attach File" disabled={sending() || !id()} onPress={() => attach("file")} />
-        <Choice label="Attach Folder" disabled={sending() || !id()} onPress={() => attach("dir")} />
         <Text
           style={{
             flex: 1,
@@ -885,7 +945,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
         >
           {busy()
             ? `${props.task() ? agentGroupLabel(props.task()!) : "Working"} — Enter adds to the turn`
-            : "Enter sends · Shift+Enter adds a line"}
+            : "Enter sends · @ context · / skills"}
         </Text>
         <If when={busy()}>
           <IconButton
@@ -903,23 +963,14 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
             onPress={() => void stopAgentTask(id())}
           />
         </If>
-        <Button
-          onPress={send}
+        <IconButton
+          icon="send"
+          label="Send the message"
+          size={15}
           disabled={!canSend()}
-          style={{
-            height: 28,
-            paddingHorizontal: 14,
-            borderRadius: M.controlRadius,
-            backgroundColor: T.accent,
-            cursor: "pointer",
-          }}
-          hoverStyle={{ filter: "brightness(1.08)" }}
-          disabledStyle={disabled}
-          focusVisibleStyle={focusRing}
-          accessibilityLabel="Send the message"
-        >
-          <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>Send</Text>
-        </Button>
+          style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+          onPress={send}
+        />
       </View>
       <PathPickerHost />
     </View>

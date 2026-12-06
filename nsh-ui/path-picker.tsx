@@ -13,7 +13,7 @@ import { errorText, rpc } from "./rpc";
 import { compareEntries, isDir, project } from "./workbench";
 import type { FileEntry } from "./types";
 
-export type PathPickerMode = "dir" | "file";
+export type PathPickerMode = "dir" | "file" | "both";
 export type PathPickerFilter = { name: string; extensions: string[] };
 
 export type PathPickerOptions = {
@@ -249,7 +249,7 @@ function visibleEntries(): FileEntry[] {
   const options = pathPickerRequest()?.options;
   if (!options) return [];
   return browseEntries().filter(
-    (entry) => isDir(entry) || (options.mode === "file" && passesFilter(entry.name, activeFilter())),
+    (entry) => isDir(entry) || (options.mode !== "dir" && passesFilter(entry.name, activeFilter())),
   );
 }
 
@@ -336,19 +336,18 @@ export function PathPickerDialog() {
     if (settings.mode === "dir") return "Select Folder";
     if (settings.save) return "Save";
     const count = selectedFiles().length;
+    if (settings.mode === "both") return count > 1 ? `Attach ${count} items` : "Attach";
     return count > 1 ? `Select ${count} Files` : "Select File";
   };
 
   const choose = (entry: FileEntry) => {
     const settings = options();
-    if (!settings || settings.mode !== "file") {
-      if (isDir(entry)) browseTo(entry.path);
-      return;
-    }
+    if (!settings) return;
     if (isDir(entry)) {
       browseTo(entry.path);
       return;
     }
+    if (settings.mode !== "file" && settings.mode !== "both") return;
     if (settings.save) {
       filename.set(entry.name);
       return;
@@ -412,9 +411,11 @@ export function PathPickerDialog() {
                 ? "Choose a folder on the atoll-server host"
                 : save()
                   ? "Browse a folder and name the file to save"
-                  : multiple()
-                    ? "Choose one or more files on the atoll-server host"
-                    : "Choose a file on the atoll-server host"}
+                  : mode() === "both"
+                    ? "Choose files, or attach the current folder"
+                    : multiple()
+                      ? "Choose one or more files on the atoll-server host"
+                      : "Choose a file on the atoll-server host"}
             </Text>
           </View>
           <ShortcutButton label="Home" onPress={() => browseTo(rpc.serverHome || "/")} />
@@ -448,6 +449,15 @@ export function PathPickerDialog() {
           <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
             {currentPath()}
           </Text>
+          <If when={mode() === "both"}>
+            <IconButton
+              icon="folder"
+              label="Attach this folder"
+              size={13}
+              style={{ width: 22, height: 22 }}
+              onPress={() => finishPathPicker([browsePath()])}
+            />
+          </If>
         </View>
 
         <If when={choices().length > 0}>
@@ -586,7 +596,7 @@ export function PathPickerDialog() {
               numberOfLines: 1,
             }}
           >
-            {mode() === "file" && !save() && selectedFiles().length > 0
+            {mode() !== "dir" && !save() && selectedFiles().length > 0
               ? `${selectedFiles().length} file${selectedFiles().length === 1 ? "" : "s"} selected`
               : browsePath()}
           </Text>
