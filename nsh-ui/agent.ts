@@ -338,6 +338,18 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
   const attachments = uniquePaths(files);
   if (!message && attachments.length === 0) return;
   setAgentDraft(task, "");
+  // ACP agents can take a while before they publish the prompt they received.
+  // Put the user's own entry in the conversation now, so the composer never
+  // looks like it swallowed the message; the host's entry replaces it at the
+  // same index when it arrives.
+  const pending: AgentEntry = {
+    type: "user",
+    text: message,
+    attachments,
+    sentMs: Date.now(),
+  };
+  const before = agentEntries()[task];
+  if (before) agentEntries.update((all) => ({ ...all, [task]: [...before, pending] }));
   agentSending.update((sending) => ({ ...sending, [task]: true }));
   try {
     await rpc.invoke("agent_prompt", {
@@ -347,6 +359,13 @@ export async function sendAgentPrompt(task: string, text: string, files: string[
     });
     setAgentAttachments(task, []);
   } catch (error) {
+    if (before) {
+      agentEntries.update((all) => {
+        const current = all[task];
+        if (!current || current[current.length - 1] !== pending) return all;
+        return { ...all, [task]: current.slice(0, -1) };
+      });
+    }
     setAgentDraft(task, message);
     setAgentAttachments(task, attachments);
     showNotice(`Cannot send the message: ${errorText(error)}`);
