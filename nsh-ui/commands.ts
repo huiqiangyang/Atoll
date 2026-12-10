@@ -34,6 +34,8 @@ import { openSettings } from "./settings";
 import { openTaskCenter } from "./task-center";
 import { push } from "./git";
 import { findUsagesCommand, formatDocument, optimizeImports, requestCodeActions, requestRename } from "./lsp-refactor";
+import { gotoImplementations } from "./lsp-nav";
+import { findCallHierarchy, findTypeHierarchy } from "./call-hierarchy";
 import { openReplaceInFiles } from "./replace";
 import { closeSurface } from "./close-surface";
 import { EDITING_BINDINGS, runEditing } from "./editing";
@@ -172,6 +174,18 @@ export const BUILTIN_ACTIONS: ActionDefinition[] = [
   }),
   builtin("edit.findUsages", "Find Usages", "Editing", findUsagesCommand, {
     keys: "alt+f7",
+    overFocused: true,
+  }),
+  builtin("edit.gotoImplementation", "Go to Implementation(s)", "Editing", () => void gotoImplementations(), {
+    keys: "mod+alt+b",
+    overFocused: true,
+  }),
+  builtin("edit.callHierarchy", "Show Call Hierarchy", "Editing", () => void findCallHierarchy(), {
+    keys: "ctrl+alt+h",
+    overFocused: true,
+  }),
+  builtin("edit.typeHierarchy", "Show Type Hierarchy", "Editing", () => void findTypeHierarchy(), {
+    keys: "ctrl+h",
     overFocused: true,
   }),
   ...EDITING_BINDINGS.map((binding) =>

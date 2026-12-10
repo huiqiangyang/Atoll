@@ -23,6 +23,7 @@ const BUILTINS: Record<ToolId, ToolMeta> = {
   problems: { label: "Problems", icon: "tw-problems", defaultSlot: "bottom" },
   history: { label: "Git History", icon: "history", defaultSlot: "bottom", stripe: false },
   usages: { label: "Usages", icon: "tw-find", defaultSlot: "bottom", stripe: false },
+  callHierarchy: { label: "Hierarchy", icon: "tw-structure", defaultSlot: "bottom", stripe: false },
   pluginView: { label: "Plugin Views", icon: "tw-structure", defaultSlot: "bottom", stripe: false },
   agents: { label: "Agents", icon: "tw-agents", defaultSlot: "right" },
 };

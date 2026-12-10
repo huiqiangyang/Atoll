@@ -85,6 +85,7 @@ import { ProjectFolderPicker, openFolderPicker } from "./project-picker";
 import { PluginPromptDialog } from "./plugin-prompt";
 import { openBranchManager, openMergeBranchDialog, openNewBranchDialog } from "./panels/GitPanel";
 import { BlameDialog } from "./blame-dialog";
+import { LocationChooserDialog } from "./location-chooser";
 import { LspCodeActionMenu, LspRefactorDialogs } from "./lsp-refactor";
 import { LanguageServerPrompt } from "./language-server-prompt";
 import { ProgressIndicator } from "./progress-indicator";
@@ -1345,6 +1346,7 @@ export function App() {
       <SettingsSurface />
       <TaskCenter />
       <BlameDialog />
+      <LocationChooserDialog />
       <LspCodeActionMenu />
       <LspRefactorDialogs />
       <LanguageServerPrompt />

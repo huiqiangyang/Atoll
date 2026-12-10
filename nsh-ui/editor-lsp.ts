@@ -20,8 +20,10 @@ import type {
 } from "nsh/base";
 import { rpc, errorText } from "./rpc";
 import { M, T } from "./theme";
-import { activeTab, editorRuntime, openPath, relativePath, revealLine, showNotice, tabs } from "./workbench";
+import { activeTab, editorRuntime, openPath, revealLine, showNotice, tabs } from "./workbench";
 import { findUsages } from "./usages";
+import { chooseLocation } from "./location-chooser";
+import { toNavLocations } from "./lsp-nav";
 
 type LspPos = { line: number; col: number };
 type LspRange = { start: LspPos; end: LspPos };
@@ -360,13 +362,15 @@ export function requestDefinition(event: EditorDefinitionRequest, doc: number): 
           return;
         }
       }
+      // IDEA: several definitions open the chooser instead of the first hit.
+      if (results.length > 1) {
+        chooseLocation("Definitions", toNavLocations(results));
+        return;
+      }
       void openPath(path).then(() => {
         const line = target.range?.start?.line;
         if (line !== undefined) revealLine(line);
       });
-      if (results.length > 1) {
-        showNotice(`${results.length} definitions found — opened ${relativePath(path)}`);
-      }
     })
     .catch((error) => {
       if (event.trigger === "key") showNotice(`Go to definition failed: ${errorText(error)}`);
