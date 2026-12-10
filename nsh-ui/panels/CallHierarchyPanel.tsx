@@ -1,6 +1,7 @@
 // The Hierarchy tool window: callers/callees or supertypes/subtypes of one
-// symbol, with the direction toggle, a way back through drilled levels and
-// rows that jump to the entry or re-root the hierarchy at it.
+// symbol as a tree. Nodes expand in place to their own related entries (one
+// language-server request per expansion, fetched lazily and kept while the
+// node stays open), exactly like IDEA's hierarchy view.
 import { Scroll, Text, View } from "nsh";
 import { Button } from "../ui-button";
 import { M, T, focusRing } from "../theme";
@@ -8,31 +9,31 @@ import { Choice, Icon, IconButton, smallIconButtonStyle, panelHeaderStyle, panel
 import { fileIcon } from "../file-icons";
 import { relativePath } from "../workbench";
 import {
-  drillIntoHierarchyItem,
+  closeHierarchy,
   findCallHierarchy,
   findTypeHierarchy,
-  hierarchyBack,
-  hierarchyCanGoBack,
   hierarchyDirection,
   hierarchyKind,
   hierarchyLabels,
   hierarchyRoot,
   hierarchyState,
-  closeHierarchy,
   openHierarchyItem,
   setHierarchyDirection,
+  toggleHierarchyNode,
   type HierarchyDirection,
-  type HierarchyItem,
+  type HierarchyNode,
   type HierarchyState,
 } from "../call-hierarchy";
 import { hideSlot, toolSlots } from "../tools";
 
-function itemPath(item: HierarchyItem): string {
-  return item.path || item.uri || "";
+const INDENT = 14;
+
+function itemPath(node: HierarchyNode): string {
+  return node.item.path || node.item.uri || "";
 }
 
-function itemLine(item: HierarchyItem): number {
-  return item.selectionRange?.start?.line ?? item.range?.start?.line ?? 0;
+function itemLine(node: HierarchyNode): number {
+  return node.item.selectionRange?.start?.line ?? node.item.range?.start?.line ?? 0;
 }
 
 function DirectionToggle() {
@@ -67,15 +68,6 @@ function HierarchyHeader() {
         </If>
       </View>
       <DirectionToggle />
-      <If when={hierarchyCanGoBack()}>
-        <IconButton
-          icon="chevron-left"
-          label="Back to the previous level"
-          size={14}
-          style={smallIconButtonStyle}
-          onPress={() => void hierarchyBack()}
-        />
-      </If>
       <IconButton
         icon="refresh"
         label="Search again"
@@ -100,79 +92,121 @@ function HierarchyHeader() {
   );
 }
 
-function HierarchyItemRow(props: { item: () => HierarchyItem }) {
-  const item = () => props.item();
-  const path = itemPath(item());
-  const callSites = item().fromRanges?.length ?? 0;
-  const labels = () => hierarchyLabels();
+function HierarchyRow(props: { node: () => HierarchyNode; depth: number }) {
+  const node = () => props.node();
+  const depth = () => props.depth;
+  const path = itemPath(node());
+  const callSites = node().item.fromRanges?.length ?? 0;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      <Button
-        onPress={() => void openHierarchyItem(item())}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          height: 34,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 6,
-          borderRadius: M.rowRadius,
-          cursor: "pointer",
-        }}
-        hoverStyle={{ backgroundColor: T.hover }}
-        focusVisibleStyle={focusRing}
-        accessibilityLabel={`Open ${item().name} in ${path ? relativePath(path) : "its file"}`}
-      >
-        <Icon name={path ? fileIcon(path) : "code"} size={14} />
-        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-            <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1, flexShrink: 1 }}>
-              {item().name}
-            </Text>
-            <If when={!!item().detail}>
-              <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
-                {item().detail}
+    <View style={{ gap: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: depth() * INDENT }}>
+        <IconButton
+          icon={node().expanded ? "chevron-down" : "chevron-right"}
+          label={`${node().expanded ? "Collapse" : "Expand"} ${node().item.name}`}
+          size={12}
+          style={{ width: 20, height: 24 }}
+          disabled={node().loading}
+          onPress={() => void toggleHierarchyNode(node())}
+        />
+        <Button
+          onPress={() => void openHierarchyItem(node().item)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 30,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 7,
+            paddingHorizontal: 5,
+            borderRadius: M.rowRadius,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ backgroundColor: T.hover }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel={`Open ${node().item.name} in ${path ? relativePath(path) : "its file"}`}
+        >
+          <Icon name={path ? fileIcon(path) : "code"} size={13} />
+          <View style={{ flex: 1, minWidth: 0, gap: 0 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
+              <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1, flexShrink: 1 }}>
+                {node().item.name}
               </Text>
-            </If>
+              <If when={!!node().item.detail}>
+                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+                  {node().item.detail}
+                </Text>
+              </If>
+            </View>
+            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+              {path ? `${relativePath(path)}:${itemLine(node()) + 1}` : ""}
+              {callSites > 0 ? `  ·  ${callSites} call site${callSites === 1 ? "" : "s"}` : ""}
+            </Text>
           </View>
-          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
-            {path ? `${relativePath(path)}:${itemLine(item()) + 1}` : ""}
-            {callSites > 0 ? `  ·  ${callSites} call site${callSites === 1 ? "" : "s"}` : ""}
+        </Button>
+      </View>
+      <If when={node().expanded}>
+        <If when={node().loading}>
+          <Text
+            style={{
+              color: T.muted,
+              fontSize: M.tiny,
+              fontFamily: T.ui,
+              paddingLeft: (depth() + 1) * INDENT + 24,
+              paddingBottom: 2,
+            }}
+          >
+            Loading…
           </Text>
-        </View>
-      </Button>
-      <IconButton
-        icon="chevron-right"
-        label={`Show ${hierarchyDirection() === "incoming" ? labels().incoming.toLowerCase() : labels().outgoing.toLowerCase()} of ${item().name}`}
-        size={13}
-        style={{ width: 26, height: 26 }}
-        onPress={() => void drillIntoHierarchyItem(item())}
-      />
+        </If>
+        <If when={!!node().error}>
+          <Text
+            style={{
+              color: T.danger,
+              fontSize: M.tiny,
+              fontFamily: T.ui,
+              paddingLeft: (depth() + 1) * INDENT + 24,
+              paddingBottom: 2,
+            }}
+          >
+            {node().error}
+          </Text>
+        </If>
+        <HierarchyRows nodes={node().children} depth={depth() + 1} />
+      </If>
+    </View>
+  );
+}
+
+function HierarchyRows(props: { nodes: HierarchyNode[]; depth: number }) {
+  return (
+    <View style={{ gap: 1 }}>
+      <Each of={props.nodes} key={(node: HierarchyNode) => node.id}>
+        {(node) => <HierarchyRow node={node} depth={props.depth} />}
+      </Each>
     </View>
   );
 }
 
 export function CallHierarchyPanel() {
   const state = () => hierarchyState();
-  const items = () => state()?.items ?? [];
+  const nodes = () => state()?.nodes ?? [];
   const labels = () => hierarchyLabels();
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
       <HierarchyHeader />
       <Scroll style={{ flex: 1, minHeight: 0 }}>
-        <View style={{ padding: 8, gap: 2 }}>
+        <View style={{ padding: 8 }}>
           <If when={state()?.error}>
             <Text style={{ color: T.danger, fontSize: M.small, fontFamily: T.ui, padding: 6 }}>
               {state()?.error}
             </Text>
           </If>
-          <If when={state()?.loading && items().length === 0}>
+          <If when={state()?.loading && nodes().length === 0}>
             <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, padding: 6 }}>
               Building the hierarchy…
             </Text>
           </If>
-          <If when={!state()?.loading && !state()?.error && items().length === 0}>
+          <If when={!state()?.loading && !state()?.error && nodes().length === 0}>
             <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, padding: 6 }}>
               {`No ${labels().empty} found.`}
             </Text>
@@ -182,9 +216,7 @@ export function CallHierarchyPanel() {
               Results may be incomplete: {state()?.incomplete}
             </Text>
           </If>
-          <Each of={items()} key={(item: HierarchyItem) => `${itemPath(item)}:${itemLine(item)}:${item.name}`}>
-            {(item) => <HierarchyItemRow item={item} />}
-          </Each>
+          <HierarchyRows nodes={nodes()} depth={0} />
         </View>
       </Scroll>
     </View>
