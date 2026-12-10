@@ -327,12 +327,10 @@ impl SnowflakePool {
             DbSnowflakeAuth::Browser => Credentials::Browser,
         };
         let timeout = setup.connect_timeout.unwrap_or(Duration::from_secs(30));
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let builder = reqwest::Client::builder()
+        let builder = ide_http::client::tls_builder()
             .connect_timeout(timeout)
             .pool_max_idle_per_host(4)
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("Atoll/", env!("CARGO_PKG_VERSION")));
+            .redirect(reqwest::redirect::Policy::none());
         let proxy = ide_core::proxy_settings::proxy();
         let http = ide_http::client::with_proxy(builder, &proxy)
             .build()

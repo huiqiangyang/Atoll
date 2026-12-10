@@ -18,6 +18,7 @@ import {
   dropStash,
   isBusy,
   lastCommit,
+  loadStashes,
   requestDiscard,
   saveStash,
   stage,
@@ -27,7 +28,7 @@ import {
   unstageAll,
   type Stash,
 } from "./git";
-import { VCS_COLORS, baseName } from "./workbench";
+import { VCS_COLORS, baseName, project } from "./workbench";
 import { mobileGitModel } from "./mobile-model";
 import type { ChangeKind, FileStatus } from "./types";
 
@@ -87,14 +88,13 @@ function ChangeRow(props: { status: () => FileStatus; staged: boolean }) {
           align="end"
           popupStyle={{ minWidth: 170, padding: 4, borderRadius: M.islandRadius, borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.popup, boxShadow: T.shadowMenu }}
           trigger={
-            <Button
-              style={{ width: 36, height: 40, alignItems: "center", justifyContent: "center", borderRadius: M.controlRadius, cursor: "pointer" }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel={`Actions for ${status().relPath}`}
-            >
-              <Icon name="more" size={16} />
-            </Button>
+            <IconButton
+              icon="more"
+              label={`Actions for ${status().relPath}`}
+              size={16}
+              style={{ width: 36, height: 40 }}
+              onPress={() => undefined}
+            />
           }
         >
           <MenuItem
@@ -148,37 +148,31 @@ function StashRow(props: { stash: () => Stash }) {
       <Text style={{ color: T.fg, fontSize: MOBILE.body, fontFamily: T.ui, numberOfLines: 2 }}>
         {`#${stash().index} ${stash().message || "(no message)"}`}
       </Text>
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        <Button
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 6 }}>
+        <IconButton
+          icon="pull"
+          label={`Apply stash #${stash().index}`}
+          size={14}
+          disabled={isBusy()}
+          style={{ width: 44, height: 32 }}
           onPress={() => void applyStash(stash(), false)}
+        />
+        <IconButton
+          icon="stash"
+          label={`Pop stash #${stash().index}`}
+          size={14}
           disabled={isBusy()}
-          style={{ flex: 1, height: 32, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-          hoverStyle={{ backgroundColor: T.hover }}
-          disabledStyle={disabled}
-          focusVisibleStyle={focusRing}
-        >
-          <Text style={{ color: T.fg, fontSize: MOBILE.meta, fontFamily: T.ui }}>Apply</Text>
-        </Button>
-        <Button
+          style={{ width: 44, height: 32 }}
           onPress={() => void applyStash(stash(), true)}
+        />
+        <IconButton
+          icon="delete"
+          label={`Drop stash #${stash().index}`}
+          size={14}
           disabled={isBusy()}
-          style={{ flex: 1, height: 32, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-          hoverStyle={{ backgroundColor: T.hover }}
-          disabledStyle={disabled}
-          focusVisibleStyle={focusRing}
-        >
-          <Text style={{ color: T.fg, fontSize: MOBILE.meta, fontFamily: T.ui }}>Pop</Text>
-        </Button>
-        <Button
+          style={{ width: 44, height: 32 }}
           onPress={() => void dropStash(stash())}
-          disabled={isBusy()}
-          style={{ flex: 1, height: 32, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-          hoverStyle={{ backgroundColor: T.hover }}
-          disabledStyle={disabled}
-          focusVisibleStyle={focusRing}
-        >
-          <Text style={{ color: T.danger, fontSize: MOBILE.meta, fontFamily: T.ui }}>Drop</Text>
-        </Button>
+        />
       </View>
     </View>
   );
@@ -194,6 +188,11 @@ export function MobileGitChanges() {
     const id = lastCommit();
     if (commitOpen() && id && id !== lastCommitSeen) commitOpen.set(false);
     lastCommitSeen = id ?? "";
+  });
+  // The stash list belongs to the Git panel's load, which the mobile shell
+  // never mounts: fetch it here so the section is not empty on first open.
+  effect(() => {
+    if (project()?.isGit) void loadStashes();
   });
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>

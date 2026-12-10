@@ -1,0 +1,8 @@
+# The toolchain every Rust build in this repository uses, rustup included: it
+# covers the workspace and the excluded plugin/SDK workspaces below it. mise
+# installs the same version for its tasks; CI builds with it too. Bump the two
+# together.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

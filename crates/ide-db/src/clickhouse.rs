@@ -104,13 +104,11 @@ impl ClickhousePool {
         let endpoint = Url::parse(&format!("{scheme}://{host}:{port}/"))
             .map_err(|_| IdeError::invalid("invalid ClickHouse HTTP host or port"))?;
         let timeout = setup.connect_timeout.unwrap_or(Duration::from_secs(30));
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let mut builder = Client::builder()
+        let mut builder = ide_http::client::tls_builder()
             .connect_timeout(timeout)
             .read_timeout(read_timeout.unwrap_or(DEFAULT_READ_TIMEOUT))
             .pool_max_idle_per_host(4)
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("Atoll/", env!("CARGO_PKG_VERSION")));
+            .redirect(reqwest::redirect::Policy::none());
         let ca = source.ssl_ca_file.trim();
         if !ca.is_empty() {
             let pem = read_pem(ca, "CA certificate")?;

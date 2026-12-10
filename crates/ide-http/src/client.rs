@@ -46,21 +46,35 @@ pub fn tls_config() -> IdeResult<rustls::ClientConfig> {
         .map(|builder| builder.with_no_client_auth())
 }
 
-fn base_builder(redirect: reqwest::redirect::Policy) -> IdeResult<reqwest::ClientBuilder> {
-    let tls = tls_config()?;
-    // `localhost` is tried on IPv4 first: local servers (Ollama, dev servers)
-    // usually listen there, and on Windows a refused `::1` costs ~2 s before
-    // the system resolver's order falls back. Ports come from the URL.
+/// The settings every client of the backend starts from: the connect timeout
+/// and the loopback-first `localhost` resolution (`localhost` is tried on IPv4
+/// first: local servers — Ollama, dev servers — usually listen there, and on
+/// Windows a refused `::1` costs ~2 s before the system resolver's order falls
+/// back; ports come from the URL) and the user agent.
+fn shared_settings(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     let loopback = [
         std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)),
         std::net::SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, 0)),
     ];
-    Ok(reqwest::Client::builder()
-        .tls_backend_preconfigured(tls)
-        .redirect(redirect)
+    builder
         .resolve_to_addrs("localhost", &loopback)
         .connect_timeout(Duration::from_secs(30))
-        .user_agent(concat!("Atoll-HttpClient/", env!("CARGO_PKG_VERSION"))))
+        .user_agent(concat!("Atoll-HttpClient/", env!("CARGO_PKG_VERSION")))
+}
+
+fn base_builder(redirect: reqwest::redirect::Policy) -> IdeResult<reqwest::ClientBuilder> {
+    let tls = tls_config()?;
+    Ok(shared_settings(reqwest::Client::builder().tls_backend_preconfigured(tls)).redirect(redirect))
+}
+
+/// A client builder on reqwest's own TLS stack, with the ring crypto provider
+/// installed — the workspace builds reqwest with `rustls-no-provider`. Use it
+/// for callers that add their own root certificates or client identity, which
+/// [`tls_config`]'s preconfigured stack cannot express; apply [`with_proxy`]
+/// before `.build()`.
+pub fn tls_builder() -> reqwest::ClientBuilder {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    shared_settings(reqwest::Client::builder())
 }
 
 /// A client with an explicit redirect policy, for callers enforcing network grants.

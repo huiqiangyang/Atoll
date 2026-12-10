@@ -1,28 +1,5 @@
 # Third-party licenses
 
-## Project type icons
-
-`src/ui/brands/*.svg` use the unmodified logo paths from
-[Simple Icons](https://github.com/simple-icons/simple-icons), retrieved through
-Iconify (`simple-icons:angular`, `simple-icons:astro`, `simple-icons:cplusplus`, `simple-icons:dart`, `simple-icons:deepseek`, `simple-icons:django`, `simple-icons:dotnet`, `simple-icons:elixir`, `simple-icons:express`, `simple-icons:fastapi`, `simple-icons:flask`, `simple-icons:flutter`, `simple-icons:go`, `simple-icons:haskell`, `simple-icons:html5`, `simple-icons:kotlin`, `simple-icons:ktor`, `simple-icons:laravel`, `simple-icons:nestjs`, `simple-icons:nextdotjs`, `simple-icons:nodedotjs`, `simple-icons:nuxt`, `simple-icons:openjdk`, `simple-icons:phoenixframework`, `simple-icons:php`, `simple-icons:python`, `simple-icons:quarkus`, `simple-icons:ruby`, `simple-icons:rubyonrails`, `simple-icons:rust`, `simple-icons:scala`, `simple-icons:springboot`, `simple-icons:svelte`, `simple-icons:swift`, `simple-icons:symfony`, `simple-icons:vite`, `simple-icons:xcode`, `simple-icons:zig`) and filled with the brand colors (the standard icon grey for black logos). Licensed under [CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md).
-
-## DuckDB symbol
-
-DuckDB is a trademark of the DuckDB Foundation. The data source icon uses the
-light and dark symbols from the [DuckDB Design Manual](https://duckdb.org/design/manual/#logo-usage).
-The SVG paths and colors are preserved. See the [DuckDB trademark guidelines](https://duckdb.org/trademark_guidelines.html).
-
-## Agent logos
-
-The `src/ui/atoll/agents/` logos of agents listed in the
-[ACP agent registry](https://github.com/agentclientprotocol/registry) (`agoragentic-acp`, `amp-acp`,
-`antigravity-acp`, `autohand`, `bob`, `cline`, `codebuddy-code`, `cortex-code`, `corust-agent`,
-`crow-cli`, `deepagents`, `devin`, `dimcode`, `dirac`, `factory-droid`, `fast-agent`, `glm-acp-agent`,
-`grok-build`, `harn`, `junie`, `kilo`, `kimchi`, `minimax-code`, `minion-code`, `muse-code`, `nova`,
-`pi-acp`, `poolside`, `sigit`, `stakpak`, `vtcode`) are the registry's icons, with a root `fill`
-moved onto a group. The registry is licensed under Apache-2.0; the logos remain trademarks of
-their owners.
-
 ## Microsoft ConPTY
 
 `crates/ide-core/resources/conpty/` contains the unmodified Microsoft Windows Console
@@ -42,155 +19,46 @@ Source tag, patch commits and build instructions: [java/lombok/README.md](java/l
 
 ## JetBrains IntelliJ Platform icons
 
-`src/ui/expui/**` contains SVG icons from the IntelliJ Platform "new UI" (expui)
-icon set, copied unmodified (some renamed) from JetBrains' open-source repositories:
+`nsh-ui/assets/icons/` contains SVG icons from the IntelliJ Platform "new UI"
+(expui) icon set, copied (some renamed) from JetBrains' open-source repositories:
+[intellij-community](https://github.com/JetBrains/intellij-community)
+(Apache-2.0) and
+[intellij-plugins](https://github.com/JetBrains/intellij-plugins) (each plugin
+carries its own licence). Each copied file keeps its JetBrains copyright header.
 
-- [intellij-community](https://github.com/JetBrains/intellij-community) (Apache-2.0):
-  `platform/icons/src/expui/**` (incl. `fileTypes/` c, cpp, h, Csharp, typeScript,
-  sql, graphql, docker, gitignore, gradle, groovy, jenkins, jupyter, rst, swiftLang,
-  terraform, vue, bazel); `python/python-parser` (`fileTypes/python`);
-  `python/python-requirements` (`fileTypes/requirements`); `python/pipenv`
-  (`fileTypes/pipenv`); `python/python-pyproject` (`expui/toml.svg` →
-  `fileTypes/pyprojectToml`); `plugins/kotlin/base` (`fileTypes/kotlin`,
-  `kotlinScript`, `kotlinGradleScript`, `icons/expui/objectKotlin` → `kotlin/objectKotlin`); `java/openapi` (`fileTypes/maven`);
-  `plugins/markdown` (`fileTypes/markdown`); `plugins/toml` (`fileTypes/toml`);
-  `plugins/terminal` (`toolwindows/terminal`); `plugins/maven`
-  (`images/expui/toolwindow/maven` → `toolwindows/maven`, `images/expui/build/maven*`
-  → `maven/`); `plugins/gradle` (`icons/expui/gradle` → `toolwindows/gradle`,
-  `icons/expui/gradleLoadChanges` → `build/gradleLoadChanges`,
-  `icons/expui/gradle`, `icons/gradleSubproject` → `gradle/`);
-  `platform/external-system-impl` (`icons/newui/task` → `externalSystem/task`);
-  `platform/dvcs-impl` (`icons/new/cherryPick` → `vcs/cherryPick`).
-  Copyright 2000-2026 JetBrains s.r.o. and contributors. Apache License 2.0 (below).
-- [intellij-plugins](https://github.com/JetBrains/intellij-plugins) (each plugin
-  carries its own licence): `protobuf/protoeditor-core` (`newui/protoFile` →
-  `fileTypes/protoFile`, Apache-2.0); `terraform` (`newui/hashiCorp` →
-  `fileTypes/hashiCorp`, Apache-2.0); `Astro` (`icons/astro` → `fileTypes/astro`,
-  Apache-2.0); `makefile` (`expui/makefile` →
-  `fileTypes/makefile`, MIT, Copyright (c) 2016 Victor Kropp — full text below).
+The files without a JetBrains header are Atoll's own drawings in the expui style
+(`atoll-mark`, `copy`, `queue`, `send`, `steer`, `stop`, `tw-agents`,
+`window-maximize`, `window-minimize`, `window-restore`, `file-go`, `file-lock`,
+`file-tsx`), except `file-rust`, the Rust logo of
+[intellij-rust](https://github.com/intellij-rust/intellij-rust)
+(Copyright (c) 2015 Aleksey Kladov, Evgeny Kurbatsky, Alexey Kudinkin and
+contributors; Copyright (c) 2016 JetBrains, MIT licence, full text below).
 
-The read/write usage filter assets (`actions/showReadAccess{,_dark}.svg` and
-`actions/showWriteAccess{,_dark}.svg`) are copied unmodified from
-`platform/icons/src/expui/actions/` at intellij-community commit
-[`e992ff4750b4c36afe2caadfa8b191a8f36fb7a2`](https://github.com/JetBrains/intellij-community/tree/e992ff4750b4c36afe2caadfa8b191a8f36fb7a2/platform/icons/src/expui/actions).
-Their original copyright headers and Apache-2.0 licensing are retained.
-
-- [intellij-rust](https://github.com/intellij-rust/intellij-rust) (MIT):
-  `src/main/resources/icons/expui/rustFile{,_dark}.svg` →
-  `src/ui/expui/fileTypes/rust{,_dark}.svg`;
-  `src/main/resources/icons/expui/cargo{,_dark}.svg` and `cargoLock{,_dark}.svg` →
-  `src/ui/expui/fileTypes/cargo{,_dark}.svg` and `cargoLock{,_dark}.svg`.
-  Copyright (c) 2015 Aleksey Kladov, Evgeny Kurbatsky, Alexey Kudinkin and contributors;
-  Copyright (c) 2016 JetBrains. MIT licence, full text below.
-
-At render time `src/ui/icons.tsx` may recolour monochrome icons to `currentColor`.
-
-## Flutter plugin icons
-
-These icons of [flutter-intellij](https://github.com/flutter/flutter-intellij) (commit `d02813ad5890`) are used
-under the BSD 3-Clause License:
-
-- `src/ui/expui/flutter/*.svg`: the Flutter tool window icons, copied unmodified from
-  `resources/icons/expui/`.
-- `src/ui/expui/flutter/widget@2x.png` and `widget_private@2x.png`: the Flutter outline's widget
-  icons, `resources/icons/custom/class@2x.png` and `method@2x.png`, renamed, content unmodified.
-
-```text
-Copyright 2016 The Chromium Authors. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
-
-    * Redistributions of source code must retain the above copyright
-      notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above
-      copyright notice, this list of conditions and the following
-      disclaimer in the documentation and/or other materials provided
-      with the distribution.
-    * Neither the name of Google Inc. nor the names of its
-      contributors may be used to endorse or promote products derived
-      from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
+At render time `nsh-ui/icons.ts` may recolour monochrome icons to `currentColor`.
 
 ## JetBrains IntelliJ Platform VCS log graph algorithms
 
-`crates/ide-vcs/src/bek.rs` and `src/features/vcs/graph.ts` adapt the Bek ordering,
-graph layout and LinearBek merge linearization algorithms from
+`crates/ide-vcs/src/bek.rs` adapts the Bek branch partitioning and bottom-up
+block merge algorithms from
 [intellij-community](https://github.com/JetBrains/intellij-community/tree/1d70d5c54302d655758edbd2f808fb8dea8b1764/platform/vcs-log/graph/src/com/intellij/vcs/log/graph)
-(`impl/facade/sort/bek`, `impl/permanent/GraphLayoutBuilder.kt` and
-`linearBek/LinearBekGraphBuilder.java`). Modified from the originals.
+(`impl/facade/sort/bek`). Modified from the originals.
 Copyright 2000-2026 JetBrains s.r.o. and contributors. Apache License 2.0 (below).
 
-## JetBrains IntelliJ Platform diff algorithm
+## Bundled fonts
 
-`src/features/vcs/comparison/**` is a TypeScript port of the text comparison of
-[intellij-community](https://github.com/JetBrains/intellij-community) (Apache-2.0):
-`platform/util/diff` (`com.intellij.util.diff`: Diff, Reindexer, MyersLCS,
-PatienceIntLCS, UniqueLCS; `com.intellij.diff.comparison`: ByLineRt, ByWordRt,
-ByCharRt, ChunkOptimizer, ChangeCorrector, LineFragmentSplitter, TrimUtil,
-ComparisonUtil, iterables) and `platform/diff-impl` (ComparisonManagerImpl's
-`compareLinesInner` and `processBlocks`). `__tests__/ideaCases.json` is converted
-from its tests (`LineComparisonUtilTest`, `WordComparisonUtilTest`,
-`SplitComparisonUtilTest`). Modified from the originals. Copyright 2000-2026
-JetBrains s.r.o. and contributors. Apache License 2.0 (below).
+`nsh-ui/assets/fonts/inter.woff2` (Inter, Copyright (c) The Inter Project
+Authors, https://github.com/rsms/inter) and
+`nsh-ui/assets/fonts/jetbrains-mono.woff2` (JetBrains Mono, Copyright 2020 The
+JetBrains Mono Project Authors, https://github.com/JetBrains/JetBrainsMono) are
+the client's UI and monospace fonts. Both are licensed under the SIL Open Font
+License 1.1: https://scripts.sil.org/OFL.
 
-`src/features/vcs/mergeDiff3.ts`, `chunkOptimizer.ts` and `mergeModel.ts` also adapt
-the IntelliJ Platform merge implementation (`MergeRangeUtil`, `MergeResolveUtil`,
-`ChunkOptimizer.LineChunkOptimizer` and `MergeConflictModel`). Modified from the
-originals. Copyright 2000-2026 JetBrains s.r.o. and contributors. Apache License 2.0 (below).
-
-`src/ui/atoll/**` holds Atoll's own file-type icons drawn in the expui style for
-languages whose JetBrains icons are not open source (Go, Ruby, Dart, Lua, Zig,
-Svelte, …). Those using the page-with-corner-badge layout (`goMod`, `goWork`,
-`dotenv`, `readme`, `lock`, `license`) reuse the page outline of the Apache-2.0
-expui `fileTypes/h.svg`; that outline is modified from the original by JetBrains.
-`goTest` adds a scaled copy of the Apache-2.0 expui `nodes/test.svg` as its badge.
-`src/ui/atoll/runConfigurations/springBoot*.svg` (the Spring Boot run configuration
-leaf) is Atoll's own drawing.
-
-The wordmark lettering that shipped with the removed Tauri client was outlined
-from Inter Tight (Copyright 2022 The Inter Project Authors, SIL Open Font
-License 1.1, https://github.com/rsms/inter-tight).
-
-### MIT License (Rust and Cargo icons)
+### MIT License (Rust icon)
 
 The MIT License (MIT)
 
 Copyright (c) 2015 Aleksey Kladov, Evgeny Kurbatsky, Alexey Kudinkin and contributors
 Copyright (c) 2016 JetBrains
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-### MIT License (makefile icon)
-
-Copyright (c) 2016 Victor Kropp
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -245,48 +113,6 @@ is derived from the software-terms, typescript, node, rust, fullstack, golang, j
 shell and css dictionaries of [cspell-dicts](https://github.com/streetsidesoftware/cspell-dicts)
 (October 2026): lowercased, filtered and merged by Atoll. Copyright Street Side Software;
 MIT licence, full text in `crates/ide-spell/src/dict/LICENSE-cspell-dicts`.
-
-## CodeMirror Angular template language
-
-`src/editor/core/cm/angular/` (`angular.grammar`, `tokens.ts`, `index.ts` and the
-`parser.ts` generated from them) is derived from
-[@codemirror/lang-angular](https://github.com/codemirror/lang-angular) 0.1.4
-(commit `ecc5038f`). Copyright (C) 2018-2021 by Marijn Haverbeke and others; MIT
-licence, full text in `src/editor/core/cm/angular/LICENSE`. Modifications by
-Atoll: control-flow blocks (`@if`, `@for`, `@switch`, `@defer`, ...) and `@let`
-declarations, key and animation binding names (`(keydown.enter)`, `[@fade]`,
-`(@fade.done)`), runs of text that entities split (`a && b`) parsed as one, and one
-token for `{` and `}`.
-
-## Julia CodeMirror language support
-
-[`@plutojl/lang-julia`](https://github.com/JuliaPluto/lang-julia) 1.2.0 and its
-[`@plutojl/lezer-julia`](https://github.com/JuliaPluto/lezer-julia) parser dependency
-provide the Julia CodeMirror 6 language mode. Both packages are MIT licensed;
-the full license text is below. The mode wraps a Lezer grammar and exposes its
-syntax tags through `julia()`.
-
-### MIT License (@plutojl/lang-julia and @plutojl/lezer-julia)
-
-Copyright (c) 2021 Andrey Popp
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ## nvim-treesitter queries
 
@@ -358,127 +184,3 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 
 END OF TERMS AND CONDITIONS
 
-## Solarized
-
-The Solarized palettes in `src/styles/tokens.css` are adapted from
-[Ethan Schoonover’s Solarized](https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3).
-MIT license:
-
-```text
-Copyright (c) 2011 Ethan Schoonover
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-## Atom One Light and One Dark
-
-The One palettes and semantic syntax mapping in `src/styles/tokens.css` are
-adapted from GitHub’s Atom One syntax and UI themes.
-Source revisions:
-[one-light-syntax d845790](https://github.com/atom/one-light-syntax/tree/d84579027410c576086dfca14d934c4bd74b0438),
-[one-dark-syntax 9c96f44](https://github.com/atom/one-dark-syntax/tree/9c96f4454362267ac45322063e193ccf9d2debb1),
-[one-light-ui a27bce3](https://github.com/atom/one-light-ui/tree/a27bce35088ecd323e44f5c2510bcf2d4e9efcf8),
-[one-dark-ui 18c2143](https://github.com/atom/one-dark-ui/tree/18c2143d41e17b337fff6dc7024562c4d999be17).
-Both syntax themes use the following MIT notice:
-
-```text
-Copyright (c) 2016 GitHub Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-Both UI themes use the following MIT notice:
-
-```text
-Copyright (c) 2014 GitHub Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-## Chinese UI terminology from Visual Studio Code
-
-Some Simplified Chinese terms in `src/platform/locales/text/zh.json` follow the
-wording of the Visual Studio Code Simplified Chinese language pack
-([microsoft/vscode-loc](https://github.com/microsoft/vscode-loc), MIT), e.g.
-"未跟踪" (untracked), "合并冲突" (merge conflicts), "当前" (current), "已修改"
-(modified), "已过时" (outdated), "中止" (abort), "正在卸载" (uninstalling),
-"深色" / "浅色" (dark / light) and "只读" (read-only). The remaining translations
-are written for this project.
-
-```
-Visual Studio Code Localization Packs
-
-Copyright (c) Microsoft Corporation
-
-All rights reserved.
-
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE
-```
