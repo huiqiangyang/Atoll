@@ -21,6 +21,7 @@ import { Icon } from "./ui";
 import { M, T, focusRing } from "./theme";
 import { errorText, rpc } from "./rpc";
 import { openPath, revealLine, showNotice, tabs } from "./workbench";
+import { gotoImplementationAt } from "./lsp-nav";
 
 type LspPos = { line: number; col: number };
 type LspRange = { start: LspPos; end: LspPos };
@@ -68,6 +69,15 @@ type VisualItem =
       title: string;
       icon: string;
       target: LspLocation | null;
+    }
+  | {
+      id: string;
+      kind: "impl";
+      doc: number;
+      line: number;
+      pos: LspPos;
+      name: string;
+      count: number;
     };
 
 type DocVisuals = {
@@ -110,6 +120,57 @@ function mapCodeLens(doc: number, raw: LspCodeLens, index: number): VisualItem |
   };
 }
 
+type OutlineItem = {
+  name: string;
+  kind: string;
+  selection_range: LspRange;
+  children: OutlineItem[];
+};
+
+/** The IDEA-style gutter markers: the methods and functions that have implementations. */
+async function implMarkers(doc: number): Promise<VisualItem[]> {
+  const outline = await rpc.invoke<OutlineItem[] | null>("doc_outline", { doc }).catch(() => null);
+  if (!Array.isArray(outline) || outline.length === 0) return [];
+  const targets: { pos: LspPos; name: string; line: number }[] = [];
+  const walk = (items: OutlineItem[]): void => {
+    for (const item of items) {
+      if (item.kind === "function" || item.kind === "method" || item.kind === "constructor") {
+        const start = item.selection_range?.start;
+        if (start && typeof start.line === "number") {
+          targets.push({ pos: { line: start.line, col: start.col ?? 0 }, name: item.name, line: start.line });
+        }
+      }
+      if (Array.isArray(item.children)) walk(item.children);
+    }
+  };
+  walk(outline);
+  if (targets.length === 0) return [];
+  const capped = targets.slice(0, 400);
+  const results = await rpc
+    .invoke<(LspLocation[])[]>("lsp_gotos", {
+      doc,
+      kind: "implementation",
+      positions: capped.map((target) => target.pos),
+    })
+    .catch(() => [] as (LspLocation[])[]);
+  const out: VisualItem[] = [];
+  capped.forEach((target, index) => {
+    const found = Array.isArray(results?.[index]) ? results[index]! : [];
+    if (found.length > 0) {
+      out.push({
+        id: `impl:${doc}:${target.line}:${target.name}`,
+        kind: "impl",
+        doc,
+        line: target.line,
+        pos: target.pos,
+        name: target.name,
+        count: found.length,
+      });
+    }
+  });
+  return out;
+}
+
 function markerIcon(icon: string | null | undefined): string {
   if (icon === "implemented") return "chevron-left";
   if (icon === "implementing") return "chevron-right";
@@ -145,7 +206,8 @@ export function syncEditorVisuals(tab: { doc: number; path: string; version: num
   void Promise.all([
     rpc.invoke<LspCodeLens[]>("lsp_code_lens", { doc }).catch(() => []),
     rpc.invoke<LineMarker[]>("plugin_line_markers", { doc }).catch(() => []),
-  ]).then(([lenses, markers]) => {
+    implMarkers(doc),
+  ]).then(([lenses, markers, impls]) => {
     const latest = requested.get(doc);
     if (!latest || latest.seq !== seq) return;
     if (!tabs().some((item) => item.doc === doc)) return;
@@ -159,6 +221,7 @@ export function syncEditorVisuals(tab: { doc: number; path: string; version: num
       const item = mapLineMarker(doc, markers[index], index);
       if (item) items.push(item);
     }
+    for (const item of impls) items.push(item);
     items.sort((a, b) => (a.line === b.line ? (a.kind === b.kind ? 0 : a.kind === "codeLens" ? -1 : 1) : a.line - b.line));
     visualsByDoc.set({ ...visualsByDoc(), [doc]: { doc, version: latest.version, items } });
   });
@@ -285,6 +348,10 @@ async function activate(item: VisualItem): Promise<void> {
     await openTarget(item.target);
     return;
   }
+  if (item.kind === "impl") {
+    await gotoImplementationAt(item.doc, item.pos, item.name);
+    return;
+  }
   await runLens(item);
 }
 
@@ -294,11 +361,18 @@ function VisualRow(props: { item: VisualItem }) {
     const current = item();
     return current.kind === "lineMarker" && !current.target;
   };
+  const label = () => {
+    const current = item();
+    if (current.kind === "impl") {
+      return `${current.count} implementation${current.count === 1 ? "" : "s"} of ${current.name} — go to implementation(s)`;
+    }
+    return current.title;
+  };
   return (
     <Button
       disabled={disabled()}
       onPress={() => void activate(item())}
-      accessibilityLabel={item().title}
+      accessibilityLabel={label()}
       style={{
         height: ROW_HEIGHT,
         maxWidth: "100%",
@@ -314,18 +388,29 @@ function VisualRow(props: { item: VisualItem }) {
       hoverStyle={{ backgroundColor: T.hover }}
       focusVisibleStyle={focusRing}
     >
-      <Icon name={item().kind === "lineMarker" ? (item() as Extract<VisualItem, { kind: "lineMarker" }>).icon : "code"} size={13} />
-      <Text
-        style={{
-          minWidth: 0,
-          color: item().kind === "lineMarker" ? T.link : T.muted,
-          fontSize: M.small,
-          fontFamily: T.ui,
-          numberOfLines: 1,
-        }}
-      >
-        {item().title}
-      </Text>
+      <Icon
+        name={
+          item().kind === "lineMarker"
+            ? (item() as Extract<VisualItem, { kind: "lineMarker" }>).icon
+            : item().kind === "impl"
+              ? "impl"
+              : "code"
+        }
+        size={13}
+      />
+      <If when={item().kind !== "impl"}>
+        <Text
+          style={{
+            minWidth: 0,
+            color: item().kind === "lineMarker" ? T.link : T.muted,
+            fontSize: M.small,
+            fontFamily: T.ui,
+            numberOfLines: 1,
+          }}
+        >
+          {(item() as Extract<VisualItem, { kind: "codeLens" | "lineMarker" }>).title}
+        </Text>
+      </If>
     </Button>
   );
 }

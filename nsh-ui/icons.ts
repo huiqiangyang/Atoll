@@ -57,6 +57,7 @@ import windowMaximize from "./assets/icons/window-maximize.svg";
 import windowRestore from "./assets/icons/window-restore.svg";
 import twAgents from "./assets/icons/tw-agents.svg";
 import twFind from "./assets/icons/tw-find.svg";
+import impl from "./assets/icons/impl.svg";
 import twProblems from "./assets/icons/tw-problems.svg";
 import twProject from "./assets/icons/tw-project.svg";
 import twStructure from "./assets/icons/tw-structure.svg";
@@ -122,6 +123,7 @@ export const ICONS: Record<string, unknown> = {
   "window-minimize": windowMinimize,
   "window-maximize": windowMaximize,
   "window-restore": windowRestore,
+  "impl": impl,
   "tw-agents": twAgents,
   "tw-find": twFind,
   "tw-problems": twProblems,
