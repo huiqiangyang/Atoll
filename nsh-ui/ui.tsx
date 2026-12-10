@@ -133,3 +133,43 @@ export function panelTitleStyle() {
   };
 }
 export const smallIconButtonStyle = { width: 22, height: 22 } as const;
+
+/** A labelled press control with a border; `active` marks the selected one of a group. */
+export function Choice(props: {
+  label: string;
+  danger?: boolean;
+  disabled?: boolean;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Button
+      onPress={props.onPress}
+      disabled={props.disabled}
+      style={{
+        height: 26,
+        paddingHorizontal: 10,
+        borderRadius: M.controlRadius,
+        borderWidth: 1,
+        borderColor: props.active ? T.accent : props.danger ? T.danger : T.borderStrong,
+        backgroundColor: props.active ? T.stripeSelected : props.danger ? "transparent" : T.island,
+        cursor: "pointer",
+      }}
+      hoverStyle={{ backgroundColor: T.hover }}
+      disabledStyle={disabledStyle}
+      focusVisibleStyle={focusRing}
+      accessibilityLabel={props.label}
+    >
+      <Text
+        style={{
+          color: props.active ? T.fgStrong : props.danger ? T.danger : T.fg,
+          fontSize: M.small,
+          fontWeight: "500",
+          fontFamily: T.ui,
+        }}
+      >
+        {props.label}
+      </Text>
+    </Button>
+  );
+}

@@ -5,7 +5,7 @@ import { Clipboard, List, Scroll, Text, View, effect, signal } from "nsh";
 import type { ListRef } from "nsh";
 import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
-import { Icon, IconButton } from "./ui";
+import { Choice, Icon, IconButton } from "./ui";
 import { MenuItem } from "./ui-menu-item";
 import { M, T, disabled, focusRing } from "./theme";
 import { errorText, rpc } from "./rpc";
@@ -420,38 +420,6 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
   );
 }
 
-function Choice(props: { label: string; danger?: boolean; disabled?: boolean; onPress: () => void }) {
-  return (
-    <Button
-      onPress={props.onPress}
-      disabled={props.disabled}
-      style={{
-        height: 26,
-        paddingHorizontal: 10,
-        borderRadius: M.controlRadius,
-        borderWidth: 1,
-        borderColor: props.danger ? T.danger : T.borderStrong,
-        backgroundColor: props.danger ? "transparent" : T.island,
-        cursor: "pointer",
-      }}
-      hoverStyle={{ backgroundColor: T.hover }}
-      disabledStyle={disabled}
-      focusVisibleStyle={focusRing}
-      accessibilityLabel={props.label}
-    >
-      <Text
-        style={{
-          color: props.danger ? T.danger : T.fg,
-          fontSize: M.small,
-          fontWeight: "500",
-          fontFamily: T.ui,
-        }}
-      >
-        {props.label}
-      </Text>
-    </Button>
-  );
-}
 
 /** The answer a question card sends: the option itself, or a JSON object keyed
  *  by question when the agent asked several at once. */
