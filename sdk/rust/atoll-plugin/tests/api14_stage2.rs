@@ -23,9 +23,7 @@ fn workbench_wrappers_enforce_grants_and_editor_ranges_need_no_grant() {
     mock.add_file("a.txt", "disk");
     let ctx = mock.invocation();
     let editor = ctx.editor().unwrap();
-    editor
-        .set_selections(&[Range::new(atoll_plugin::Position::new(0, 2), atoll_plugin::Position::new(0, 4))])
-        .unwrap();
+    editor.set_selections(&[Range::new(atoll_plugin::Position::new(0, 2), atoll_plugin::Position::new(0, 4))]).unwrap();
     editor.reveal(Range::default()).unwrap();
     assert_eq!(mock.revealed_ranges(), [Range::default()]);
     let project = ctx.project().unwrap();

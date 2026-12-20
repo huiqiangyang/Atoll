@@ -1085,8 +1085,7 @@ pub mod __rt {
 
     pub fn syntax_decorations<T: Plugin + crate::syntax_decorations::SyntaxDecorations + Default>(
         request: crate::syntax_decoration_bindings::exports::atoll::plugin::syntax_decorations_provider::DecorationRequest,
-    ) -> Vec<crate::syntax_decoration_bindings::exports::atoll::plugin::syntax_decorations_provider::SyntaxMark>
-    {
+    ) -> Vec<crate::syntax_decoration_bindings::exports::atoll::plugin::syntax_decorations_provider::SyntaxMark> {
         use crate::syntax_decoration_bindings::exports::atoll::plugin::syntax_decorations_provider as w;
         let request = crate::syntax_decorations::SyntaxDecorationRequest {
             document: crate::syntax_decorations::SyntaxDocument {
@@ -1146,8 +1145,7 @@ pub mod __rt {
     pub fn resolve_file_action<T: Plugin + crate::file_actions::FileActions + Default>(
         d: crate::file_actions_bindings::exports::atoll::plugin::file_actions::Document,
         action: crate::file_actions_bindings::exports::atoll::plugin::file_actions::FileAction,
-    ) -> Result<crate::file_actions_bindings::exports::atoll::plugin::file_actions::FileAction, b::types::Error>
-    {
+    ) -> Result<crate::file_actions_bindings::exports::atoll::plugin::file_actions::FileAction, b::types::Error> {
         let doc = file_doc(d);
         with::<T, _>(|x| x.resolve_file_action(&doc, file_action_in(action))).map(file_action_out).map_err(error_out)
     }
@@ -1424,8 +1422,8 @@ pub mod __rt {
     ) -> Vec<crate::execution_configurations_bindings::exports::atoll::plugin::execution_configurations::ExecutionConfiguration>
 {
         use crate::bindings::atoll::plugin::run::OutputMode as WitMode;
-        use crate::execution_configurations_bindings::exports::atoll::plugin::execution_configurations as w;
         use crate::execution_configurations_bindings::atoll::plugin::launch_configurations as w_launch;
+        use crate::execution_configurations_bindings::exports::atoll::plugin::execution_configurations as w;
         with::<T, _>(|p| p.execution_configurations(root))
             .into_iter()
             .map(|e| w::ExecutionConfiguration {

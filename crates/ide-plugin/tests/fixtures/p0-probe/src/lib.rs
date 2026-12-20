@@ -6,8 +6,8 @@ wit_bindgen::generate!({ world: "probe-full", path: "wit", generate_all });
 #[cfg(not(feature = "full"))]
 wit_bindgen::generate!({ world: "probe-min", path: "wit", generate_all });
 
-use exports::atoll::probe::base;
 use atoll::probe::host_api;
+use exports::atoll::probe::base;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 static CALLS: AtomicU32 = AtomicU32::new(0);

@@ -6,9 +6,7 @@
 
 use atoll_plugin::providers::{CompletionItem, CompletionKind, Document, LineMarker, Providers};
 use atoll_plugin::text::{offset, position};
-use atoll_plugin::{
-    Error, Invocation, Location, Plugin, Position, Project, Range, TextQuery, host, register_plugin,
-};
+use atoll_plugin::{Error, Invocation, Location, Plugin, Position, Project, Range, TextQuery, host, register_plugin};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
