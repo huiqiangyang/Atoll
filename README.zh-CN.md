@@ -167,20 +167,6 @@ cargo test --workspace
 修改界面时，请用真实服务端加载构建后的 `nsh-ui/dist` 并在浏览器中检查，包括控制台和页面
 错误。验证 LSP 行为时，在“设置 › 语言”中安装语言服务器并用真实项目测试。
 
-## 贡献与安全
-
-- 贡献指南：[`CONTRIBUTING.md`](CONTRIBUTING.md)
-- 贡献者与编码规则：[`AGENTS.md`](AGENTS.md)
-- 客户端结构与约定：[`nsh-ui/README.md`](nsh-ui/README.md)
-- 安全问题：[`SECURITY.md`](SECURITY.md) —— 请私下报告，不要发在公开 issue 中。
-
-社区：
-
-- [Discord](https://discord.gg/AsZqMgxZm)：提问、反馈与版本消息。
-- 微信群，扫码加入：
-
-  <img src=".github/assets/wechat-group-5.png" alt="微信群二维码" width="200">
-
 ## 赞助
 
 如果 Atoll 帮你节省了时间，可以通过支付宝或微信支付支持它的开发。

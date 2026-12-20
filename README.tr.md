@@ -184,21 +184,6 @@ Arayüz değişikliklerinde gerçek sunucuyu derlenmiş `nsh-ui/dist` ile çalı
 tarayıcıda konsol/sayfa hataları dahil kontrol edin. LSP davranışı için dil sunucusunu
 Ayarlar › Diller bölümünden kurun ve gerçek bir projeyle test edin.
 
-## Katkı ve güvenlik
-
-- Katkı rehberi: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Katkı ve kodlama kuralları: [`AGENTS.md`](AGENTS.md)
-- İstemci haritası ve kurallar: [`nsh-ui/README.md`](nsh-ui/README.md)
-- Güvenlik bildirimleri: [`SECURITY.md`](SECURITY.md) — herkese açık issue'larda değil,
-  özel olarak bildirin.
-
-Topluluk:
-
-- [Discord](https://discord.gg/AsZqMgxZm) — sorular, geri bildirim ve sürüm haberleri.
-- WeChat grubu, katılmak için kodu okut:
-
-  <img src=".github/assets/wechat-group-5.png" alt="WeChat grubu QR kodu" width="200">
-
 ## Lisans
 
 [Apache 2.0](LICENSE). Pakete dahil üçüncü taraf varlıklar [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) dosyasında listelenir.
