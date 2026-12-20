@@ -236,7 +236,7 @@ export async function deleteEntry(path: string): Promise<boolean> {
   fileOpError.set("");
   fileOpBusy.set(true);
   try {
-    await rpc.invoke("fs_delete", { path });
+    const undo = await rpc.invoke<unknown>("fs_delete_with_undo", { path });
     clearDiagnostics(path, true);
 
     for (const tab of affected) await closeTab(tab.doc, true);
@@ -244,7 +244,11 @@ export async function deleteEntry(path: string): Promise<boolean> {
     refreshLoadedDirs();
     scheduleVcsRefresh();
 
-    showNotice(`Deleted ${relativePath(path)}`);
+    showNotice(`Deleted ${relativePath(path)}`, {
+      actionLabel: "Undo",
+      timeout: 9000,
+      onAction: () => void restoreDeletedEntry(undo, path),
+    });
     return true;
   } catch (error) {
     const message = `Cannot delete ${baseName(path)}: ${errorText(error)}`;
@@ -253,6 +257,17 @@ export async function deleteEntry(path: string): Promise<boolean> {
     return false;
   } finally {
     fileOpBusy.set(false);
+  }
+}
+
+async function restoreDeletedEntry(undo: unknown, path: string): Promise<void> {
+  try {
+    await rpc.invoke("fs_undo_delete", { undo });
+    refreshLoadedDirs();
+    scheduleVcsRefresh();
+    showNotice(`Restored ${relativePath(path)}`, { kind: "success" });
+  } catch (error) {
+    showNotice(`Cannot restore ${baseName(path)}: ${errorText(error)}`, { kind: "error" });
   }
 }
 

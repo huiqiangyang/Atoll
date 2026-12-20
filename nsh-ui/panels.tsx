@@ -21,14 +21,17 @@ import {
   type Slot,
   type ToolId,
 } from "./tools";
+import { CrashBoundary } from "./crash-boundary";
 
 function ToolContent(props: { tool: () => ToolId }) {
   const render = () => toolRenderer(props.tool());
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <If when={render()}>
-        {(view) => view()()}
-      </If>
+      <CrashBoundary label={toolMeta(props.tool()).label} compact>
+        <If when={render()}>
+          {(view) => view()()}
+        </If>
+      </CrashBoundary>
     </View>
   );
 }
@@ -39,7 +42,7 @@ function ProjectActions() {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
       <IconButton
         icon="add"
-        label="New file"
+        label="New file or folder"
         size={16}
         style={smallIconButtonStyle}
         onPress={() => {

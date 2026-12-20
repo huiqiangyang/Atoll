@@ -65,7 +65,7 @@ function ActionRow(props: { action: BranchAction; close: () => void }) {
 function GroupLabel(props: { label: string }) {
   return (
     <Text style={{ height: 19, paddingHorizontal: 7, color: T.faint, fontSize: 9, fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
-      {props.label}
+      {props.label.toUpperCase()}
     </Text>
   );
 }
@@ -149,6 +149,7 @@ function BranchPopup(props: {
         <Input
           value={query()}
           onChange={({ value }) => query.set(value)}
+          accessibilityLabel="Search branches and actions"
           placeholder="Search branches and actions"
           autoFocus
           autoComplete="off"

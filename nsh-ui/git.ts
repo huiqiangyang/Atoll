@@ -23,6 +23,7 @@ export const staging = signal(false);
 export const lastCommit = signal("");
 export const pushOutput = signal("");
 export const stashes = signal<Stash[]>([]);
+export const stashDropTarget = signal<Stash | null>(null);
 export const discardTarget = signal<string[] | null>(null);
 export const stashWorking = signal(false);
 export const discarding = signal(false);
@@ -231,9 +232,9 @@ export async function commit(
     const stage = staged ? [] : cleanPaths(options.paths ?? changeRows().map((status) => status.path));
     const commitOptions: Record<string, unknown> = {
       amend: !!options.amend,
-      signOff: false,
-      author: null,
-      runHooks: true,
+      signOff: signOff(),
+      author: author().trim() || null,
+      runHooks: runHooks(),
     };
     if (stage.length > 0) commitOptions.stage = stage;
     const id = await rpc.invoke<string>("vcs_commit", {
@@ -369,7 +370,9 @@ export function historyFilterCount(): number {
 }
 
 export function historySummary(): string {
-  return historyLoading() ? "Loading…" : `${recentCommits().length} commits`;
+  if (historyLoading()) return "Loading…";
+  const count = recentCommits().length;
+  return `${count} commit${count === 1 ? "" : "s"}`;
 }
 
 export async function loadHistory(): Promise<void> {
@@ -704,6 +707,24 @@ export async function dropStash(stash: Stash): Promise<boolean> {
   } finally {
     stashWorking.set(false);
   }
+}
+
+/** Open the shared Drop Stash confirmation for `stash`. */
+export function requestDropStash(stash: Stash): void {
+  if (!project()?.isGit || isBusy()) return;
+  stashDropTarget.set(stash);
+}
+
+export function cancelDropStash(): void {
+  if (!stashWorking()) stashDropTarget.set(null);
+}
+
+export async function confirmDropStash(): Promise<boolean> {
+  const target = stashDropTarget();
+  if (!target) return false;
+  const ok = await dropStash(target);
+  if (ok) stashDropTarget.set(null);
+  return ok;
 }
 
 export function requestDiscard(paths: string[]): void {

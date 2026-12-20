@@ -1,5 +1,6 @@
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, platform } from "nsh";
 import { ContextMenu, Dialog, Input, Submenu } from "nsh/base";
+import { isAvailable as desktopAvailable, openPath as openSystemPath, revealPath as revealSystemPath } from "nsh/desktop";
 import { MenuItem } from "./ui-menu-item";
 import { Button } from "./ui-button";
 import { M, S, T, disabled, focusRing } from "./theme";
@@ -14,6 +15,7 @@ import {
   runPluginCommand,
 } from "./plugins";
 import type { FileEntry } from "./types";
+import { errorText, rpc } from "./rpc";
 import {
   activeIndex,
   activeTab,
@@ -28,6 +30,7 @@ import {
   project,
   relativePath,
   selectedDir,
+  showNotice,
   toggleDir,
   tree,
   vcsColor,
@@ -89,6 +92,22 @@ export function ProjectTree(props: { mobile?: boolean; onOpen?: (entry: FileEntr
       <FileOperationDialogs />
     </View>
   );
+}
+
+function serverIsLocal(): boolean {
+  if (!desktopAvailable) return false;
+  try {
+    const host = new URL(rpc.serverHttpBase).hostname;
+    return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+function systemRevealLabel(): string {
+  if (platform.os === "macos") return "Reveal in Finder";
+  if (platform.os === "windows") return "Reveal in File Explorer";
+  return "Reveal in File Manager";
 }
 
 function startNewEntry(entry: FileEntry, kind: "file" | "dir"): void {
@@ -256,6 +275,18 @@ export function TreeNode(props: {
             </Submenu>
           </If>
         </If>
+        <If when={serverIsLocal()}>
+          {menuItem("Open in Default App", "file-text", () => {
+            void openSystemPath(entry().path).catch((error) =>
+              showNotice(`Cannot open ${entry().name}: ${errorText(error)}`),
+            );
+          })}
+          {menuItem(systemRevealLabel(), "folder-open", () => {
+            void revealSystemPath(entry().path).catch((error) =>
+              showNotice(`Cannot reveal ${entry().name}: ${errorText(error)}`),
+            );
+          })}
+        </If>
         {menuItem("Rename", "file-text", () => beginRename(entry().path))}
         {menuItem("Delete", "delete", () => beginDelete(entry().path), true)}
         {menuItem("New File", "add", () => startNewEntry(entry(), "file"))}
@@ -352,6 +383,7 @@ export function FileOperationDialogs() {
             value={renameDraft()}
             onChange={({ value }) => renameDraft.set(value)}
             onSubmit={() => void submitRename()}
+            accessibilityLabel="New name"
             placeholder="new-name"
             autoFocus
             selectTextOnFocus
@@ -419,7 +451,13 @@ export function FileOperationDialogs() {
             Delete {dialog()?.name ?? ""}?
           </Text>
           <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 19, fontFamily: T.ui }}>
-            {relativePath(dialog()?.path ?? "")} is removed from disk. This cannot be undone.
+            {(() => {
+              const path = dialog()?.path ?? "";
+              const folder = Object.values(tree()).some((entries) => entries.some((entry) => entry.path === path && isDir(entry)));
+              return folder
+                ? `${relativePath(path)} and everything inside it will be deleted. This cannot be undone.`
+                : `${relativePath(path)} will be deleted from disk. This cannot be undone.`;
+            })()}
           </Text>
           <If when={fileOpError()}>
             <Text style={{ color: T.danger, fontSize: M.small, fontFamily: T.ui }}>

@@ -117,7 +117,7 @@ function Summary(props: { counts: () => ProblemCounts }) {
               icon="close"
               label="Clear problem filter"
               size={10}
-              style={{ width: 20, height: 20 }}
+              style={{ width: 22, height: 22 }}
               onPress={() => severityFilter.set(null)}
             />
           </If>
@@ -267,7 +267,15 @@ export function ProblemsPanel() {
       >
         <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: 16 }}>
           <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui, textAlign: "center" }}>
-            {severityFilter() ? `No ${SEVERITY_LABEL[severityFilter()!].toLowerCase()} problems.` : "No diagnostics reported by language servers."}
+            {(() => {
+              switch (severityFilter()) {
+                case "error": return "No errors.";
+                case "warning": return "No warnings.";
+                case "info": return "No info diagnostics.";
+                case "hint": return "No hints.";
+                default: return "No diagnostics reported by language servers.";
+              }
+            })()}
           </Text>
         </View>
       </If>

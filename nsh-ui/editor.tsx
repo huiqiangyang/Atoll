@@ -22,7 +22,7 @@ import { isMacKeymap, keymapPreset, shortcutKeys, shortcutLabel } from "./keymap
 import { closeSurface } from "./close-surface";
 import { openWithCustomEditor, pluginCustomEditorsFor, pluginMenus, pluginOpenInMenus, runPluginCommand } from "./plugins";
 import { codeActionsAt } from "./lsp-refactor";
-import { runAction } from "./actions";
+import { actionById, actionShortcutLabel, runAction } from "./actions";
 import { setPluginActiveEditor, type PluginEditorContext } from "./plugin-events";
 import { focusEditor } from "./focus-region";
 
@@ -72,6 +72,7 @@ import {
 } from "./editor-lsp";
 import { editorVisualBlocks, renderEditorVisualBlock, syncEditorVisuals } from "./editor-visual";
 import { NativeBlameColumn, bumpNativeBlame, nativeBlameVisible, nativeBlameWidth, setNativeBlameScroll, toggleNativeBlame } from "./native-blame";
+import { CrashBoundary } from "./crash-boundary";
 export function TabStrip(props: { pane?: PaneId; active?: () => number; showSplit?: boolean } = {}) {
   const active = () => (props.active ? props.active() : activeIndex());
   const select = (index: number) => {
@@ -214,8 +215,8 @@ export function TabItem(props: { tab: () => Tab; index: () => number; active: ()
         <Button
           onPress={() => void closeTabAt(props.index(), false, props.pane)}
           style={{
-            width: 18,
-            height: 18,
+            width: 22,
+            height: 22,
             borderRadius: 4,
             alignItems: "center",
             justifyContent: "center",
@@ -836,14 +837,16 @@ export function EditorView(props: { tab: () => Tab; pane?: PaneId; autoFocus?: b
 export type Hint = { label: string; keys?: string; subtle?: boolean };
 export function EmptyEditor() {
   const hints = (): Hint[] => {
+    const shortcut = (id: string): string | undefined => {
+      const action = actionById(id);
+      return action ? actionShortcutLabel(action) || undefined : undefined;
+    };
     const list: Hint[] = [
-      { label: "Search Everywhere", keys: "Double ⇧" },
-      { label: "Go to File", keys: "Ctrl+Shift+N" },
-      { label: "Recent Files", keys: "Ctrl+E" },
-      { label: "Navigation Bar", keys: "⌥Home" },
-      { label: "Drop files here to open them", subtle: true },
+      { label: "Search Everywhere", keys: shortcut("nav.searchEverywhere") },
+      { label: "Go to File", keys: shortcut("nav.goToFile") },
+      { label: "Recent Files", keys: shortcut("nav.recent") },
     ];
-    if (!project()) list.unshift({ label: "Open Project", keys: "Ctrl+O" });
+    if (!project()) list.unshift({ label: "Open Project", keys: shortcut("file.openProject") });
     return list;
   };
   return (
@@ -922,8 +925,9 @@ function TabContent(props: { tab: () => Tab | undefined; pane?: PaneId; onFocus?
     }
   });
   return (
-    <If when={tab()} else={props.empty ?? <EmptyEditor />}>
-      <If when={tab()?.kind === "agent"}>
+    <CrashBoundary label={tab()?.name ?? "Editor"}>
+      <If when={tab()} else={props.empty ?? <EmptyEditor />}>
+        <If when={tab()?.kind === "agent"}>
         <AgentConversation task={task} />
       </If>
       <If when={tab()?.kind === "agentHome"}>
@@ -946,7 +950,8 @@ function TabContent(props: { tab: () => Tab | undefined; pane?: PaneId; onFocus?
       <If when={tab()?.kind === "pluginCustom" && tab()?.pluginLayout !== "split" && tab()?.pluginLayout !== "preview"}>
         <PluginCustomEditor tab={() => tab()!} />
       </If>
-    </If>
+      </If>
+    </CrashBoundary>
   );
 }
 

@@ -7,6 +7,7 @@ import { Button } from "./ui-button";
 import { effect } from "nsh";
 import type { EditorRef } from "nsh/base";
 import { T } from "./theme";
+import { TooltipHint } from "./ui";
 import { errorText, rpc } from "./rpc";
 import { prefs } from "./settings";
 import { formatDate } from "./format";
@@ -256,7 +257,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
           >
             <If when={row().height >= 24} else={
               <Text
-                tooltip={row().summary}
+                tooltip={<TooltipHint text={row().summary} />}
                 style={{
                   color: T.muted,
                   fontSize: 9,
@@ -270,7 +271,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
               </Text>
             }>
               <Text
-                tooltip={row().summary}
+                tooltip={<TooltipHint text={row().summary} />}
                 style={{
                   color: T.muted,
                   fontSize: 9,
@@ -283,7 +284,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
                 {row().author}
               </Text>
               <Text
-                tooltip={row().summary}
+                tooltip={<TooltipHint text={row().summary} />}
                 style={{
                   color: T.faint,
                   fontSize: 8,

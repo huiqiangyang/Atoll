@@ -192,6 +192,7 @@ export function CommitOptionsDialog() {
           <Input
             value={author()}
             onChange={({ value }) => author.set(value)}
+            accessibilityLabel="Commit author"
             placeholder="Name <mail@example.com>"
             autoComplete="off"
             style={{
@@ -348,6 +349,7 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
         onChange={({ value }) => commitMessage.set(value)}
         multiline
         submitBehavior="newline"
+        accessibilityLabel="Commit message"
         placeholder="Commit message"
         autoComplete="off"
         readonly={isBusy()}

@@ -12,7 +12,6 @@ import {
   conflictedRows,
   createBranch,
   deleteBranch,
-  dropStash,
   isBusy,
   localBranches,
   loadBranches,
@@ -22,6 +21,7 @@ import {
   rebaseOnto,
   renameBranch,
   refresh,
+  requestDropStash,
   saveStash,
   stageAll,
   stagedRows,
@@ -171,7 +171,7 @@ function StashRow(props: { stash: () => Stash }) {
           label="Drop"
           flex={1}
           disabled={isBusy()}
-          onPress={() => void dropStash(stash())}
+          onPress={() => requestDropStash(stash())}
         />
       </View>
     </View>
@@ -255,6 +255,7 @@ export function BranchDialogs() {
             value={branchDraft()}
             onChange={({ value }) => branchDraft.set(value)}
             onSubmit={() => void submitNew()}
+            accessibilityLabel="New branch name"
             placeholder="feature/my-change"
             autoFocus
             autoComplete="off"
@@ -332,6 +333,7 @@ export function BranchDialogs() {
             value={branchDraft()}
             onChange={({ value }) => branchDraft.set(value)}
             onSubmit={() => void submitMerge()}
+            accessibilityLabel="Branch to merge"
             placeholder="branch-name"
             autoFocus
             autoComplete="off"
@@ -573,6 +575,7 @@ export function BranchActionDialog() {
             value={branchActionDraft()}
             onChange={({ value }) => branchActionDraft.set(value)}
             onSubmit={() => void submit()}
+            accessibilityLabel="New branch name"
             placeholder="new-branch-name"
             autoFocus
             autoComplete="off"

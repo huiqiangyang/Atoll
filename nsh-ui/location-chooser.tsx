@@ -46,13 +46,13 @@ export function chooseLocation(title: string, locations: NavLocation[]): void {
       const current = choice();
       if (!current || seq !== choiceSeq) return;
       const lines: Record<string, string> = {};
-      paths.forEach((path, index) => {
+      for (const location of current.locations) {
+        const index = paths.indexOf(location.path);
         const text = texts?.[index];
         if (typeof text === "string") {
-          const location = current.locations.find((candidate) => candidate.path === path);
-          if (location) lines[path] = sourceLine(text, location.line);
+          lines[`${location.path}\u0000${location.line}`] = sourceLine(text, location.line);
         }
-      });
+      }
       choice.set({ ...current, lines });
     })
     .catch(() => undefined);
@@ -139,7 +139,7 @@ export function LocationChooserDialog() {
                     </Text>
                   </View>
                   <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
-                    {state()?.lines[location().path] ?? ""}
+                    {state()?.lines[`${location().path}\u0000${location().line}`] ?? ""}
                   </Text>
                 </View>
               </Button>

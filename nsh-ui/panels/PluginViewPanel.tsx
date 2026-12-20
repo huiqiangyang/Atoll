@@ -154,7 +154,7 @@ function TreeBody(props: { body: Extract<PluginViewBody, { kind: "tree" }> }) {
                 <If when={row().expandable}>
                   <Button
                     onPress={() => void fire({ kind: row().expanded ? "collapse" : "expand", key: row().key })}
-                    style={{ width: 14, height: 18, alignItems: "center", justifyContent: "center", cursor: "pointer", borderRadius: 3 }}
+                    style={{ width: 14, height: 22, alignItems: "center", justifyContent: "center", cursor: "pointer", borderRadius: 3 }}
                     hoverStyle={{ backgroundColor: T.hover }}
                     focusVisibleStyle={focusRing}
                     accessibilityLabel={row().expanded ? "Collapse" : "Expand"}
@@ -297,14 +297,19 @@ function FormField(props: { field: PluginViewField }) {
                     align="start"
                     popupStyle={{ minWidth: 160, padding: 4, borderRadius: M.islandRadius, borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.popup }}
                     trigger={
-                      <Button style={{ height: 26, paddingHorizontal: 7, borderRadius: 3, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing}>
+                      <Button
+                        style={{ height: 26, paddingHorizontal: 7, borderRadius: 3, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
+                        hoverStyle={{ backgroundColor: T.hover }}
+                        focusVisibleStyle={focusRing}
+                        accessibilityLabel={`${field().label}: ${value.value.selected}`}
+                      >
                         <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui }}>{value.value.selected}</Text>
                       </Button>
                     }
                   >
                     <Each of={value.value.options} key={(option) => option}>
                       {(option) => (
-                        <MenuItem onSelect={() => send(option())} style={{ height: 26, paddingHorizontal: 7, borderRadius: 3, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusStyle={{ backgroundColor: T.hover }}>
+                        <MenuItem onSelect={() => send(option())} accessibilityLabel={option()} style={{ height: 26, paddingHorizontal: 7, borderRadius: 3, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusStyle={{ backgroundColor: T.hover }}>
                           <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui }}>{option()}</Text>
                         </MenuItem>
                       )}
@@ -319,7 +324,7 @@ function FormField(props: { field: PluginViewField }) {
                 const value = field().value;
                 if (value.kind === "checkbox") send(value.value ? "false" : "true");
               }}
-              style={{ width: 18, height: 18, borderRadius: 3, borderWidth: 1, borderColor: T.borderStrong, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+              style={{ width: 22, height: 22, borderRadius: 3, borderWidth: 1, borderColor: T.borderStrong, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
               hoverStyle={{ backgroundColor: T.hover }}
               focusVisibleStyle={focusRing}
               accessibilityLabel={field().label}

@@ -56,10 +56,10 @@ atoll-server --web  ──►  ide-host (Rust)
 ## Run it (web, recommended for now)
 
 ```sh
-# 1. Backend (once; Rust 1.96+)
+# 1. Backend (once; Rust 1.100+)
 cargo build -p ide-host --bin atoll-server
 
-# 2. nsh build (nsh CLI on PATH)
+# 2. nsh build (nsh CLI 0.10+ on PATH)
 bash nsh-ui/build.sh
 
 # 3. Serve the frontend and the RPC from the same origin
@@ -135,6 +135,68 @@ The server binary must match the target OS and CPU. Without `--bundle-server`
 nothing is copied and the client keeps the LAN behavior. The bundled server
 stores its data under the app's nsh data directory, so LSP tool installs and
 settings survive app updates.
+
+### Other targets and release flags
+
+`package.sh` forwards nsh's packaging flags and supports the targets the client
+can run on:
+
+```sh
+# Web with a CDN asset URL (build.sh forwards the same flag)
+bash nsh-ui/build.sh --asset-url https://cdn.example.com/atoll
+
+# Android: APK for direct install, AAB for Google Play
+bash nsh-ui/package.sh --target android --format apk
+NSH_KEYSTORE_PASSWORD=… bash nsh-ui/package.sh --target android --format aab \
+  --keystore release.jks --key-alias upload --build 42
+
+# iOS simulator / device (device needs macOS + Xcode and a profile)
+bash nsh-ui/package.sh --target ios-simulator
+bash nsh-ui/package.sh --target ios --sign "Apple Distribution: …" \
+  --profile AppStore.mobileprovision
+
+# macOS distribution: universal binary, signed and optionally a Mac App Store pkg
+bash nsh-ui/package.sh --target macos --arch universal --sign "Developer ID Application: …"
+bash nsh-ui/package.sh --target macos --format pkg --sign "Apple Distribution: …" \
+  --profile MacAppStore.provisionprofile
+
+# Windows MSIX for the Microsoft Store
+bash nsh-ui/package.sh --target windows --format msix
+```
+
+Other forwarded flags: `--profile` (repeatable), `--abi`, `--arch`,
+`--app-version`, `--build`, `--keystore-password`. `--bundle-server` is only
+for `macos`, `linux` and `windows` directory/archive packages; store `pkg` and
+`msix` formats must carry the server separately.
+
+### Publishing and updates
+
+Store publishing and signed updates use the official `nsh` release commands
+(documentation: `nsh.dev/docs/publish`, `/docs/app-updates`, `/docs/ota-updates`):
+
+- `nsh package --target <ios|macos|android|linux|windows>` writes the store
+  artifact (`.ipa`, `.pkg`, `.aab`, `.tar.gz`, `.msix`).
+- `nsh publish <platform> <artifact>` uploads to App Store Connect, Google Play,
+  Flathub or the Microsoft Store; configure listing metadata in `nsh.json`'s
+  `"store"` object or a `store/` directory and keep credentials in CI secrets,
+  never in the repository. `nsh publish status` / `nsh publish doctor` inspect
+  a release.
+- Self-updates on desktops use `nsh.json` `"updater"` (`github` or a signed
+  manifest URL with `publicKey`) and the `nsh/updater` module; the client does
+  not call it yet.
+- OTA TSX packages use `nsh keygen` / `nsh certify` / `nsh publish --key --cert`
+  and `nsh update-manifest`; only enable after the client/server RPC protocol
+  compatibility is versioned.
+
+Release builds should set `build` (and usually `version`) in `nsh.json`, or
+override with `--build` / `--app-version` from CI. The desktop package carries
+`atoll-server`, so publish server and client builds together.
+
+`.github/workflows/release.yml` packages the web site and bundled desktop apps
+for Linux, macOS and Windows on `v*` tags or manual dispatch, uploading each as
+an artifact. Store signing/notarization and `nsh publish` credentials belong in
+repository secrets and can be added to that workflow when a release channel is
+chosen.
 
 ## Visual parity
 

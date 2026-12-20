@@ -134,7 +134,7 @@ export async function findUsages(): Promise<void> {
       incomplete: references?.incomplete ?? null,
       loading: true,
     });
-    progress.detail(`${locations.length} usages…`);
+    progress.detail(`${locations.length} usage${locations.length === 1 ? "" : "s"}…`);
   });
   activeRequest = request;
   activeChannel = channel.id;

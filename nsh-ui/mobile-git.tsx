@@ -2,6 +2,7 @@
 // a commit bottom sheet. History/diff stay shared with the desktop panels.
 import { Scroll, Text, View, effect, safeArea, signal } from "nsh";
 import { Menu, Sheet } from "nsh/base";
+import { Haptics } from "nsh/mobile";
 import { MenuItem } from "./ui-menu-item";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
@@ -15,11 +16,11 @@ import {
   CHANGE_LETTERS,
   applyStash,
   changeKind,
-  dropStash,
   isBusy,
   lastCommit,
   loadStashes,
   requestDiscard,
+  requestDropStash,
   saveStash,
   stage,
   stageAll,
@@ -171,7 +172,7 @@ function StashRow(props: { stash: () => Stash }) {
           size={14}
           disabled={isBusy()}
           style={{ width: 44, height: 32 }}
-          onPress={() => void dropStash(stash())}
+          onPress={() => requestDropStash(stash())}
         />
       </View>
     </View>
@@ -246,7 +247,10 @@ export function MobileGitChanges() {
       <If when={model().isGit}>
         <View style={{ flexShrink: 0, padding: 6, borderTopWidth: 1, borderTopColor: T.border, backgroundColor: T.island }}>
           <Button
-          onPress={() => commitOpen.set(true)}
+          onPress={() => {
+            Haptics.impact("light");
+            commitOpen.set(true);
+          }}
           disabled={!model().isGit || !model().canCommit}
           style={{ height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: T.accent, cursor: "pointer" }}
           hoverStyle={{ filter: "brightness(1.08)" }}

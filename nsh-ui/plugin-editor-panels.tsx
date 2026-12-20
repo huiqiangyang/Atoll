@@ -10,6 +10,7 @@ import { T } from "./theme";
 import { pluginEditorPanels, pluginSnapshot, type PluginEditorPanelDecl } from "./plugins";
 import type { PaneId } from "./workbench";
 import { PluginWebFrame } from "./plugin-web-frame";
+import { CrashBoundary } from "./crash-boundary";
 
 function editorReadGranted(pluginId: string): boolean {
   const plugin = pluginSnapshot()?.plugins.find((candidate) => candidate.id === pluginId);
@@ -38,7 +39,9 @@ export function PluginEditorPanels(props: { pane?: PaneId; children?: any }) {
               backgroundColor: T.island,
             }}
           >
-            <PluginWebFrame pluginId={panel().pluginId} view={panel().id} label={panel().id} />
+            <CrashBoundary label={panel().id} compact>
+              <PluginWebFrame pluginId={panel().pluginId} view={panel().id} label={panel().id} />
+            </CrashBoundary>
           </View>
         )}
       </Each>

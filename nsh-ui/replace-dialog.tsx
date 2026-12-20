@@ -4,7 +4,6 @@ import { Dialog, Input } from "nsh/base";
 import { Button } from "./ui-button";
 import { M, T, disabled, focusRing } from "./theme";
 import {
-  cancelReplaceInFiles,
   closeReplaceInFiles,
   replaceAllInFiles,
   replaceBusy,
@@ -93,7 +92,6 @@ export function ReplaceDialog() {
         <Input
           value={replaceSearch()}
           onChange={({ value }) => replaceSearch.set(value)}
-          onSubmit={() => void replaceAllInFiles()}
           placeholder="Find"
           autoFocus
           autoComplete="off"
@@ -154,17 +152,6 @@ export function ReplaceDialog() {
           >
             <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>{replaceBusy() ? "Cancel" : "Close"}</Text>
           </Button>
-          <If when={replaceBusy()}>
-            <Button
-              onPress={cancelReplaceInFiles}
-              style={{ height: 28, paddingHorizontal: 12, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Stop replacing"
-            >
-              <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>Stop</Text>
-            </Button>
-          </If>
           <Button
             onPress={() => void replaceAllInFiles()}
             disabled={!replaceSearch().trim() || replaceBusy()}

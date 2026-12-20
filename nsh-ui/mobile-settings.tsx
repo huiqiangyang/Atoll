@@ -9,7 +9,7 @@ import { M, T, disabled, focusRing, setThemeMode, themeMode, type ThemeMode } fr
 import { ToggleSwitch } from "./ui-toggle";
 import { prefs, setEditorSoftWrap } from "./settings";
 import { saveServerAddress, serverDisplayAddress } from "./server-settings";
-import { boot, connection, projectName } from "./workbench";
+import { boot, connLabel, connection, projectName } from "./workbench";
 import { rpc } from "./rpc";
 
 const THEMES: Array<{ value: ThemeMode; label: string }> = [
@@ -112,7 +112,7 @@ function ServerSection() {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Text style={{ flex: 1, color: T.faint, fontSize: MOBILE.meta, lineHeight: 16, fontFamily: T.ui }}>
-            local uses the bundled or loopback server. Use host:8090 for a remote ide-host.
+            local uses the bundled or loopback server. Enter host:8090, http://host:8090 or ws://host:8090/api/ws for a remote server.
           </Text>
           <Button
             onPress={() => {
@@ -140,7 +140,7 @@ function ServerSection() {
       <MobileRow label="Connection" description="The current socket and host version.">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: stateColor() }} />
-          <Text style={{ color: stateColor(), fontSize: MOBILE.meta, fontFamily: T.ui }}>{connection()}</Text>
+          <Text style={{ color: stateColor(), fontSize: MOBILE.meta, fontFamily: T.ui }}>{connLabel()}</Text>
         </View>
       </MobileRow>
       <MobileRow label="Host home" description="The data directory of the connected server.">
@@ -161,7 +161,7 @@ function AppearanceSection() {
   return (
     <View>
       <MobileSectionHeader title="Appearance" />
-      <MobileRow label="Theme" description="Islands Dark or Islands Light, saved on this device.">
+      <MobileRow label="Theme" description="Choose the dark or light Islands theme; applied immediately and saved per device.">
         <View
           style={{
             flexDirection: "row",
@@ -242,7 +242,7 @@ function AboutSection() {
 export function MobileSettings() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-      <MobileTopBar title="Settings" subtitle="Server & appearance" />
+      <MobileTopBar title="Settings" subtitle="Server, editor & appearance" />
       <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingBottom: 24 }} scrollbar={false}>
         <ServerSection />
         <AppearanceSection />

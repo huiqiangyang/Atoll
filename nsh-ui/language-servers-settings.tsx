@@ -1,5 +1,5 @@
 import { Text, View, effect, signal } from "nsh";
-import { Input } from "nsh/base";
+import { Input, Progress } from "nsh/base";
 import { Button } from "./ui-button";
 import { M, T, focusRing } from "./theme";
 import { Icon, IconButton } from "./ui";
@@ -130,15 +130,17 @@ function ToolRow(props: { tool: ToolInfo }) {
           </If>
           <If when={job()?.busy || job()?.lines.length || job()?.error}>
             <View style={{ gap: 3, marginTop: 3 }}>
-              <View style={{ height: 3, borderRadius: 2, backgroundColor: T.border, overflow: "hidden" }}>
-                <View
-                  style={{
-                    width: job()?.fraction != null ? `${Math.round(job()!.fraction! * 100)}%` : "35%",
-                    height: 3,
-                    backgroundColor: job()?.error ? T.danger : T.accent,
-                  }}
-                />
-              </View>
+              <Progress
+                value={Math.round((job()?.fraction ?? 0) * 100)}
+                indeterminate={!!job()?.busy && job()?.fraction == null && !job()?.error}
+                accessibilityLabel={`Installing ${tool().displayName}`}
+                trackStyle={{ height: 3, borderRadius: 2, backgroundColor: T.border, overflow: "hidden" }}
+                indicatorStyle={{
+                  height: 3,
+                  backgroundColor: job()?.error ? T.danger : T.accent,
+                  ...(job()?.fraction == null ? { width: "35%" } : {}),
+                }}
+              />
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Text style={{ flex: 1, color: job()?.error ? T.danger : T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
                   {job()?.error || job()?.message || "Installing…"}
@@ -146,7 +148,7 @@ function ToolRow(props: { tool: ToolInfo }) {
                 <If when={job()?.lines.length}>
                   <Button
                     onPress={() => expanded.set(isExpanded() ? null : tool().name)}
-                    style={{ height: 18, paddingHorizontal: 5, borderRadius: 3, cursor: "pointer" }}
+                    style={{ height: 22, paddingHorizontal: 6, borderRadius: 3, cursor: "pointer" }}
                     hoverStyle={{ backgroundColor: T.hover }}
                     focusVisibleStyle={focusRing}
                     accessibilityLabel={isExpanded() ? "Hide install log" : "Show install log"}
@@ -159,7 +161,7 @@ function ToolRow(props: { tool: ToolInfo }) {
                 <If when={job()?.busy}>
                   <Button
                     onPress={() => cancelInstall(tool().name)}
-                    style={{ height: 18, paddingHorizontal: 5, borderRadius: 3, cursor: "pointer" }}
+                    style={{ height: 22, paddingHorizontal: 6, borderRadius: 3, cursor: "pointer" }}
                     hoverStyle={{ backgroundColor: T.hover }}
                     focusVisibleStyle={focusRing}
                     accessibilityLabel="Cancel install"
@@ -239,7 +241,7 @@ export function LanguageServersSettings() {
             Language Servers
           </Text>
           <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
-            Installed on the atoll-server host. {tools().length} tools
+            Installed on the atoll-server host. {tools().length} tool{tools().length === 1 ? "" : "s"}
             {missing() > 0 ? ` · ${missing()} missing` : ""}
           </Text>
         </View>
@@ -281,7 +283,7 @@ export function LanguageServersSettings() {
       <ToolSection title="Not installed" items={missingTools()} empty="Everything is installed." />
       <If when={languages().length > 0}>
         <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, lineHeight: 16 }}>
-          {languages().length} languages are supported by the host.
+          {languages().length} language{languages().length === 1 ? "" : "s"} supported by the host.
         </Text>
       </If>
     </View>

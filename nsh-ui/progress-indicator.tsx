@@ -1,4 +1,5 @@
 import { Text, View, effect, signal } from "nsh";
+import { Progress } from "nsh/base";
 import { M, T } from "./theme";
 import { IconButton } from "./ui";
 import { cancelProgress, progressTasks, type ProgressTask } from "./progress";
@@ -62,24 +63,36 @@ export function ProgressIndicator() {
                 <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>{percent(current())}</Text>
               </If>
             </View>
-            <View style={{ height: 2, borderRadius: 1, backgroundColor: T.border, overflow: "hidden" }}>
-              <View
-                style={{
-                  width:
-                    current().status === "done"
-                      ? "100%"
-                      : current().fraction != null
-                        ? `${Math.round((current().fraction ?? 0) * 100)}%`
-                        : "30%",
-                  marginLeft:
-                    current().status === "running" && current().fraction == null
-                      ? `${(indeterminateTick() * 7) % 70}%`
-                      : 0,
-                  height: 2,
-                  backgroundColor: color(current()),
-                }}
-              />
-            </View>
+            {(() => {
+              const indeterminate = current().status === "running" && current().fraction == null;
+              const value =
+                current().status === "done"
+                  ? 100
+                  : current().fraction != null
+                    ? Math.round((current().fraction ?? 0) * 100)
+                    : current().status === "failed"
+                      ? 30
+                      : 0;
+              return (
+                <Progress
+                  value={value}
+                  indeterminate={indeterminate}
+                  accessibilityLabel={current().title}
+                  trackStyle={{ height: 2, borderRadius: 1, backgroundColor: T.border, overflow: "hidden" }}
+                  indicatorStyle={
+                    indeterminate
+                      ? {
+                          height: 2,
+                          borderRadius: 1,
+                          backgroundColor: color(current()),
+                          width: "30%",
+                          marginLeft: `${(indeterminateTick() * 7) % 70}%`,
+                        }
+                      : { height: 2, borderRadius: 1, backgroundColor: color(current()) }
+                  }
+                />
+              );
+            })()}
             <If when={current().status === "running" && current().detail}>
               <Text style={{ color: T.faint, fontSize: 9, fontFamily: T.ui, numberOfLines: 1 }}>
                 {current().detail}
@@ -94,7 +107,7 @@ export function ProgressIndicator() {
               icon="close"
               label="Cancel task"
               size={11}
-              style={{ width: 20, height: 20 }}
+              style={{ width: 22, height: 22 }}
               onPress={() => {
                 const latest = [...progressTasks()].reverse().find((candidate) => candidate.status === "running");
                 if (latest) cancelProgress(latest.id);

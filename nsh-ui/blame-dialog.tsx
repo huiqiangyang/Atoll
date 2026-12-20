@@ -83,7 +83,7 @@ export function BlameDialog() {
             {relativePath(blame()?.path ?? "")}
           </Text>
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
-            {blame()?.loading ? "Loading…" : `${rows().length} lines`}
+            {blame()?.loading ? "Loading…" : `${rows().length} line${rows().length === 1 ? "" : "s"}`}
           </Text>
           <Button
             onPress={closeBlame}

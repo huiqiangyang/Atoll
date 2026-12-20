@@ -1,4 +1,5 @@
 import { Image, Text, View, platform } from "nsh";
+import { Tooltip } from "nsh/base";
 import { Button } from "./ui-button";
 import { iconAsset } from "./icons";
 import { M, T, disabled as disabledStyle, focusRing } from "./theme";
@@ -59,17 +60,34 @@ export function IconButton(props: {
         },
         props.style,
       ]}
-      tooltip={
-        <Text style={{ paddingHorizontal: 7, paddingVertical: 4, borderRadius: 4, backgroundColor: T.popup, borderWidth: 1, borderColor: T.borderStrong, color: T.fg, fontSize: M.tiny, fontFamily: T.ui }}>
-          {props.label}
-        </Text>
-      }
+      tooltip={<TooltipHint text={props.label} />}
       hoverStyle={{ backgroundColor: props.active ? T.stripeSelected : T.stripeHover }}
       focusVisibleStyle={focusRing}
       accessibilityLabel={props.label}
     >
       <Icon name={props.icon} size={props.size ?? 20} unfiltered={props.unfiltered} />
     </Button>
+  );
+}
+export function TooltipHint(props: { text: string; placement?: "top" | "bottom" | "left" | "right" }) {
+  return (
+    <Tooltip
+      placement={props.placement ?? "bottom"}
+      offset={5}
+      delay={400}
+      style={{
+        maxWidth: 280,
+        paddingHorizontal: 8,
+        paddingVertical: 5,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: T.borderStrong,
+        backgroundColor: T.popup,
+        boxShadow: T.shadowMenu,
+      }}
+    >
+      <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui }}>{props.text}</Text>
+    </Tooltip>
   );
 }
 export function projectLabel(): string {

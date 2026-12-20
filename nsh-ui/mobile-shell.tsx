@@ -3,7 +3,7 @@
 // file/diff/commit/conversation screens pushed over them.
 import { Text, View, effect, platform, safeArea } from "nsh";
 import { Menu } from "nsh/base";
-import { BackHandler } from "nsh/mobile";
+import { BackHandler, Haptics } from "nsh/mobile";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
 import { M, T, focusRing } from "./theme";
@@ -20,7 +20,7 @@ import { DiffView } from "./diff-view";
 import { CommitWorkspace } from "./commit-workspace";
 import { CommitOptionsDialog, DiscardDialog } from "./panels/CommitPanel";
 import { MergeDialog } from "./merge-view";
-import { activeTab, cursor, refreshVcs, relativePath } from "./workbench";
+import { activeTab, cursor, languageLabel, refreshVcs, relativePath } from "./workbench";
 import { agentAttentionCount } from "./agent";
 import { openBlame, showFileHistory } from "./git";
 import { closeDiffState, diffView } from "./diff-state";
@@ -44,7 +44,6 @@ import {
   showMobileGitHistory,
   showMobileRoot,
   syncMobileRoute,
-  toggleMobileGitPane,
 } from "./mobile-model";
 
 function TabBar() {
@@ -67,7 +66,10 @@ function TabBar() {
           const badge = () => (tab().id === "git" ? mobileChangeCount() : tab().id === "agents" ? agentAttentionCount() : 0);
           return (
             <Button
-              onPress={() => showMobileRoot(tab().id)}
+              onPress={() => {
+                Haptics.selection();
+                showMobileRoot(tab().id);
+              }}
               style={{
                 flex: 1,
                 height: 52,
@@ -187,8 +189,14 @@ function GitSegments() {
 function FilesRoot() {
   return (
     <MobileFiles
-      onOpen={(entry) => void openMobileFile(entry)}
-      onOpenPath={(path) => void openMobilePath(path)}
+      onOpen={(entry) => {
+        Haptics.selection();
+        void openMobileFile(entry);
+      }}
+      onOpenPath={(path) => {
+        Haptics.selection();
+        void openMobilePath(path);
+      }}
     />
   );
 }
@@ -273,8 +281,9 @@ function FileScreen() {
           </Text>
         </If>
         <View style={{ flex: 1 }} />
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{tab()?.language ?? "text"}</Text>
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{tab()?.encoding ?? "UTF-8"}</Text>
+        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{languageLabel(tab()?.language) || "Plain Text"}</Text>
+        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
+        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
       </View>
     </View>
   );
@@ -289,13 +298,6 @@ function RootScreen() {
       <If when={mobileTab() === "git"}>
         <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
           <MobileTopBar title="Git" subtitle={mobileBranchLabel()}>
-            <IconButton
-              icon={mobileGitPane() === "changes" ? "history" : "tw-vcs"}
-              label={mobileGitPane() === "changes" ? "Show history" : "Show changes"}
-              size={18}
-              style={{ width: MOBILE.iconButton, height: MOBILE.iconButton }}
-              onPress={toggleMobileGitPane}
-            />
             <IconButton
               icon="refresh"
               label="Refresh Git"
@@ -317,7 +319,7 @@ function RootScreen() {
       </If>
       <If when={mobileTab() === "agents"}>
         <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-          <MobileTopBar title="Agents" subtitle={`${mobileSessionCount()} sessions`}>
+          <MobileTopBar title="Agents" subtitle={`${mobileSessionCount()} session${mobileSessionCount() === 1 ? "" : "s"}`}>
             <IconButton
               icon="add"
               label="New Agent Task"
@@ -327,7 +329,10 @@ function RootScreen() {
             />
           </MobileTopBar>
           <MobileAgents
-            onOpen={(task) => openMobileSession(task.id)}
+            onOpen={(task) => {
+              Haptics.selection();
+              openMobileSession(task.id);
+            }}
             onNewTask={newMobileAgentTask}
           />
         </View>

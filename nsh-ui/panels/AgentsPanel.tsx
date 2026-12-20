@@ -5,7 +5,7 @@ import { Scroll, Text, View, signal } from "nsh";
 import { Dialog, Input, Menu, MenuSeparator } from "nsh/base";
 import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
-import { Icon } from "../ui";
+import { Icon, TooltipHint } from "../ui";
 import { M, T, disabled, focusRing } from "../theme";
 import type { AgentTask } from "../types";
 import {
@@ -29,6 +29,7 @@ import {
   unarchiveAgentTask,
 } from "../agent";
 import { activeAgentTask, openAgentHomeTab } from "../workbench";
+import { shortcutLabel } from "../keymap-preset";
 
 const query = signal("");
 const renameTarget = signal<AgentTask | null>(null);
@@ -213,7 +214,7 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
             fontFamily: T.ui,
             numberOfLines: 1,
           }}
-          tooltip={tooltip()}
+          tooltip={<TooltipHint text={tooltip()} />}
         >
           {task().title}
         </Text>
@@ -256,7 +257,7 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
       }}
       hoverStyle={{ backgroundColor: T.hover }}
       focusVisibleStyle={focusRing}
-      accessibilityLabel={`${props.label()}, ${props.count()} sessions`}
+      accessibilityLabel={`${props.label()}, ${props.count()} session${props.count() === 1 ? "" : "s"}`}
       accessibilityHint={collapsed() ? "Shows the group" : "Hides the group"}
     >
       <View style={{ width: 10, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -289,6 +290,7 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
           <Input
             value={query()}
             onChange={({ value }) => query.set(value)}
+            accessibilityLabel="Search sessions"
             placeholder="Search sessions"
             autoComplete="off"
             style={{
@@ -355,7 +357,7 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
                     New Agent Task
                   </Text>
                 </Button>
-                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>Ctrl+Alt+A</Text>
+                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{shortcutLabel("mod+alt+a")}</Text>
               </If>
             </View>
           </If>
@@ -427,6 +429,7 @@ function RenameDialog() {
           value={renameDraft()}
           onChange={({ value }) => renameDraft.set(value)}
           onSubmit={apply}
+          accessibilityLabel="Agent task name"
           autoFocus
           autoComplete="off"
           style={{

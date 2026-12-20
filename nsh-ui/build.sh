@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # Build the nsh workbench into nsh-ui/dist, flattened for --web-dir.
+#   bash nsh-ui/build.sh [--asset-url <CDN URL>]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+ASSET_URL="${NSH_ASSET_URL:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --asset-url) ASSET_URL="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '2,3p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
 
 if ! command -v nsh >/dev/null 2>&1; then
   echo "error: nsh CLI not found in PATH" >&2
@@ -9,7 +19,11 @@ if ! command -v nsh >/dev/null 2>&1; then
 fi
 
 rm -rf nsh-ui/dist
-nsh package nsh-ui/App.tsx --target web --out nsh-ui/dist
+if [[ -n "$ASSET_URL" ]]; then
+  nsh package nsh-ui/App.tsx --target web --out nsh-ui/dist --asset-url "$ASSET_URL"
+else
+  nsh package nsh-ui/App.tsx --target web --out nsh-ui/dist
+fi
 # nsh writes <out>/<AppName>/; the server serves this directory as the site root.
 cp -a nsh-ui/dist/Atoll/. nsh-ui/dist/
 rm -rf nsh-ui/dist/Atoll

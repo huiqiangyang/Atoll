@@ -1,5 +1,5 @@
 import { Text, View, effect } from "nsh";
-import { Dialog } from "nsh/base";
+import { Dialog, Progress } from "nsh/base";
 import { Button } from "./ui-button";
 import { M, T, focusRing } from "./theme";
 import { Icon, IconButton } from "./ui";
@@ -102,15 +102,17 @@ export function LanguageServerPrompt() {
         </If>
         <If when={job()?.busy || job()?.lines.length}>
           <View style={{ gap: 4 }}>
-            <View style={{ height: 3, borderRadius: 2, backgroundColor: T.border, overflow: "hidden" }}>
-              <View
-                style={{
-                  width: job()?.fraction != null ? `${Math.round(job()!.fraction! * 100)}%` : "35%",
-                  height: 3,
-                  backgroundColor: T.accent,
-                }}
-              />
-            </View>
+            <Progress
+              value={Math.round((job()?.fraction ?? 0) * 100)}
+              indeterminate={!!job()?.busy && job()?.fraction == null}
+              accessibilityLabel={`Installing ${tool()?.displayName ?? tool()?.name ?? "language server"}`}
+              trackStyle={{ height: 3, borderRadius: 2, backgroundColor: T.border, overflow: "hidden" }}
+              indicatorStyle={{
+                height: 3,
+                backgroundColor: T.accent,
+                ...(job()?.fraction == null ? { width: "35%" } : {}),
+              }}
+            />
             <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
               {job()?.message || "Installing…"}
             </Text>

@@ -1,4 +1,5 @@
 import { Storage, batch, effect, signal } from "nsh";
+import { ToastManager, type ToastEntry } from "nsh/base";
 import type { CommandItem, EditorRef, TerminalRef } from "nsh/base";
 import { closeDiffState } from "./diff-state";
 import { closeCommitView } from "./commit-view-state";
@@ -378,7 +379,6 @@ effect(() => {
   if (activeIndex() !== -1) activeIndex.set(-1);
 });
 export const cursor = signal({ line: 1, column: 1 });
-export const notice = signal("");
 export const welcome = signal(false);
 export const pathInput = signal("");
 export const projectOpenError = signal("");
@@ -481,9 +481,9 @@ export const newEntryTemplate = signal("");
 export const newEntryTemplateBody = signal<string | null>(null);
 export const newEntryKind = signal<"file" | "dir">("file");
 export const newEntryName = signal("");
+export const newEntryError = signal("");
 export const selectedDir = signal<string | null>(null);
 
-let noticeTimer: number | undefined;
 export const syncTimers: Record<number, number> = {};
 export const syncLocks: Record<number, Promise<void>> = {};
 let treeRefreshTimer: number | undefined;
@@ -497,13 +497,63 @@ export function projectName(): string {
   return project()?.displayName || project()?.name || "Atoll";
 }
 
-export function showNotice(text: string): void {
-  notice.set(text);
-  if (noticeTimer !== undefined) clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => {
-    notice.set("");
-    noticeTimer = undefined;
-  }, 4200);
+export type NoticeKind = "info" | "error" | "success";
+export type NoticeOptions = {
+  id?: string;
+  kind?: NoticeKind;
+  actionLabel?: string;
+  onAction?: () => void;
+  timeout?: number;
+};
+export type NoticeToast = { text: string; kind: NoticeKind; actionLabel: string | null };
+
+const toastManager = new ToastManager({ duration: 3500, exitDuration: 220 });
+const toastCallbacks = new Map<string, () => void>();
+let toastSeq = 0;
+export const toastEntries = signal<ToastEntry[]>([]);
+
+function syncToasts(): void {
+  toastEntries.set(toastManager.visible(4));
+  const alive = new Set(toastManager.entries().map((entry) => entry.id));
+  for (const id of toastCallbacks.keys()) {
+    if (!alive.has(id)) toastCallbacks.delete(id);
+  }
+}
+
+/** A short message over the workbench; multiple notices stack and expire on their own. */
+export function showNotice(text: string, options: NoticeOptions = {}): void {
+  const id = options.id ?? `notice:${++toastSeq}`;
+  const actionLabel = options.actionLabel ?? null;
+  if (options.onAction) toastCallbacks.set(id, options.onAction);
+  else toastCallbacks.delete(id);
+  const value: NoticeToast = { text, kind: options.kind ?? "info", actionLabel };
+  toastManager.push(id, value, { timeout: options.timeout ?? (actionLabel ? 8000 : 4200) });
+  syncToasts();
+}
+
+export function noticeValue(entry: ToastEntry): NoticeToast {
+  return entry.value as NoticeToast;
+}
+
+export function dismissNotice(id: string): void {
+  toastCallbacks.delete(id);
+  if (toastManager.dismiss(id)) syncToasts();
+}
+
+export function cancelNewestNotice(): void {
+  const live = toastEntries().filter((entry) => entry.status !== "ending");
+  const newest = live[live.length - 1];
+  if (newest) dismissNotice(newest.id);
+}
+
+export function runNoticeAction(id: string): void {
+  const run = toastCallbacks.get(id);
+  dismissNotice(id);
+  run?.();
+}
+
+export function advanceNotices(expanded: boolean): void {
+  if (toastManager.advance(expanded).changed) syncToasts();
 }
 
 export function baseName(path: string): string {
@@ -530,6 +580,40 @@ export function compareEntries(a: FileEntry, b: FileEntry): number {
   const an = a.name.toLowerCase();
   const bn = b.name.toLowerCase();
   return an < bn ? -1 : an > bn ? 1 : 0;
+}
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  c: "C",
+  cpp: "C++",
+  csharp: "C#",
+  fsharp: "F#",
+  css: "CSS",
+  scss: "SCSS",
+  html: "HTML",
+  json: "JSON",
+  yaml: "YAML",
+  toml: "TOML",
+  xml: "XML",
+  sql: "SQL",
+  jsx: "JavaScript React",
+  tsx: "TypeScript React",
+  javascript: "JavaScript",
+  typescript: "TypeScript",
+  markdown: "Markdown",
+  plaintext: "Plain Text",
+  text: "Plain Text",
+  shellscript: "Shell Script",
+  bash: "Bash",
+  dockerfile: "Dockerfile",
+  makefile: "Makefile",
+};
+
+/** A language id as the status bar shows it ("cpp" → "C++", "markdown" → "Markdown"). */
+export function languageLabel(language: string | null | undefined): string {
+  const id = (language ?? "").trim();
+  if (!id) return "";
+  const lower = id.toLowerCase();
+  return LANGUAGE_LABELS[lower] ?? lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
 export function languageFor(path: string): string {
@@ -714,6 +798,20 @@ export function paletteRecentItems(paths: string[], query: string, section: stri
   return filtered.map((path) => ({ id: path, label: relativePath(path), group: section }));
 }
 
+function hiddenDirectoryMatch(relPath: string): boolean {
+  return relPath
+    .split(/[\\/]/)
+    .slice(0, -1)
+    .some((part) => part.startsWith("."));
+}
+
+/** Hide files under dot-directories from the file palette, matching the
+ *  project tree; a query that starts with `.` still finds them. */
+function visibleFileMatches(matches: FileMatch[], query: string): FileMatch[] {
+  if (query.trim().startsWith(".")) return matches;
+  return matches.filter((match) => !hiddenDirectoryMatch(match.relPath));
+}
+
 function commandPaletteItems(query: string, group?: string): CommandItem[] {
   return actionPaletteItems(query, group);
 }
@@ -791,8 +889,9 @@ export async function runPalette(query: string): Promise<void> {
     if (mode === "everywhere") {
       items.push(...commandPaletteItems(needle, "Actions"));
       if (needle) {
-        for (const file of files) paletteTargets.set(file.path, { path: file.path });
-        items.push(...files.map((file) => ({ id: file.path, label: file.relPath, group: "Files" })));
+        const visible = visibleFileMatches(files, needle);
+        for (const file of visible) paletteTargets.set(file.path, { path: file.path });
+        items.push(...visible.map((file) => ({ id: file.path, label: file.relPath, group: "Files" })));
       } else {
         const paths = await rpc.invoke<string[]>("recent_files").catch(() => []);
         items.push(...paletteRecentItems(paths, "", "Recent"));
@@ -800,12 +899,19 @@ export async function runPalette(query: string): Promise<void> {
     }
     items.push(...symbolItems(symbols, group));
     paletteItems.set(items);
-    const parts = [
-      mode === "everywhere" ? `${items.filter((item) => item.group === "Files" || item.group === "Recent").length} files` : "",
-      `${symbols.length} ${mode === "classes" ? "classes" : "symbols"}`,
-      mode === "everywhere" ? `${items.filter((item) => item.id.startsWith("command:")).length} actions` : "",
-    ].filter(Boolean);
-    paletteSummary.set(parts.join(" · "));
+    if (mode === "everywhere") {
+      const filesCount = items.filter((item) => item.group === "Files" || item.group === "Recent").length;
+      const actionCount = items.filter((item) => item.id.startsWith("command:")).length;
+      const parts = [
+        filesCount > 0 ? `${filesCount} file${filesCount === 1 ? "" : "s"}` : "",
+        symbols.length > 0 ? `${symbols.length} symbol${symbols.length === 1 ? "" : "s"}` : "",
+        actionCount > 0 ? `${actionCount} action${actionCount === 1 ? "" : "s"}` : "",
+      ].filter(Boolean);
+      paletteSummary.set(parts.length > 0 ? parts.join(" · ") : "No matches");
+    } else {
+      const noun = mode === "classes" ? (symbols.length === 1 ? "class" : "classes") : symbols.length === 1 ? "symbol" : "symbols";
+      paletteSummary.set(`${symbols.length} ${noun}`);
+    }
     paletteLoading.set(false);
     return;
   }
@@ -813,14 +919,18 @@ export async function runPalette(query: string): Promise<void> {
   try {
     if (mode === "recent" || (mode === "files" && !query.trim())) {
       const paths = await rpc.invoke<string[]>("recent_files").catch(() => []);
-      paletteItems.set(paletteRecentItems(paths, query, mode === "recent" ? "Recent files" : "Recent"));
+      const items = paletteRecentItems(paths, query, mode === "recent" ? "Recent files" : "Recent");
+      paletteItems.set(items);
+      paletteSummary.set(`${items.length} recent file${items.length === 1 ? "" : "s"}`);
       paletteLoading.set(false);
       return;
     }
     if (mode === "files") {
-      const matches = await rpc.invoke<FileMatch[]>("find_files", { query, limit: 60 });
+      const raw = await rpc.invoke<FileMatch[]>("find_files", { query, limit: 60 });
+      const matches = visibleFileMatches(Array.isArray(raw) ? raw : [], query);
       for (const match of matches) paletteTargets.set(match.path, { path: match.path });
       paletteItems.set(matches.map((match) => ({ id: match.path, label: match.relPath, group: "Files" })));
+      paletteSummary.set(`${matches.length} file${matches.length === 1 ? "" : "s"}`);
       paletteLoading.set(false);
       return;
     }
@@ -1069,8 +1179,9 @@ export async function createEntry(): Promise<void> {
   const current = project();
   if (!current) return;
   const name = newEntryName().trim();
+  newEntryError.set("");
   if (!name) {
-    showNotice("Enter a name");
+    newEntryError.set("Enter a name");
     return;
   }
   const base = (selectedDir() ?? current.root).replace(/\/+$/, "");
@@ -1102,10 +1213,11 @@ export async function createEntry(): Promise<void> {
     newEntryName.set("");
     newEntryTemplate.set("");
     newEntryTemplateBody.set(null);
+    newEntryError.set("");
     await loadDir(base);
     if (newEntryKind() === "file") await openPath(path);
   } catch (error) {
-    showNotice(`Cannot create ${newEntryKind()}: ${errorText(error)}`);
+    newEntryError.set(`Cannot create ${newEntryKind()}: ${errorText(error)}`);
   }
 }
 

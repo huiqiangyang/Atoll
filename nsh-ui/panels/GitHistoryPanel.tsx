@@ -174,6 +174,7 @@ function LogActionDialog() {
             value={logDraft()}
             onChange={({ value }) => logDraft.set(value)}
             onSubmit={() => void submit()}
+            accessibilityLabel={action()?.kind === "tag" ? "Tag name" : "Branch name"}
             placeholder={action()?.kind === "tag" ? "v1.0.0" : "feature/my-change"}
             autoFocus
             autoComplete="off"
@@ -255,7 +256,7 @@ function LogActionDialog() {
             focusVisibleStyle={focusRing}
             accessibilityLabel={primaryLabel()}
           >
-            <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: action()?.kind === "reset" && resetMode() === "hard" ? T.onDanger : T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
               {branchBusy() ? "Working…" : primaryLabel()}
             </Text>
           </Button>
@@ -502,9 +503,9 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
             <Button
               onPress={clearHistoryPath}
               style={{
-                width: 17,
-                height: 17,
-                borderRadius: 9,
+                width: 20,
+                height: 20,
+                borderRadius: 10,
                 alignItems: "center",
                 justifyContent: "center",
                 cursor: "pointer",
@@ -526,7 +527,13 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
             <MobileEmpty
               icon="history"
               title={hasHistoryFilters() ? "No matching commits" : "No commits"}
-              body={project()?.isGit ? "Try clearing the history filters." : "Open a Git project to see its history."}
+              body={
+              !project()?.isGit
+                ? "Open a Git project to see its history."
+                : hasHistoryFilters()
+                  ? "Try clearing the history filters."
+                  : "Commits appear here once the project has history."
+            }
             />
           ) : (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}>

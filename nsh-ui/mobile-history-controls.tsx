@@ -83,7 +83,15 @@ export function MobileHistoryControls() {
         <Scroll style={{ maxHeight: 560 }} contentStyle={{ padding: 12, paddingBottom: 12 + safeArea().bottom, gap: 9 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={{ flex: 1, color: T.fgStrong, fontSize: MOBILE.title, fontWeight: "600", fontFamily: T.ui }}>History Filters</Text>
-            <Button onPress={() => { clearHistoryFilters(); filtersOpen.set(false); }} style={{ height: 32, paddingHorizontal: 8, borderRadius: M.controlRadius, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing} accessibilityLabel="Clear history filters">
+            <Button
+              onPress={() => { clearHistoryFilters(); filtersOpen.set(false); }}
+              disabled={!filters().hasFilters}
+              style={{ height: 32, paddingHorizontal: 8, borderRadius: M.controlRadius, cursor: "pointer" }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              disabledStyle={{ opacity: 0.45 }}
+              focusVisibleStyle={focusRing}
+              accessibilityLabel="Clear history filters"
+            >
               <Text style={{ color: T.muted, fontSize: MOBILE.meta, fontFamily: T.ui }}>Clear</Text>
             </Button>
           </View>

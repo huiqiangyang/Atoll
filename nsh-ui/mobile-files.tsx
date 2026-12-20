@@ -46,9 +46,9 @@ export function MobileFiles(props: { onOpen: (entry: FileEntry) => void; onOpenP
         onTitlePress={() => welcome.set(true)}
       >
         <IconButtonLike icon="refresh" label="Refresh files" onPress={() => refreshLoadedDirs()} />
-        <IconButtonLike icon="add" label="New file" onPress={newFile} />
+        <IconButtonLike icon="add" label="New file or folder" onPress={newFile} />
       </MobileTopBar>
-      <MobileSearchButton placeholder="Search files, symbols and actions" onPress={() => openPalette("everywhere")} />
+      <MobileSearchButton placeholder="Search files, symbols and actions…" onPress={() => openPalette("everywhere")} />
       <If when={mobileRecentFiles().length > 0}>
         <Button
           onPress={() => mobileRecentOpen.update((value) => !value)}
@@ -106,7 +106,10 @@ export function MobileFiles(props: { onOpen: (entry: FileEntry) => void; onOpenP
         </Each>
         </If>
       </If>
-      <MobileSectionHeader title="Project" detail={mobileChangeCount() ? `${mobileChangeCount()} changes` : ""} />
+      <MobileSectionHeader
+        title="Project"
+        detail={mobileChangeCount() ? `${mobileChangeCount()} change${mobileChangeCount() === 1 ? "" : "s"}` : ""}
+      />
       <View style={{ flex: 1, minHeight: 0 }}>
         <ProjectTree mobile onOpen={props.onOpen} />
       </View>

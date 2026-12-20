@@ -1,5 +1,5 @@
-import { Image, Scroll, Text, View, effect, mount, safeArea, windowSize } from "nsh";
-import { Command, ContextMenu, Dialog, Input, Menu, type CommandEntry, type CommandGroup } from "nsh/base";
+import { Image, Scroll, Text, View, effect, mount, safeArea, signal, untracked, windowSize } from "nsh";
+import { Command, ContextMenu, Dialog, Input, Menu, Toast, ToastStack, type CommandEntry, type CommandGroup, type ToastEntry } from "nsh/base";
 import { Button } from "./ui-button";
 import { MenuItem } from "./ui-menu-item";
 import { Head } from "nsh/web";
@@ -20,12 +20,17 @@ import {
   createEntry,
   cursor,
   discardAndClosePending,
+  newEntryError,
   newEntryKind,
   newEntryName,
   newEntryOpen,
   newEntryTemplate,
   newEntryTemplateBody,
-  notice,
+  languageLabel,
+  advanceNotices,
+  cancelNewestNotice,
+  dismissNotice,
+  noticeValue,
   onPaletteQuery,
   openAgentHomeTab,
   openPalette,
@@ -42,12 +47,14 @@ import {
   projectOpenError,
   recentProjects,
   relativePath,
+  runNoticeAction,
   saveAndClosePending,
   setCustomEditorResolver,
   tabs,
   selectedDir,
   scheduleTreeRefresh,
   showNotice,
+  toastEntries,
   welcome,
 } from "./workbench";
 import {
@@ -67,7 +74,7 @@ import {
   type ToolId,
 } from "./tools";
 import { DockZones } from "./dock-zones";
-import { Icon, IconButton, ProjectAvatar, projectHue, projectLabel } from "./ui";
+import { Choice, Icon, IconButton, ProjectAvatar, projectHue, projectLabel } from "./ui";
 import { BottomPanel, LeftPanel, RightPanel } from "./panels";
 import { EditorIsland } from "./editor";
 import { initLsp } from "./lsp";
@@ -80,7 +87,7 @@ import { BranchWidget } from "./branch-widget";
 import { ReplaceDialog } from "./replace-dialog";
 import { MobileShell } from "./mobile-shell";
 import { installCommands } from "./commands";
-import { loadKeymapPreset } from "./keymap-preset";
+import { loadKeymapPreset, shortcutLabel } from "./keymap-preset";
 import { ProjectFolderPicker, openFolderPicker } from "./project-picker";
 import { PluginPromptDialog } from "./plugin-prompt";
 import { openBranchManager, openMergeBranchDialog, openNewBranchDialog } from "./panels/GitPanel";
@@ -94,6 +101,8 @@ import { TaskCenter, TaskCenterButton } from "./task-center";
 import { ensureLspToolsLoaded } from "./lsp-tools";
 import { customEditorFor, initPluginEvents, pluginMenus, pluginSnapshot, refreshPlugins, runPluginCommand } from "./plugins";
 import { PluginDialogs, PluginOverlays } from "./plugin-surfaces";
+import { CrashBoundary } from "./crash-boundary";
+import { StashDropDialog } from "./stash-drop-dialog";
 import { refreshPluginIcons } from "./plugin-icons";
 import { PluginConsentDialog } from "./plugin-consent";
 import { loadWorkbenchSettings, openSettings } from "./settings";
@@ -163,7 +172,13 @@ export function TitleBar() {
         />
       </If>
       <View style={{ flex: 1, minWidth: 24, alignSelf: "stretch" }} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginLeft: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginLeft: 12 }}>
+        <IconButton
+          icon="tw-find"
+          label="Search Everywhere"
+          size={17}
+          onPress={() => openPalette("everywhere")}
+        />
         <ToolsMenu />
         <IconButton
           icon="settings"
@@ -358,9 +373,9 @@ export function StatusBar() {
         <Text style={{ color: T.subtle, fontSize: 13, fontFamily: T.ui }}>
           Ln {cursor().line}, Col {cursor().column}
         </Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{tab()?.language ?? ""}</Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{tab()?.encoding ?? "UTF-8"}</Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{tab()?.lineEnding ?? "LF"}</Text>
+        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{languageLabel(tab()?.language)}</Text>
+        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
+        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
       </If>
       <If when={!tab()}>
         <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>UTF-8</Text>
@@ -376,59 +391,99 @@ export function StatusBar() {
   );
 }
 
-export function NoticeBar() {
+export function ToastHost() {
   const mobile = () => windowSize().width < 760;
-  const mobileWidth = () => Math.min(340, windowSize().width - 32);
+  const expanded = signal(false);
+  effect(() => {
+    const timer = setInterval(() => advanceNotices(expanded()), 50);
+    return () => clearInterval(timer);
+  });
   return (
-    <View
-      testID="notice-bar"
-      style={[
-        {
-          position: "absolute",
-          zIndex: 60,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 12,
-          paddingVertical: 9,
-          borderRadius: 8,
-          borderWidth: 1,
-          borderColor: T.borderStrong,
-          backgroundColor: T.popup,
-          boxShadow: T.shadowTooltip,
-        },
-        mobile()
-          ? {
-              left: "50%",
-              marginLeft: -mobileWidth() / 2,
-              width: mobileWidth(),
-              bottom: safeArea().bottom + 64,
-              borderRadius: 10,
-            }
-          : { right: 14, bottom: M.statusbar + 10, width: 380, maxWidth: 460 },
-      ]}
-    >
-      <Text style={{ color: T.warning, fontSize: 12, fontWeight: "800" }}>!</Text>
-      <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: mobile() ? 13 : M.small, fontFamily: T.ui, numberOfLines: 2 }}>
-        {notice()}
-      </Text>
-      <Button
-        onPress={() => notice.set("")}
-        style={{
-          width: mobile() ? 32 : 18,
-          height: mobile() ? 32 : 18,
-          borderRadius: 3,
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-        }}
-        hoverStyle={{ backgroundColor: T.hover }}
-        focusVisibleStyle={focusRing}
-        accessibilityLabel="Dismiss"
+    <If when={toastEntries().length > 0}>
+      <View
+        testID="notice-bar"
+        style={
+          mobile()
+            ? {
+                position: "absolute",
+                zIndex: 60,
+                left: 16,
+                right: 16,
+                bottom: safeArea().bottom + 64,
+                alignItems: "center",
+              }
+            : { position: "absolute", zIndex: 60, right: 14, bottom: M.statusbar + 10, width: 380, maxWidth: 460 }
+        }
       >
-        <Icon name="close" size={12} />
-      </Button>
-    </View>
+        <ToastStack
+          placement={mobile() ? "bottomCenter" : "bottomRight"}
+          style={{ width: mobile() ? "100%" : 380 }}
+          onExpandedChange={({ expanded: value }) => expanded.set(value)}
+          onCancel={cancelNewestNotice}
+        >
+          <Each of={toastEntries()} key={(entry: ToastEntry) => entry.id}>
+            {(entry) => (
+              <Toast
+                transitionStatus={entry().status}
+                accessibilityLabel={noticeValue(entry()).text}
+                swipeDirection={mobile() ? "down" : "right"}
+                onDismissRequest={() => dismissNotice(entry().id)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: noticeValue(entry()).kind === "error" ? T.dangerBorder : T.borderStrong,
+                  backgroundColor: T.popup,
+                  boxShadow: T.shadowTooltip,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text
+                    style={{
+                      color:
+                        noticeValue(entry()).kind === "error"
+                          ? T.danger
+                          : noticeValue(entry()).kind === "success"
+                            ? T.success
+                            : T.warning,
+                      fontSize: 12,
+                      fontWeight: "800",
+                      fontFamily: T.ui,
+                    }}
+                  >
+                    {noticeValue(entry()).kind === "success" ? "✓" : "!"}
+                  </Text>
+                  <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: mobile() ? 13 : M.small, fontFamily: T.ui, numberOfLines: 2 }}>
+                    {noticeValue(entry()).text}
+                  </Text>
+                  <If when={!!noticeValue(entry()).actionLabel}>
+                    <Button
+                      onPress={() => runNoticeAction(entry().id)}
+                      style={{ height: 24, paddingHorizontal: 7, borderRadius: 4, cursor: "pointer" }}
+                      hoverStyle={{ backgroundColor: T.hover }}
+                      focusVisibleStyle={focusRing}
+                      accessibilityLabel={noticeValue(entry()).actionLabel ?? ""}
+                    >
+                      <Text style={{ color: T.link, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+                        {noticeValue(entry()).actionLabel ?? ""}
+                      </Text>
+                    </Button>
+                  </If>
+                  <IconButton
+                    icon="close"
+                    label="Dismiss"
+                    size={11}
+                    style={{ width: 22, height: 22 }}
+                    onPress={() => dismissNotice(entry().id)}
+                  />
+                </View>
+              </Toast>
+            )}
+          </Each>
+        </ToastStack>
+      </View>
+    </If>
   );
 }
 
@@ -436,7 +491,12 @@ export function OpenProjectDialog() {
   effect(() => {
     if (!welcome()) return;
     projectOpenError.set("");
-    if (!pathInput() && recentProjects().length > 0) pathInput.set(recentProjects()[0].path);
+    // Prefill while the field is empty, but do not re-read it reactively:
+    // clearing the field to type another path must leave it empty.
+    const recent = recentProjects();
+    untracked(() => {
+      if (!pathInput() && recent.length > 0) pathInput.set(recent[0].path);
+    });
   });
   const openAt = async (path: string) => {
     await openProject(path);
@@ -484,7 +544,7 @@ export function OpenProjectDialog() {
             value={pathInput()}
             onChange={({ value }) => pathInput.set(value)}
             onSubmit={() => void open()}
-            placeholder="/home/you/projects/app"
+            placeholder="Path to a project folder"
             autoFocus
             autoComplete="off"
             autoCapitalize="none"
@@ -813,8 +873,34 @@ export function SearchEverywhereDialog() {
       default: return "Go to File";
     }
   };
-  const emptyTitle = () =>
-    paletteQuery() ? "No matches" : paletteMode() === "actions" ? "Type to find an action" : "Type to search";
+  const emptyTitle = () => {
+    if (paletteQuery().trim()) return "No matches";
+    switch (paletteMode()) {
+      case "actions": return "Type to find an action";
+      case "line": return "Type a line number";
+      case "text": return "Type to search the project";
+      case "files": return "Type a file name";
+      case "recent": return "No recent files";
+      case "classes": return "Type a class name";
+      case "symbols": return "Type a symbol name";
+      default: return "Type to search";
+    }
+  };
+  const emptyHint = () => {
+    if (paletteQuery().trim()) {
+      return `Try a shorter query, or find an action with ${shortcutLabel("mod+shift+a")}.`;
+    }
+    switch (paletteMode()) {
+      case "actions": return "Match an action by name or keyword.";
+      case "text": return "Search text in project files.";
+      case "files": return "Match a file by name or path.";
+      case "recent": return "Files you open join this list.";
+      case "classes": return "Search types in the project.";
+      case "symbols": return "Search symbols in the project.";
+      case "line": return "Enter a line number to jump there.";
+      default: return "Search files, symbols and actions.";
+    }
+  };
   return (
     <Dialog
       open={paletteOpen()}
@@ -858,7 +944,6 @@ export function SearchEverywhereDialog() {
           <Text style={{ flex: 1, color: T.fgStrong, fontSize: 13, fontWeight: "600", fontFamily: T.ui }}>
             {heading()}
           </Text>
-          <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.ui }}>{heading()}</Text>
           <IconButton icon="close" label="Close search" size={13} style={{ width: 26, height: 26 }} onPress={() => { paletteOpen.set(false); cancelPaletteRequest(); }} />
         </View>
         <Command
@@ -941,7 +1026,7 @@ export function SearchEverywhereDialog() {
                 <Icon name="tw-find" size={20} opacity={0.6} />
               </View>
               <Text style={{ color: T.fgStrong, fontSize: 13, fontWeight: "600", fontFamily: T.ui }}>{emptyTitle()}</Text>
-              <Text style={{ color: T.faint, fontSize: 11, fontFamily: T.ui }}>Try a shorter query or search actions with Ctrl+Shift+A.</Text>
+              <Text style={{ color: T.faint, fontSize: 11, fontFamily: T.ui }}>{emptyHint()}</Text>
             </View>
           }
         />
@@ -962,6 +1047,13 @@ type FileTemplateDecl = {
 export function NewEntryDialog() {
   const base = () => selectedDir() ?? project()?.root ?? "";
   const kind = () => newEntryKind();
+  effect(() => {
+    if (!newEntryOpen()) {
+      newEntryTemplate.set("");
+      newEntryTemplateBody.set(null);
+      newEntryError.set("");
+    }
+  });
   const templates = (): Array<FileTemplateDecl & { pluginId: string }> =>
     (pluginSnapshot()?.ui ?? [])
       .filter((entry) => entry.point === "fileTemplates")
@@ -971,6 +1063,7 @@ export function NewEntryDialog() {
       }));
   const chooseTemplate = (template: FileTemplateDecl) => {
     newEntryKind.set("file");
+    newEntryError.set("");
     newEntryTemplate.set(template.id);
     newEntryTemplateBody.set(template.body);
     if (!newEntryName().trim()) {
@@ -987,6 +1080,7 @@ export function NewEntryDialog() {
           newEntryOpen.set(false);
           newEntryTemplate.set("");
           newEntryTemplateBody.set(null);
+          newEntryError.set("");
         }
       }}
       backdropStyle={{ backgroundColor: T.scrim }}
@@ -1010,42 +1104,26 @@ export function NewEntryDialog() {
           In {relativePath(base()) || base()}
         </Text>
         <View style={{ flexDirection: "row", gap: 6 }}>
-          <Button
+          <Choice
+            label="File"
+            active={kind() === "file"}
             onPress={() => {
               newEntryKind.set("file");
+              newEntryError.set("");
               newEntryTemplate.set("");
               newEntryTemplateBody.set(null);
             }}
-            selected={kind() === "file"}
-            style={[
-              S.button,
-              { height: 26 },
-              kind() === "file" && { backgroundColor: T.accent, borderColor: T.accent },
-            ]}
-            hoverStyle={S.buttonHover}
-            focusVisibleStyle={focusRing}
-            accessibilityLabel="File"
-          >
-            <Text style={[S.buttonLabel, kind() === "file" && { color: T.onAccent }]}>File</Text>
-          </Button>
-          <Button
+          />
+          <Choice
+            label="Folder"
+            active={kind() === "dir"}
             onPress={() => {
               newEntryKind.set("dir");
+              newEntryError.set("");
               newEntryTemplate.set("");
               newEntryTemplateBody.set(null);
             }}
-            selected={kind() === "dir"}
-            style={[
-              S.button,
-              { height: 26 },
-              kind() === "dir" && { backgroundColor: T.accent, borderColor: T.accent },
-            ]}
-            hoverStyle={S.buttonHover}
-            focusVisibleStyle={focusRing}
-            accessibilityLabel="Folder"
-          >
-            <Text style={[S.buttonLabel, kind() === "dir" && { color: T.onAccent }]}>Folder</Text>
-          </Button>
+          />
         </View>
         <If when={kind() === "file" && templates().length > 0}>
           <View style={{ gap: 3 }}>
@@ -1088,8 +1166,12 @@ export function NewEntryDialog() {
         </If>
         <Input
           value={newEntryName()}
-          onChange={({ value }) => newEntryName.set(value)}
+          onChange={({ value }) => {
+            newEntryName.set(value);
+            newEntryError.set("");
+          }}
           onSubmit={() => void createEntry()}
+          accessibilityLabel={kind() === "dir" ? "Folder name" : "File name"}
           placeholder={kind() === "dir" ? "folder-name" : "file-name.ts"}
           autoFocus
           autoComplete="off"
@@ -1098,15 +1180,18 @@ export function NewEntryDialog() {
             paddingHorizontal: 9,
             borderRadius: M.controlRadius,
             borderWidth: 1,
-            borderColor: T.borderStrong,
+            borderColor: newEntryError() ? T.danger : T.borderStrong,
             backgroundColor: T.island,
             color: T.fg,
             fontSize: M.ui,
             fontFamily: T.ui,
             placeholderColor: T.faint,
           }}
-          focusStyle={{ borderColor: T.accent }}
+          focusStyle={{ borderColor: newEntryError() ? T.danger : T.accent }}
         />
+        <If when={!!newEntryError()}>
+          <Text style={{ color: T.danger, fontSize: M.small, fontFamily: T.ui }}>{newEntryError()}</Text>
+        </If>
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 2 }}>
           <Button
             onPress={() => newEntryOpen.set(false)}
@@ -1166,7 +1251,7 @@ export function UnsavedChangesDialog() {
     >
       <View style={{ padding: 20, gap: 12 }}>
         <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
-          Unsaved changes
+          Unsaved Changes
         </Text>
         <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 19, fontFamily: T.ui }}>
           Save changes to {pendingClose()?.name ?? "this file"} before closing it?
@@ -1291,7 +1376,9 @@ export function App() {
     >
       <Head title="Atoll — nsh workbench" description="Atoll, built with nsh" lang="en" />
       <If when={mobile()}>
-        <MobileShell />
+        <CrashBoundary label="Workbench">
+          <MobileShell />
+        </CrashBoundary>
       </If>
       <If when={!mobile()}>
         <TitleBar />
@@ -1302,7 +1389,9 @@ export function App() {
             <ResizeHandle side="left" />
           </If>
           <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
-            <EditorIsland />
+            <CrashBoundary label="Editor">
+              <EditorIsland />
+            </CrashBoundary>
             <If when={bottomOpen()}>
               <ResizeHandle side="bottom" />
               <View style={{ height: bottomSize(), flexShrink: 0 }}>
@@ -1333,15 +1422,16 @@ export function App() {
         </If>
         <WindowResizeEdges />
       </If>
-      <PluginOverlays />
-      <If when={notice()}>
-        <NoticeBar />
-      </If>
+      <CrashBoundary label="Plugin overlays" compact>
+        <PluginOverlays />
+      </CrashBoundary>
+      <ToastHost />
       <OpenProjectDialog />
       <ProjectFolderPicker />
       <UnsavedChangesDialog />
       <SearchEverywhereDialog />
       <ReplaceDialog />
+      <StashDropDialog />
       <NewEntryDialog />
       <SettingsSurface />
       <TaskCenter />
@@ -1352,7 +1442,9 @@ export function App() {
       <LanguageServerPrompt />
       <PluginConsentDialog />
       <PluginPromptDialog />
-      <PluginDialogs />
+      <CrashBoundary label="Plugin dialogs" compact>
+        <PluginDialogs />
+      </CrashBoundary>
     </View>
   );
 }

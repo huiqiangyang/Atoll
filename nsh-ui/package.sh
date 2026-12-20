@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Package Atoll for a desktop target.
+# Package Atoll for a native target or the web.
 #
-# Default: client only, exactly as before.
+# Default: client only, as before.
 #   bash nsh-ui/package.sh --target macos
 #
-# Bundle an atoll-server beside the client (same host platform):
+# Bundle an atoll-server beside the desktop client (same host platform):
 #   bash nsh-ui/package.sh --target macos --bundle-server
 #   bash nsh-ui/package.sh --target linux --bundle-server --server-bin target/release/atoll-server
 #
-# The server is copied into:
+# Mobile clients talk to a configured atoll-server over the network:
+#   bash nsh-ui/package.sh --target android --format apk
+#   bash nsh-ui/package.sh --target android --format aab --keystore release.jks --key-alias upload
+#   bash nsh-ui/package.sh --target ios --sign "Apple Distribution: …" --profile AppStore.mobileprovision
+#
+# The bundled server is copied into:
 #   macOS   Atoll.app/Contents/Resources/atoll-server
 #   Linux   Atoll/atoll-server
 #   Windows Atoll/atoll-server.exe
@@ -33,16 +38,37 @@ SIGN=""
 NAME="Atoll"
 ID="ai.l0ng.atoll.nsh"
 ICON="nsh-ui/icon-1024.png"
+FORMAT=""
+ARCH=""
+ABI=""
+KEYSTORE=""
+KEY_ALIAS=""
+KEYSTORE_PASSWORD=""
+APP_VERSION=""
+BUILD=""
+ASSET_URL=""
+PROFILES=()
 
 usage() {
   sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
   cat <<'USAGE'
 Options:
-  --target <macos|linux|windows|web>   Target (default: this host)
+  --target <macos|linux|windows|web|android|ios|ios-simulator>
+                                      Target (default: this host)
   --out <dir>                         Output directory (default: nsh-ui/out)
-  --bundle-server                     Copy atoll-server into the package
+  --bundle-server                     Copy atoll-server into a desktop package
   --server-bin <path>                 Server binary (default: target/release/atoll-server)
-  --sign <identity>                   macOS signing identity, passed to nsh and used for the re-sign
+  --sign <identity>                   Signing identity for macOS / iOS
+  --profile <file>                    Provisioning profile for iOS / macOS (repeatable)
+  --format <apk|aab|pkg|msix>         Android APK or AAB, macOS PKG, Windows MSIX
+  --arch <arm64|x86_64|universal>     macOS architecture
+  --abi <abi>                         Android ABI (e.g. arm64-v8a)
+  --keystore <file>                   Android release keystore
+  --key-alias <alias>                 Android keystore key alias
+  --keystore-password <password>      Android keystore password (prefer NSH_KEYSTORE_PASSWORD)
+  --app-version <version>             Override nsh.json version
+  --build <number>                    Override nsh.json build number
+  --asset-url <url>                   Web: CDN URL the site's files are served from
   --name <name>                       Display name (default: Atoll)
   --id <id>                           Bundle id (default: ai.l0ng.atoll.nsh)
   --icon <png>                        Icon (default: nsh-ui/icon-1024.png)
@@ -57,6 +83,16 @@ while [[ $# -gt 0 ]]; do
     --bundle-server) BUNDLE=1; shift ;;
     --server-bin) SERVER_BIN="${2:-}"; BUNDLE=1; shift 2 ;;
     --sign) SIGN="${2:-}"; shift 2 ;;
+    --profile) PROFILES+=("${2:-}"); shift 2 ;;
+    --format) FORMAT="${2:-}"; shift 2 ;;
+    --arch) ARCH="${2:-}"; shift 2 ;;
+    --abi) ABI="${2:-}"; shift 2 ;;
+    --keystore) KEYSTORE="${2:-}"; shift 2 ;;
+    --key-alias) KEY_ALIAS="${2:-}"; shift 2 ;;
+    --keystore-password) KEYSTORE_PASSWORD="${2:-}"; shift 2 ;;
+    --app-version) APP_VERSION="${2:-}"; shift 2 ;;
+    --build) BUILD="${2:-}"; shift 2 ;;
+    --asset-url) ASSET_URL="${2:-}"; shift 2 ;;
     --name) NAME="${2:-}"; shift 2 ;;
     --id) ID="${2:-}"; shift 2 ;;
     --icon) ICON="${2:-}"; shift 2 ;;
@@ -73,18 +109,54 @@ if [[ -z "$TARGET" ]]; then
     *) echo "cannot infer target; pass --target" >&2; exit 2 ;;
   esac
 fi
-if [[ "$TARGET" == "web" && "$BUNDLE" == 1 ]]; then
-  echo "--bundle-server is not supported for web; embed the server in your deployment instead" >&2
-  exit 2
+
+case "$TARGET" in
+  macos|linux|windows|web|android|ios|ios-simulator) ;;
+  *) echo "unsupported target: $TARGET" >&2; exit 2 ;;
+esac
+
+if [[ "$BUNDLE" == 1 ]]; then
+  case "$TARGET" in
+    macos|linux|windows) ;;
+    *) echo "--bundle-server supports macos, linux and windows only (not $TARGET)" >&2; exit 2 ;;
+  esac
+  if [[ "$FORMAT" == "pkg" || "$FORMAT" == "msix" ]]; then
+    echo "--bundle-server cannot add atoll-server to a --format $FORMAT package; package the server separately" >&2
+    exit 2
+  fi
+fi
+
+if [[ -n "$FORMAT" ]]; then
+  case "$TARGET:$FORMAT" in
+    android:apk|android:aab|macos:pkg|windows:msix) ;;
+    *) echo "--format $FORMAT is not valid for --target $TARGET" >&2; exit 2 ;;
+  esac
+fi
+
+if [[ "$TARGET" == "macos" && "$BUNDLE" == 1 && "$ARCH" == "universal" ]]; then
+  echo "note: --bundle-server copies the host-built atoll-server; --arch universal only covers the client" >&2
 fi
 
 echo "→ packaging $NAME for $TARGET (bundle-server=$BUNDLE)"
 ARGS=(nsh-ui/App.tsx --target "$TARGET" --out "$OUT" --name "$NAME" --id "$ID" --icon "$ICON")
 if [[ -n "$SIGN" ]]; then ARGS+=(--sign "$SIGN"); fi
+if [[ ${#PROFILES[@]} -gt 0 ]]; then
+  for profile in "${PROFILES[@]}"; do ARGS+=(--profile "$profile"); done
+fi
+if [[ -n "$FORMAT" ]]; then ARGS+=(--format "$FORMAT"); fi
+if [[ -n "$ARCH" ]]; then ARGS+=(--arch "$ARCH"); fi
+if [[ -n "$ABI" ]]; then ARGS+=(--abi "$ABI"); fi
+if [[ -n "$KEYSTORE" ]]; then ARGS+=(--keystore "$KEYSTORE"); fi
+if [[ -n "$KEY_ALIAS" ]]; then ARGS+=(--key-alias "$KEY_ALIAS"); fi
+if [[ -n "$KEYSTORE_PASSWORD" ]]; then ARGS+=(--keystore-password "$KEYSTORE_PASSWORD"); fi
+if [[ -n "$APP_VERSION" ]]; then ARGS+=(--app-version "$APP_VERSION"); fi
+if [[ -n "$BUILD" ]]; then ARGS+=(--build "$BUILD"); fi
+if [[ -n "$ASSET_URL" ]]; then ARGS+=(--asset-url "$ASSET_URL"); fi
+
 nsh package "${ARGS[@]}"
 
 if [[ "$BUNDLE" == 0 ]]; then
-  echo "✓ client package ready in $OUT (server not bundled)"
+  echo "✓ package ready in $OUT ($TARGET, server not bundled)"
   exit 0
 fi
 

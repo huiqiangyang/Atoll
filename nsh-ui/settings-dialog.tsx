@@ -1,11 +1,11 @@
 import { Overlay, Scroll, Text, View, effect, signal, windowSize } from "nsh";
-import { Input, Menu } from "nsh/base";
+import { Input, Menu, NumberInput } from "nsh/base";
 import { Button } from "./ui-button";
 import { ToggleSwitch as Toggle } from "./ui-toggle";
 import { M, T, disabled, focusRing, setThemeMode, themeMode } from "./theme";
 import { Icon, projectLabel } from "./ui";
 import { MenuItem } from "./ui-menu-item";
-import { boot, connection, project } from "./workbench";
+import { boot, connLabel, connection, project } from "./workbench";
 import { LanguageServersSettings } from "./language-servers-settings";
 import { PluginsSettings } from "./plugins-settings";
 import { actionGroups, actionShortcutLabel, type ActionDefinition } from "./actions";
@@ -95,56 +95,63 @@ function NumberBox(props: {
   label: string;
   onChange: (value: number) => void;
 }) {
-  const step = (delta: number) =>
-    props.onChange(Math.max(props.min, Math.min(props.max, props.value + delta)));
   return (
-    <View
+    <NumberInput
+      value={props.value}
+      min={props.min}
+      max={props.max}
+      step={1}
+      accessibilityLabel={props.label}
+      onChange={({ value }) => {
+        if (value !== null) props.onChange(value);
+      }}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
+        width: 116,
         height: 28,
+        flexDirection: "row",
+        alignItems: "stretch",
         borderRadius: M.controlRadius,
         borderWidth: 1,
         borderColor: T.borderStrong,
         backgroundColor: T.island,
         overflow: "hidden",
       }}
-    >
-      <Button
-        onPress={() => step(-1)}
-        disabled={props.value <= props.min}
-        style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-        hoverStyle={{ backgroundColor: T.hover }}
-        disabledStyle={disabled}
-        focusVisibleStyle={focusRing}
-        accessibilityLabel={`Decrease ${props.label}`}
-      >
-        <Text style={{ color: T.muted, fontSize: 14, fontFamily: T.ui }}>−</Text>
-      </Button>
-      <Text
-        style={{
-          minWidth: 52,
-          color: T.fgStrong,
-          fontSize: M.small,
-          fontFamily: T.mono,
-          textAlign: "center",
-        }}
-      >
-        {props.value}
-        {props.suffix ?? ""}
-      </Text>
-      <Button
-        onPress={() => step(1)}
-        disabled={props.value >= props.max}
-        style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-        hoverStyle={{ backgroundColor: T.hover }}
-        disabledStyle={disabled}
-        focusVisibleStyle={focusRing}
-        accessibilityLabel={`Increase ${props.label}`}
-      >
-        <Text style={{ color: T.muted, fontSize: 14, fontFamily: T.ui }}>+</Text>
-      </Button>
-    </View>
+      inputStyle={{
+        flex: 1,
+        minWidth: 40,
+        height: 26,
+        paddingHorizontal: 0,
+        textAlign: "center",
+        color: T.fgStrong,
+        fontSize: M.small,
+        fontFamily: T.mono,
+      }}
+      decrementButtonStyle={{
+        width: 26,
+        height: 26,
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        backgroundColor: "transparent",
+      }}
+      incrementButtonStyle={{
+        width: 26,
+        height: 26,
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        backgroundColor: "transparent",
+      }}
+      decrementButton={<Text style={{ color: T.muted, fontSize: 14, fontFamily: T.ui }}>−</Text>}
+      incrementButton={<Text style={{ color: T.muted, fontSize: 14, fontFamily: T.ui }}>+</Text>}
+      suffix={
+        props.suffix ? (
+          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, paddingRight: 2 }}>
+            {props.suffix.trim()}
+          </Text>
+        ) : undefined
+      }
+    />
   );
 }
 function TextBox(props: { value: string; label: string; onChange: (value: string) => void; disabled?: boolean }) {
@@ -319,7 +326,7 @@ function AppearancePage() {
   return (
     <View>
       <SectionTitle>Appearance</SectionTitle>
-      <Row label="Theme" description="Islands Dark or Islands Light tokens; applied immediately and saved per device.">
+      <Row label="Theme" description="Choose the dark or light Islands theme; applied immediately and saved per device.">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 2, padding: 2, borderRadius: M.controlRadius, backgroundColor: T.island, borderWidth: 1, borderColor: T.borderStrong }}>
           <Each of={themes} key={(theme) => theme.value}>
             {(theme) => (
@@ -342,14 +349,6 @@ function AppearancePage() {
           </Each>
         </View>
       </Row>
-      <Row label="UI font size" description="UI typography is fixed at 13 px in this slice.">
-        <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.mono }}>13 px</Text>
-      </Row>
-      <View style={{ paddingTop: 12 }}>
-        <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 17, fontFamily: T.ui }}>
-          Dark and Light share the same layout and metrics. UI zoom and custom host themes are still open.
-        </Text>
-      </View>
     </View>
   );
 }
@@ -469,7 +468,7 @@ function KeymapPage() {
     <View>
       <SectionTitle>Keymap</SectionTitle>
       <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 17, fontFamily: T.ui, marginBottom: 8 }}>
-        IDEA-style defaults for the actions implemented by this workbench. The preset switches both labels and real bindings.
+        IDEA-style shortcuts for the actions in this workbench. Changing the preset updates both the labels shown in the app and the keys that run them.
       </Text>
       <Row label="Keymap preset" description={`${keymapPresetLabel()} · saved per device`}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 2, padding: 2, borderRadius: M.controlRadius, backgroundColor: T.island, borderWidth: 1, borderColor: T.borderStrong }}>
@@ -543,7 +542,7 @@ function ServerPage() {
   return (
     <View>
       <SectionTitle>Server</SectionTitle>
-      <Row label="Address" description="local uses the bundled/loopback server; host:8090, http://host:8090 or ws://host:8090/api/ws.">
+      <Row label="Address" description="local uses the bundled or loopback server. Enter host:8090, http://host:8090 or ws://host:8090/api/ws for a remote server.">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Input
             value={draft()}
@@ -581,7 +580,7 @@ function ServerPage() {
       </Row>
       <Row label="Connection" description="The current socket and host version.">
         <Text style={{ color: connection() === "ready" ? T.success : connection() === "connecting" ? T.warning : T.danger, fontSize: M.tiny, fontFamily: T.ui }}>
-          {connection()} · {rpc.serverVersion || "unknown"}
+          {connLabel()} · {rpc.serverVersion || "unknown"}
         </Text>
       </Row>
       <Row label="Host home" description="The data directory of the connected server.">

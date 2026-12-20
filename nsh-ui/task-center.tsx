@@ -2,6 +2,7 @@
 // Running, finished and failed work stays here with its detail and log; the
 // short status-bar fade never removes the history entry.
 import { Overlay, Scroll, Text, View, signal, windowSize } from "nsh";
+import { Progress } from "nsh/base";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
 import { M, T, disabled, focusRing } from "./theme";
@@ -72,7 +73,7 @@ function TaskRow(props: { task: ProgressTask }) {
         <If when={task().status === "running" && task().cancellable}>
           <Button
             onPress={() => cancelProgress(task().id)}
-            style={{ height: 20, paddingHorizontal: 6, borderRadius: M.controlRadius, cursor: "pointer" }}
+            style={{ height: 22, paddingHorizontal: 7, borderRadius: M.controlRadius, cursor: "pointer" }}
             hoverStyle={{ backgroundColor: T.hover }}
             focusVisibleStyle={focusRing}
             accessibilityLabel={`Cancel ${task().title}`}
@@ -87,15 +88,18 @@ function TaskRow(props: { task: ProgressTask }) {
         </Text>
       </If>
       <If when={task().status === "running"}>
-        <View style={{ height: 2, borderRadius: 1, backgroundColor: T.border, overflow: "hidden" }}>
-          <View
-            style={{
-              width: task().fraction != null ? `${Math.round((task().fraction ?? 0) * 100)}%` : "30%",
-              height: 2,
-              backgroundColor: statusColor(task()),
-            }}
-          />
-        </View>
+        <Progress
+          value={Math.round((task().fraction ?? 0) * 100)}
+          indeterminate={task().fraction == null}
+          accessibilityLabel={task().title}
+          trackStyle={{ height: 2, borderRadius: 1, backgroundColor: T.border, overflow: "hidden" }}
+          indicatorStyle={{
+            height: 2,
+            borderRadius: 1,
+            backgroundColor: statusColor(task()),
+            ...(task().fraction == null ? { width: "30%" } : {}),
+          }}
+        />
       </If>
       <If when={task().log.length > 0}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -104,7 +108,7 @@ function TaskRow(props: { task: ProgressTask }) {
           </Text>
           <Button
             onPress={() => expandedTask.set(expanded() ? null : task().id)}
-            style={{ height: 18, paddingHorizontal: 5, borderRadius: 3, cursor: "pointer" }}
+            style={{ height: 22, paddingHorizontal: 6, borderRadius: 3, cursor: "pointer" }}
             hoverStyle={{ backgroundColor: T.hover }}
             focusVisibleStyle={focusRing}
             accessibilityLabel={expanded() ? "Hide task log" : "Show task log"}

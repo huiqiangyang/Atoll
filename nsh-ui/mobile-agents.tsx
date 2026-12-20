@@ -186,7 +186,7 @@ function MobileGroupHeader(props: { group: () => { key: string; label: string; t
       style={{ height: MOBILE.sectionBar, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, cursor: "pointer" }}
       hoverStyle={{ backgroundColor: T.hover }}
       focusVisibleStyle={focusRing}
-      accessibilityLabel={`${props.group().label}, ${props.group().tasks.length} sessions`}
+      accessibilityLabel={`${props.group().label}, ${props.group().tasks.length} session${props.group().tasks.length === 1 ? "" : "s"}`}
       accessibilityHint={collapsed() ? "Shows the group" : "Hides the group"}
     >
       <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={12} opacity={0.7} />
@@ -268,13 +268,14 @@ export function MobileAgentDialogs() {
               if (rename()) void renameAgentTask(rename()!.id, renameDraft());
               closeRename();
             }}
+            accessibilityLabel="Agent task name"
             autoFocus
             autoComplete="off"
             style={{ ...mobileInputStyle() }}
             focusStyle={{ borderColor: T.accent }}
           />
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-            <Button onPress={closeRename} style={{ height: 40, paddingHorizontal: 12, borderRadius: M.controlRadius, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing}>
+            <Button onPress={closeRename} style={{ height: 40, paddingHorizontal: 12, borderRadius: M.controlRadius, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing} accessibilityLabel="Cancel">
               <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Cancel</Text>
             </Button>
             <Button
@@ -282,6 +283,7 @@ export function MobileAgentDialogs() {
               style={{ height: 40, paddingHorizontal: 14, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
               hoverStyle={{ filter: "brightness(1.08)" }}
               focusVisibleStyle={focusRing}
+              accessibilityLabel="Rename"
             >
               <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>Rename</Text>
             </Button>
@@ -302,7 +304,7 @@ export function MobileAgentDialogs() {
             {remove()?.isolation === "worktree" ? "Delete this session and its worktree? The branch and files are kept." : "Delete this session? The files it changed are kept."}
           </Text>
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-            <Button onPress={closeDelete} style={{ height: 40, paddingHorizontal: 12, borderRadius: M.controlRadius, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing}>
+            <Button onPress={closeDelete} style={{ height: 40, paddingHorizontal: 12, borderRadius: M.controlRadius, cursor: "pointer" }} hoverStyle={{ backgroundColor: T.hover }} focusVisibleStyle={focusRing} accessibilityLabel="Cancel">
               <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Cancel</Text>
             </Button>
             <Button
@@ -310,6 +312,7 @@ export function MobileAgentDialogs() {
               style={{ height: 40, paddingHorizontal: 14, borderRadius: M.controlRadius, backgroundColor: T.danger, cursor: "pointer" }}
               hoverStyle={{ filter: "brightness(1.08)" }}
               focusVisibleStyle={focusRing}
+              accessibilityLabel="Delete"
             >
               <Text style={{ color: T.onAccent, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>Delete</Text>
             </Button>

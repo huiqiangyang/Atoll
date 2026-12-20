@@ -140,7 +140,7 @@ export function mobileChangeCount(): number {
 export function mobileFilesSubtitle(): string {
   const head = branch()?.head;
   const count = mobileChangeCount();
-  return [head ? `⎇ ${head}` : "", count ? `${count} changes` : ""].filter(Boolean).join(" · ");
+  return [head ? `⎇ ${head}` : "", count ? `${count} change${count === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
 }
 
 /** The current document's VCS change, if its row is in the working tree. */

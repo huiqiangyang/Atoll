@@ -16,6 +16,7 @@ import {
 } from "./agent";
 import { openAgentHomeTab, openPalette, projectName } from "./workbench";
 import { openAgentSession } from "./agent";
+import { actionById, actionShortcutLabel } from "./actions";
 import type { AgentTask } from "./types";
 
 function recentTasks(): AgentTask[] {
@@ -83,6 +84,10 @@ function RecentRow(props: { task: AgentTask }) {
 
 export function AgentWelcome() {
   const tasks = () => recentTasks();
+  const shortcut = (id: string): string => {
+    const action = actionById(id);
+    return action ? actionShortcutLabel(action) : "";
+  };
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column", alignItems: "center", padding: 24 }}>
       <View style={{ flex: 0.8 }} />
@@ -149,10 +154,10 @@ export function AgentWelcome() {
             }}
             hoverStyle={{ backgroundColor: T.hover }}
             focusVisibleStyle={focusRing}
-            accessibilityLabel="Open file"
+            accessibilityLabel="Go to file"
           >
             <Icon name="file-text" size={14} />
-            <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Open File</Text>
+            <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Go to File</Text>
           </Button>
           <Button
             onPress={() => openPalette("everywhere")}
@@ -210,7 +215,7 @@ export function AgentWelcome() {
         </View>
 
         <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
-          Open File Ctrl+Shift+N · Recent Files Ctrl+E · Search Everywhere Double Shift
+          {`Go to File ${shortcut("nav.goToFile")} · Recent Files ${shortcut("nav.recent")} · Search Everywhere ${shortcut("nav.searchEverywhere")}`}
         </Text>
       </View>
       <View style={{ flex: 1 }} />

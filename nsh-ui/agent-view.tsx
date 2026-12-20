@@ -716,7 +716,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
           </If>
           <If when={(entry() as Extract<AgentEntry, { type: "subagent" }>).tools > 0}>
             <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
-              {`${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools} tools`}
+              {`${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools} tool${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools === 1 ? "" : "s"}`}
             </Text>
           </If>
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
@@ -1074,7 +1074,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 </Text>
                 <Button
                   onPress={() => removeAgentAttachment(id(), path())}
-                  style={{ width: 18, height: 18, borderRadius: 9, alignItems: "center", cursor: "pointer" }}
+                  style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", cursor: "pointer" }}
                   hoverStyle={{ backgroundColor: T.hover }}
                   focusVisibleStyle={focusRing}
                   accessibilityLabel={`Remove ${relativePath(path())}`}
@@ -1101,6 +1101,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           value={draft()}
           onChange={({ value }) => onChange(value)}
           onSubmit={() => send(false)}
+          accessibilityLabel={busy() ? "Queue a follow-up message" : "Message the agent"}
           placeholder={busy() ? "Queue a follow-up… · @ context · / skills" : "Message the agent · @ context · / skills"}
           autoComplete="off"
           style={{
@@ -1407,7 +1408,7 @@ function AgentRow(props: { choice: () => AgentChoice }) {
               fontFamily: T.ui,
             }}
           >
-            {installing() ? "Installing…" : choice().installable ? "Install" : "not installed"}
+            {installing() ? "Installing…" : choice().installable ? "Install" : "Not installed"}
           </Text>
         </If>
       </Button>
@@ -1522,6 +1523,7 @@ export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}
               multiline
               value={agentHomeText()}
               onChange={({ value }) => agentHomeText.set(value)}
+              accessibilityLabel="First message to the agent"
               placeholder="What should the agent do?"
               autoComplete="off"
               style={{
