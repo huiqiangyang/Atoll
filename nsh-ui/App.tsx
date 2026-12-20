@@ -106,6 +106,7 @@ import { StashDropDialog } from "./stash-drop-dialog";
 import { refreshPluginIcons } from "./plugin-icons";
 import { PluginConsentDialog } from "./plugin-consent";
 import { loadWorkbenchSettings, openSettings } from "./settings";
+import { checkForUpdatesQuietly } from "./updates";
 import { agentAttentionCount, connectAgents, resetAgentSubscription } from "./agent";
 
 export function frameStyle() {
@@ -1515,6 +1516,7 @@ void loadLayout();
 void loadToolLayout();
 mount(App);
 void boot().then(() => {
+  checkForUpdatesQuietly();
   void loadWorkbenchSettings();
   void ensureLspToolsLoaded();
   void refreshPlugins();

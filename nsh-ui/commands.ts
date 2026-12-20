@@ -39,6 +39,7 @@ import { findCallHierarchy, findTypeHierarchy } from "./call-hierarchy";
 import { openReplaceInFiles } from "./replace";
 import { closeSurface } from "./close-surface";
 import { EDITING_BINDINGS, runEditing } from "./editing";
+import { checkForUpdates } from "./updates";
 
 type BuiltinOptions = {
   keys?: string;
@@ -241,6 +242,7 @@ export const BUILTIN_ACTIONS: ActionDefinition[] = [
   builtin("git.history", "Git History", "Git", () => showTool("history")),
   builtin("agents.new", "New Agent Task", "Agents", openAgentHomeTab, { keys: "mod+alt+a" }),
   builtin("agents.show", "Agents Tool Window", "Agents", () => showTool("agents")),
+  builtin("updates.check", "Check for Updates…", "Updates", checkForUpdates),
 ];
 
 let installed = false;

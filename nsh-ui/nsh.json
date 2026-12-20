@@ -1,8 +1,11 @@
 {
   "name": "Atoll",
   "id": "ai.l0ng.atoll.nsh",
-  "version": "0.1.0",
+  "version": "0.1.57",
   "build": 35,
+  "updater": {
+    "github": "huiqiangyang/Atoll"
+  },
   "appearance": "dark",
   "web": {
     "base": "/"
