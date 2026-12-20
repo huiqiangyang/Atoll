@@ -1,9 +1,9 @@
 //! A tree/list detail-provider fixture for host and native UI verification.
 use std::collections::BTreeMap;
 
-use openidea_plugin::details::{Details, Pane, Tab};
-use openidea_plugin::views::{Body, Button, ListItem, TreeItem, View, ViewEvent, Viewport, Views};
-use openidea_plugin::{Error, Invocation, Plugin, host, register_plugin};
+use atoll_plugin::details::{Details, Pane, Tab};
+use atoll_plugin::views::{Body, Button, ListItem, TreeItem, View, ViewEvent, Viewport, Views};
+use atoll_plugin::{Error, Invocation, Plugin, host, register_plugin};
 
 #[derive(Default)]
 struct DetailViews {

@@ -1,5 +1,5 @@
-use openidea_plugin::syntax_decorations::{SyntaxDecorationRequest, SyntaxDecorations, SyntaxMark};
-use openidea_plugin::{Error, Invocation, Plugin, register_plugin};
+use atoll_plugin::syntax_decorations::{SyntaxDecorationRequest, SyntaxDecorations, SyntaxMark};
+use atoll_plugin::{Error, Invocation, Plugin, register_plugin};
 
 #[derive(Default)]
 struct Fixture;

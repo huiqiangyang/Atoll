@@ -793,7 +793,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let dic = dir.join("team.dic");
         std::fs::write(&dic, "3\nfrobnicate/S\nQuuxify\nZorblax's\n").unwrap();
-        let s = Speller::new(["Openidea"], std::slice::from_ref(&dic));
+        let s = Speller::new(["Atoll"], std::slice::from_ref(&dic));
         assert!(s.is_correct("atoll"));
         assert!(s.is_correct("frobnicate"));
         assert!(s.is_correct("quuxify"));

@@ -13,7 +13,7 @@ menus, settings) need no code at all.
 
 > **Preview.** The plugin system ships as a preview and the official plugins
 > are versioned `0.x`. Released API versions only grow: a plugin built for
-> `openidea:plugin@1.0` keeps loading in later 1.x IDEs. See _Evolving the
+> `atoll:plugin@1.0` keeps loading in later 1.x IDEs. See _Evolving the
 > plugin API_ below.
 
 ```
@@ -32,38 +32,38 @@ plugins/
    ├─ graphviz/               # web view with code: live preview, problems from the page, a language
    ├─ regex-tester/           # html view talking to its code, settings, the editor's selection
    └─ license-header/         # file-opened events, quick fix, project scan in a task
-sdk/rust/openidea-plugin/     # the Rust SDK (host API, Plugin trait, mock host)
+sdk/rust/atoll-plugin/     # the Rust SDK (host API, Plugin trait, mock host)
 crates/ide-plugin/tests/fixtures/  # test plugins: hello, jobs, language-toy, misbehave, semantic-tokens, hover, commit, inlay-hints, decorations, syntax-decorations
 ```
 
-The plugin API is defined in [`wit/`](../wit/) (`openidea:plugin@1.20.0`, world
+The plugin API is defined in [`wit/`](../wit/) (`atoll:plugin@1.20.0`, world
 `plugin`).
 
 ## 1. Quick start
 
-The `openidea-plugin` tool scaffolds, builds, checks and links plugins:
+The `atoll-plugin` tool scaffolds, builds, checks and links plugins:
 
 ```sh
-cargo install --locked --git https://github.com/l0ng-ai/openidea ide-host --bin openidea-plugin
-# in a checkout of this repository: cargo install --path crates/ide-host --bin openidea-plugin
+cargo install --locked --git https://github.com/l0ng-ai/atoll ide-host --bin atoll-plugin
+# in a checkout of this repository: cargo install --path crates/ide-host --bin atoll-plugin
 
-openidea-plugin new my-plugin                          # Rust command plugin (SDK)
-openidea-plugin new my-theme --template theme          # also: icon-theme, language
+atoll-plugin new my-plugin                          # Rust command plugin (SDK)
+atoll-plugin new my-theme --template theme          # also: icon-theme, language
 cd my-plugin
 cargo test                                             # logic, against the SDK's mock host
-openidea-plugin build                                  # → dist/plugin.wasm, then `check`
-openidea-plugin link                                   # load this folder in the IDE
+atoll-plugin build                                  # → dist/plugin.wasm, then `check`
+atoll-plugin link                                   # load this folder in the IDE
 ```
 
 Each release also attaches the tool for Linux x64
-(`openidea-plugin-linux-x86_64.gz`). A plugin is a project of its own: keep it
+(`atoll-plugin-linux-x86_64.gz`). A plugin is a project of its own: keep it
 in its own repository, and list it in the community marketplace when it is
 ready (§8.1).
 
 A Rust plugin made by `new` depends on the SDK of the tool's release, from
-this repository's tag (`openidea-plugin = { git = "…", tag = "vX.Y.Z" }`);
+this repository's tag (`atoll-plugin = { git = "…", tag = "vX.Y.Z" }`);
 change the tag to build against a later API. Inside a checkout of this
-repository, or with `--sdk <path to sdk/rust/openidea-plugin>`, it depends on
+repository, or with `--sdk <path to sdk/rust/atoll-plugin>`, it depends on
 that SDK by path instead.
 
 `build` runs `cargo build --release --target wasm32-wasip2` (installing the
@@ -711,8 +711,8 @@ matching SDK. Released 1.9 plugins keep working. New in 1.10:
 - **VCS changes in editor panels.** An editor panel's page reads the added,
   modified and deleted lines its group's change-marker lane shows with
   `atoll.editor.changes()` and hears them change through `onChanges`. Frames
-  get the lane's colours as `--openidea-change-added`, `--openidea-change-modified`
-  and `--openidea-change-deleted`. See _Editor panels_.
+  get the lane's colours as `--atoll-change-added`, `--atoll-change-modified`
+  and `--atoll-change-deleted`. See _Editor panels_.
 - **The tab size in editor panels.** `atoll.editor.get()` includes the
   `tabSize` the editor expands tabs with for the group's file, and `onTarget`
   reports it again when it changes. See _Editor panels_.
@@ -841,11 +841,11 @@ Small runnable API examples: [blame annotations](official/blame-annotations/),
 and [TODO finder](official/todo-finder/). These demonstrate extension points;
 see [official and community plugins](#81-official-and-community-plugins).
 
-`openidea-plugin new` writes this for you. `Cargo.toml`:
+`atoll-plugin new` writes this for you. `Cargo.toml`:
 
 ```toml
 [package]
-name = "openidea-plugin-word-tools"
+name = "atoll-plugin-word-tools"
 version = "0.1.0"
 edition = "2024"
 
@@ -855,7 +855,7 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-openidea-plugin = { git = "https://github.com/l0ng-ai/openidea", tag = "vX.Y.Z" }   # or { path = "…/sdk/rust/openidea-plugin" }
+atoll-plugin = { git = "https://github.com/l0ng-ai/atoll", tag = "vX.Y.Z" }   # or { path = "…/sdk/rust/atoll-plugin" }
 
 [profile.release]
 opt-level = "s"
@@ -917,7 +917,7 @@ commands, languages, themes and log lines.
 Any language with component-model tooling works (`componentize-py`,
 `jco componentize`, TinyGo): the only contract is the `plugin` world in
 [`wit/`](../wit/) (`plugin-syntax` adds the syntax provider). Build it yourself,
-then run `openidea-plugin check`.
+then run `atoll-plugin check`.
 
 ### The API
 
@@ -1401,7 +1401,7 @@ Names match `[a-z0-9_]{1,40}`. The registered name is
 `<plugin-id with every non [a-z0-9_] character replaced by _>__<name>`; the
 complete name must fit 64 bytes or installation/check fails. Descriptions
 (1–4096 bytes) identify the originating plugin in the server listing. Schema
-files are at most 256 KiB, validated at install and `openidea-plugin check`,
+files are at most 256 KiB, validated at install and `atoll-plugin check`,
 and must describe an object. Inputs are checked against that schema at call
 time (at most 1 MiB of JSON); text results are at most 4 MiB. If two live
 plugins normalize to the same tool name, both ambiguous tools are withheld.
@@ -2159,7 +2159,7 @@ escapes a literal dollar. They appear in completion, Tab expansion and
 Settings › Editor › Live Templates, grouped by the plugin name and read-only.
 Disabling or removing the plugin removes them. Plugin locales translate
 `description`; prefixes and bodies remain code. Installation and
-`openidea-plugin check` validate every entry and package path. Limits: 1 MiB
+`atoll-plugin check` validate every entry and package path. Limits: 1 MiB
 per file, 1,000 named entries, 32 prefixes per entry, 64 KiB per body, 4 KiB
 per description. No additional permission or runtime export is needed.
 
@@ -2403,13 +2403,13 @@ values (the body already uses the text colour, UI font and size):
 
 | Variable                                                                                                          | Meaning                                                          |
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `--openidea-bg`, `--openidea-bg-elevated`, `--openidea-bg-hover`, `--openidea-bg-selected`, `--openidea-bg-input` | Surfaces (the frame itself is transparent)                       |
-| `--openidea-fg`, `--openidea-fg-strong`, `--openidea-fg-muted`                                                    | Text                                                             |
-| `--openidea-border`, `--openidea-focus-ring`, `--openidea-link`                                                   | Lines, focus, links                                              |
-| `--openidea-accent`, `--openidea-fg-on-accent`                                                                    | Accent and text on it                                            |
-| `--openidea-danger`, `--openidea-warning`, `--openidea-success`, `--openidea-info`                                | Status colours                                                   |
-| `--openidea-change-added`, `--openidea-change-modified`, `--openidea-change-deleted`                              | API 1.10: the editor's VCS change markers                        |
-| `--openidea-font-ui`, `--openidea-font-mono`, `--openidea-font-size`                                              | Fonts (web fonts the IDE bundles are not available in the frame) |
+| `--atoll-bg`, `--atoll-bg-elevated`, `--atoll-bg-hover`, `--atoll-bg-selected`, `--atoll-bg-input` | Surfaces (the frame itself is transparent)                       |
+| `--atoll-fg`, `--atoll-fg-strong`, `--atoll-fg-muted`                                                    | Text                                                             |
+| `--atoll-border`, `--atoll-focus-ring`, `--atoll-link`                                                   | Lines, focus, links                                              |
+| `--atoll-accent`, `--atoll-fg-on-accent`                                                                    | Accent and text on it                                            |
+| `--atoll-danger`, `--atoll-warning`, `--atoll-success`, `--atoll-info`                                | Status colours                                                   |
+| `--atoll-change-added`, `--atoll-change-modified`, `--atoll-change-deleted`                              | API 1.10: the editor's VCS change markers                        |
+| `--atoll-font-ui`, `--atoll-font-mono`, `--atoll-font-size`                                              | Fonts (web fonts the IDE bundles are not available in the frame) |
 
 Scripts get the same as `atoll.theme` (`{ dark, vars }`) and
 `atoll.onThemeChange(fn)`, for drawing on a canvas, say. Variables are only
@@ -2539,7 +2539,7 @@ web = "web/index.html"   # the page; its directory is what it can load
 The page's directory (never the package root) is part of the declaration:
 every file under it is checked (at most 4096 files and 256 MiB, no links),
 installed and signed with the package. The IDE loads the page from its own
-`openidea-plugin` URL scheme into an `<iframe sandbox="allow-scripts">`: an
+`atoll-plugin` URL scheme into an `<iframe sandbox="allow-scripts">`: an
 opaque origin, no network, no cookies or storage, no IDE API, and only the
 page's own files (relative URLs, ES modules, fonts, WebAssembly) — so build
 it with relative paths (Vite: `base: "./"`). The same `atoll` object as
@@ -2563,8 +2563,8 @@ the `clipboard` capability the page may use `navigator.clipboard`.
 An ungrouped tool-window web view that renders its own top bar can declare
 `header = "none"` (API 1.3: `engines.atoll = "^1.3"`): once the page is
 ready, the IDE replaces the standard tool-window header with top-right corner
-actions (`Options` and `Hide`) and sets `--openidea-corner-inset-width` (`64px`)
-and `--openidea-corner-inset-height` (`34px`) on the frame's root element (and
+actions (`Options` and `Hide`) and sets `--atoll-corner-inset-width` (`64px`)
+and `--atoll-corner-inset-height` (`34px`) on the frame's root element (and
 in `atoll.theme.vars`) so the page can pad its top bar around them. Loading
 and error states keep the standard tool-window header.
 Omitting `header` (or setting `header = "default"`) keeps the standard header.
@@ -2572,8 +2572,8 @@ For example, a page can reserve the corner in its own toolbar:
 
 ```css
 .toolbar {
-  min-height: var(--openidea-corner-inset-height, 0px);
-  padding-right: var(--openidea-corner-inset-width, 0px);
+  min-height: var(--atoll-corner-inset-height, 0px);
+  padding-right: var(--atoll-corner-inset-width, 0px);
 }
 ```
 
@@ -3056,7 +3056,7 @@ starts. Declare the agent; no code is needed:
 engines.atoll = "^1.14"
 
 [[contributes.javaAgents]]
-path = "agent/openidea-spring-agent.jar"   # inside the package, like every manifest path
+path = "agent/atoll-spring-agent.jar"   # inside the package, like every manifest path
 args = "optional-arguments"                # optional
 vmOptions = ["-XX:+AllowEnhancedClassRedefinition"]  # optional, API 1.14
 jdk = "jetbrains"                          # optional: only those VM options on JBR
@@ -3183,7 +3183,7 @@ properties), file templates, themes and secrets, and to what views show: toolbar
 buttons, tree and list items, form field labels, table column names, messages and the
 status line, and status bar items set by code. Text without an entry, and every text
 when the language has no catalog, shows as written. A catalog applies to its own plugin
-only and never changes the IDE's text. `openidea-plugin check` refuses a catalog that is
+only and never changes the IDE's text. `atoll-plugin check` refuses a catalog that is
 not a JSON object of strings.
 
 Text the plugin builds itself (notifications, error messages, `html` bodies, cell data)
@@ -3286,7 +3286,7 @@ other custom UI.
 
 See the [complete two-page fixture](../crates/ide-plugin/tests/fixtures/settings-pages)
 for a model-profile table and working Test action, and the
-[Rust SDK settings example](../sdk/rust/openidea-plugin/README.md#multi-page-settings-api-13).
+[Rust SDK settings example](../sdk/rust/atoll-plugin/README.md#multi-page-settings-api-13).
 
 ### Remote projects
 
@@ -3346,7 +3346,7 @@ values (no `url()`, `;`, braces); `//` and `/* */` comments are allowed. A
 manifest theme entry may add `editor-scheme = "themes/x.scheme.json"` (editor
 colours, merged over the theme). Pick a theme in Settings › Plugins › _Apply_.
 
-Start with `openidea-plugin new <dir> --template theme` (or a copy of
+Start with `atoll-plugin new <dir> --template theme` (or a copy of
 [`official/harbor-night`](official/harbor-night)); the full guide, token
 reference and IntelliJ / VS Code porting tables are in
 [`plugins/themes.md`](themes.md).
@@ -3541,7 +3541,7 @@ granted, and starts the approved program.
   nothing new installs with the grants the installed version has; the install
   page is shown only for new capabilities, an unsigned package or another
   signer (see _Distribution_).
-- **Linked plugins:** `openidea-plugin link <dir>` (§1). Listed with a _linked_
+- **Linked plugins:** `atoll-plugin link <dir>` (§1). Listed with a _linked_
   tag; capabilities are granted per folder.
 - **Project plugins:** put (or symlink) the package in
   `<project>/.atoll/plugins/<name>/`. They load only in trusted projects and
@@ -3552,7 +3552,7 @@ granted, and starts the approved program.
   page, but not change which plugin code runs.
 - Commands appear in Search Everywhere › Actions under their category, and can
   be bound in Settings › Keymap like any other action.
-- **Troubleshooting:** `openidea-plugin check` says why a package would be
+- **Troubleshooting:** `atoll-plugin check` says why a package would be
   refused. Settings › Plugins shows each plugin's state, why it failed if it
   did, and its call stats (§3, _Sandbox and limits_). `host::log` lines go to
   the IDE log (Help › _Show Log in Finder_ / _Explorer_ / _Files_) tagged with
@@ -3568,12 +3568,12 @@ files it references, the component, licence files and, when signed,
 files).
 
 ```sh
-openidea-plugin keygen acme.key                     # once; keep the file secret
-openidea-plugin pack plugins/acme-tools --key acme.key --publisher acme
-openidea-plugin index market/ --publisher acme --name "ACME" --key acme.key
-openidea-plugin check acme.tools-1.0.0.oiplugin      # a package as installing would check it
-openidea-plugin merge market/index.json https://example.com/index.json --keep acme
-openidea-plugin endorse <new public key> --key acme.key --publisher acme   # when rotating keys
+atoll-plugin keygen acme.key                     # once; keep the file secret
+atoll-plugin pack plugins/acme-tools --key acme.key --publisher acme
+atoll-plugin index market/ --publisher acme --name "ACME" --key acme.key
+atoll-plugin check acme.tools-1.0.0.oiplugin      # a package as installing would check it
+atoll-plugin merge market/index.json https://example.com/index.json --keep acme
+atoll-plugin endorse <new public key> --key acme.key --publisher acme   # when rotating keys
 ```
 
 A **marketplace** is static: an `index.json` and the packages next to it, on
@@ -3641,10 +3641,10 @@ It lists two kinds of plugins:
   cover general needs or show how to use part of the API.
 - **Community** (their authors' ids and keys): developed in their authors'
   repositories and listed through the registry,
-  [l0ng-ai/openidea-plugins](https://github.com/l0ng-ai/openidea-plugins).
+  [l0ng-ai/atoll-plugins](https://github.com/l0ng-ai/atoll-plugins).
   An author registers a publisher (an id prefix, its public key and the GitHub
   accounts that may change it) and adds each plugin version by pull request;
-  the registry checks the package (digest, signature, `openidea-plugin check`)
+  the registry checks the package (digest, signature, `atoll-plugin check`)
   and publishes its index, which `plugins-index.yml` merges into the release's
   within the hour. Its README has the rules.
 
@@ -3679,7 +3679,7 @@ Next to each `dist/plugin.wasm`, `dist/plugin.wasm.sources` fingerprints the
 sources it was built from (the plugin, the SDK and `wit/`); builds are not
 byte-reproducible across machines, so `--check` compares fingerprints.
 
-The SDK carries a copy of `wit/` in `sdk/rust/openidea-plugin/wit`; keep them
+The SDK carries a copy of `wit/` in `sdk/rust/atoll-plugin/wit`; keep them
 identical (a test in `crates/ide-plugin/tests/api_compat.rs` checks). Changing
 the API itself follows _Evolving the plugin API_ below.
 
@@ -3688,7 +3688,7 @@ the API itself follows _Evolving the plugin API_ below.
 Released versions are frozen: 1.0.0 shipped with Atoll 0.1.36, 1.1.0
 with 0.1.37, 1.2.0 with 0.1.38, 1.3.0 with 0.1.39 and 1.4.0 with 0.1.40.
 API 1.5.0 shipped with 0.1.41, 1.6.0 with 0.1.43, 1.7.0 with 0.1.44, 1.8.0 with 0.1.45, 1.9.0 with 0.1.46, 1.10.0 with 0.1.47, 1.13.0 with 0.1.49, 1.16.0 with 0.1.52 and 1.17.0 with 0.1.53; API 1.11.0, 1.12.0, 1.14.0, 1.15.0 and 1.18.0 are in development on `main`. wasmtime decides what stays compatible: it resolves interface names
-by semver (a component importing `openidea:plugin/x@1.0.0` links against a
+by semver (a component importing `atoll:plugin/x@1.0.0` links against a
 host defining `@1.1.0`, and the host finds its exports the same way), but
 function types must match exactly — a record with another field count, or a
 variant or enum with another case count, doesn't link. So a released 1.x
@@ -3709,8 +3709,8 @@ only grows:
    host would not find them in older components. New capabilities get new
    interfaces (e.g. a `hover-provider`) in new optional worlds.
 4. **The host knows each component's API version** (the highest version of
-   its `openidea:plugin/*` imports and exports, `PluginEngine::check_component`).
-   Installing and `openidea-plugin check` refuse another major or a newer
+   its `atoll:plugin/*` imports and exports, `PluginEngine::check_component`).
+   Installing and `atoll-plugin check` refuse another major or a newer
    minor with a message that says to update the IDE or rebuild with the SDK.
    They also link the component, so one that imports a function this host
    lacks under the same version (built from unreleased WIT) is refused too.
@@ -3744,7 +3744,7 @@ A new host function touches:
 
 | Where                                                     | Checked by                                     |
 | --------------------------------------------------------- | ---------------------------------------------- |
-| `wit/*.wit`, copied to `sdk/rust/openidea-plugin/wit`     | `api_compat.rs::the_sdk_carries_the_hosts_wit` |
+| `wit/*.wit`, copied to `sdk/rust/atoll-plugin/wit`     | `api_compat.rs::the_sdk_carries_the_hosts_wit` |
 | `crates/ide-plugin/src/wit_host.rs`: binding, capability  | the compiler (bindgen's traits)                |
 | `crates/ide-plugin/src/runtime.rs`: `HostApi` method      | the compiler                                   |
 | `crates/ide-host/src/plugins/api.rs`: implementation      | the compiler (desktop and `atoll-server`)   |

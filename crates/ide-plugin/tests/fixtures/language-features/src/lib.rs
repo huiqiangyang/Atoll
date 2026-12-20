@@ -1,5 +1,5 @@
-use openidea_plugin::language_features::*;
-use openidea_plugin::{
+use atoll_plugin::language_features::*;
+use atoll_plugin::{
     Diagnostic, Error, HoverAction, HoverActions, Invocation, Location, Plugin, Position, Range, Severity, TextEdit,
     register_plugin, text,
 };
@@ -96,7 +96,7 @@ impl LanguageFeatures for Fixture {
     fn gutter_actions(&mut self, _: &Document) -> Vec<GutterAction> {
         // The project the action is for: the editor's window's, also when a project opened
         // inside it holds the file too.
-        let project = openidea_plugin::host::invoking_project().and_then(|p| p.root().ok());
+        let project = atoll_plugin::host::invoking_project().and_then(|p| p.root().ok());
         vec![GutterAction {
             line: 0,
             icon: Some("run".into()),
@@ -133,25 +133,25 @@ impl Injections for Fixture {
         }]
     }
 }
-impl openidea_plugin::providers::Providers for Fixture {
+impl atoll_plugin::providers::Providers for Fixture {
     fn completion(
         &mut self,
         d: &Document,
         _: Position,
         _: Option<&str>,
-    ) -> Vec<openidea_plugin::providers::CompletionItem> {
-        vec![openidea_plugin::providers::CompletionItem::new(
+    ) -> Vec<atoll_plugin::providers::CompletionItem> {
+        vec![atoll_plugin::providers::CompletionItem::new(
             &format!("{}:{}", d.language, d.text),
-            openidea_plugin::providers::CompletionKind::Text,
+            atoll_plugin::providers::CompletionKind::Text,
         )]
     }
 }
-impl openidea_plugin::hover::HoverProvider for Fixture {
-    fn hover(&mut self, d: &Document, _: Position) -> Option<openidea_plugin::hover::Hover> {
-        Some(openidea_plugin::hover::Hover::new(format!("{}:{}", d.language, d.text)))
+impl atoll_plugin::hover::HoverProvider for Fixture {
+    fn hover(&mut self, d: &Document, _: Position) -> Option<atoll_plugin::hover::Hover> {
+        Some(atoll_plugin::hover::Hover::new(format!("{}:{}", d.language, d.text)))
     }
 }
-impl openidea_plugin::diagnostics::DiagnosticsProvider for Fixture {
+impl atoll_plugin::diagnostics::DiagnosticsProvider for Fixture {
     fn diagnostics(&mut self, d: &Document) -> Vec<Diagnostic> {
         vec![
             Diagnostic::new(range(0, 1), Severity::Warning, "outside"),

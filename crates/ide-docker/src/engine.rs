@@ -664,8 +664,7 @@ pub(crate) fn logs(
         );
         let mut conn = Conn::connect(&addr, timeout)?;
         conn.write_all(
-            format!("GET {path} HTTP/1.1\r\nHost: docker\r\nUser-Agent: atoll\r\nConnection: close\r\n\r\n")
-                .as_bytes(),
+            format!("GET {path} HTTP/1.1\r\nHost: docker\r\nUser-Agent: atoll\r\nConnection: close\r\n\r\n").as_bytes(),
         )?;
         let head = read_head(&mut conn)?;
         if !(200..300).contains(&head.status) {

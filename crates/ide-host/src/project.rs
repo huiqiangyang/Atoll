@@ -740,8 +740,7 @@ impl Host {
                                     unresolved.insert(d, time);
                                 }
                             };
-                            if let Err(e) = std::thread::Builder::new().name("atoll-vcs-roots".into()).spawn(rescan)
-                            {
+                            if let Err(e) = std::thread::Builder::new().name("atoll-vcs-roots".into()).spawn(rescan) {
                                 tracing::warn!("looking for working copies again: {e}");
                             }
                         }

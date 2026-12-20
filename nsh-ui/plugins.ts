@@ -537,7 +537,7 @@ export function prunePluginDialogs(): void {
 // --- plugin web pages --------------------------------------------------------
 
 /** The URL of a plugin's web page: an HTTP path under the server on the web,
- *  the `openidea-plugin` scheme in a packaged client. */
+ *  the `atoll-plugin` scheme in a packaged client. */
 function pluginWebUrl(path: string): string {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   const base = import.meta.url;

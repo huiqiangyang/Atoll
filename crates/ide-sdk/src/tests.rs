@@ -2894,11 +2894,7 @@ fn angular_language_server_is_found_behind_version_manager_shims() {
     .unwrap();
     std::fs::write(
         npm_shim(&shims, "node"),
-        if cfg!(windows) {
-            "@echo %ATOLL_TEST_NPM_ROOT%\r\n"
-        } else {
-            "#!/bin/sh\necho \"$ATOLL_TEST_NPM_ROOT\"\n"
-        },
+        if cfg!(windows) { "@echo %ATOLL_TEST_NPM_ROOT%\r\n" } else { "#!/bin/sh\necho \"$ATOLL_TEST_NPM_ROOT\"\n" },
     )
     .unwrap();
     // Another installation's npm and Node, first on PATH.
@@ -4065,15 +4061,9 @@ fn css_modules_kit_loads_before_the_vue_plugin_outside_a_vue_project() {
         plugins.iter().map(|p| p["name"].as_str().unwrap().to_string()).collect::<Vec<_>>()
     };
     // Volar decorates a project once: the first Volar plugin to load is the one that works.
-    assert_eq!(
-        names(&root),
-        ["@css-modules-kit/ts-plugin", "@vue/typescript-plugin", "atoll-vue-module-resolution"]
-    );
+    assert_eq!(names(&root), ["@css-modules-kit/ts-plugin", "@vue/typescript-plugin", "atoll-vue-module-resolution"]);
     std::fs::write(root.join("package.json"), r#"{ "dependencies": { "vue": "^3.5.0" } }"#).unwrap();
-    assert_eq!(
-        names(&root),
-        ["@vue/typescript-plugin", "atoll-vue-module-resolution", "@css-modules-kit/ts-plugin"]
-    );
+    assert_eq!(names(&root), ["@vue/typescript-plugin", "atoll-vue-module-resolution", "@css-modules-kit/ts-plugin"]);
 }
 
 #[test]

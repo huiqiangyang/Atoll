@@ -21,12 +21,12 @@
   <body>
     <canvas id="map"></canvas>
     <script>
-      // A minimal minimap over `openidea.editor`: each line 2px high, each character 1px wide (tabs
+      // A minimal minimap over `atoll.editor`: each line 2px high, each character 1px wide (tabs
       // as wide as the editor draws them), in its highlight colour; the visible area as a frame that
       // can be dragged; the wheel scrolls the editor; the marker bar's problems as bars at the right
       // edge; folded lines left out; the selected lines tinted and the caret's line marked; VCS
       // changes at the left edge.
-      const editor = window.openidea.editor;
+      const editor = window.atoll.editor;
       const canvas = document.getElementById("map");
       const ctx = canvas.getContext("2d");
       const LINE = 2;
@@ -40,7 +40,7 @@
       let selections = [];
       let changes = [];
       let tabSize = 4;
-      const PROBLEM_COLOR = { error: "--openidea-danger", warning: "--openidea-warning" };
+      const PROBLEM_COLOR = { error: "--atoll-danger", warning: "--atoll-warning" };
       const PROBLEM_RANK = { error: 2, warning: 1 };
       let drag = null;
       let queued = false;
@@ -56,7 +56,7 @@
         for (let i = 0, x = 0; i < line.length; i++) xs.push((x += line[i] === "\t" ? tabSize - (x % tabSize) : 1));
         return (c) => xs[Math.min(c, line.length)];
       };
-      const cssVar = (name) => (window.openidea.theme && window.openidea.theme.vars[name]) || "";
+      const cssVar = (name) => (window.atoll.theme && window.atoll.theme.vars[name]) || "";
 
       // Document lines ↔ minimap rows, without the lines folds hide (fractional within a fold's row).
       const rowOf = (line) => {
@@ -114,9 +114,9 @@
         const first = Math.floor(offset / LINE);
         const last = Math.min(L, Math.ceil((offset + H) / LINE));
         const missing = [];
-        const muted = cssVar("--openidea-fg-muted");
+        const muted = cssVar("--atoll-fg-muted");
         // Selections under the text: the lines they cover tinted, a caret's line a stronger strip.
-        ctx.fillStyle = cssVar("--openidea-accent");
+        ctx.fillStyle = cssVar("--atoll-accent");
         for (const s of selections) {
           const caret = s.anchor.line === s.head.line && s.anchor.column === s.head.column;
           const from = Math.floor(rowOf(Math.min(s.anchor.line, s.head.line)));
@@ -147,7 +147,7 @@
         }
         // Changes in the gutter's colours: a bar over changed lines, a notch where lines were deleted.
         for (const c of changes) {
-          ctx.fillStyle = cssVar(`--openidea-change-${c.kind}`);
+          ctx.fillStyle = cssVar(`--atoll-change-${c.kind}`);
           const y = Math.floor(rowOf(c.line)) * LINE - offset;
           if (c.kind === "deleted") ctx.fillRect(0, y - 1, 4, 2);
           else ctx.fillRect(0, y, 2, (Math.floor(rowOf(c.lastLine)) - Math.floor(rowOf(c.line)) + 1) * LINE);
@@ -155,13 +155,13 @@
         // Problems: errors drawn last, on top; weak warnings in the muted colour.
         const ranked = [...problems].sort((a, b) => (PROBLEM_RANK[a.severity] || 0) - (PROBLEM_RANK[b.severity] || 0));
         for (const p of ranked) {
-          ctx.fillStyle = cssVar(PROBLEM_COLOR[p.severity] || "--openidea-fg-muted");
+          ctx.fillStyle = cssVar(PROBLEM_COLOR[p.severity] || "--atoll-fg-muted");
           const y = Math.floor(rowOf(p.line));
           ctx.fillRect(W - 3, y * LINE - offset, 3, Math.max(LINE, (Math.floor(rowOf(p.lastLine)) - y + 1) * LINE));
         }
         // The visible area: a light accent tint and a 1px border, stronger while dragged.
         const frameH = Math.max(height, 4);
-        ctx.fillStyle = cssVar("--openidea-accent");
+        ctx.fillStyle = cssVar("--atoll-accent");
         ctx.globalAlpha = drag ? 0.16 : 0.08;
         ctx.fillRect(0, top, W, frameH);
         ctx.strokeStyle = ctx.fillStyle;
@@ -243,7 +243,7 @@
           changes = c;
           redraw();
         });
-      window.openidea.onThemeChange(redraw);
+      window.atoll.onThemeChange(redraw);
       new ResizeObserver(redraw).observe(canvas);
 
       // Dragging the frame (or pressing beside it, which centres it there) scrolls the editor.

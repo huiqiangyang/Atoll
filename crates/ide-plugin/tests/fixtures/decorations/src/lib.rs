@@ -1,7 +1,7 @@
 //! Minimal plugin API 1.17 example: push a line-end label whose hover is Markdown,
 //! and ranges painted in the plugin's own colors.
 
-use openidea_plugin::{
+use atoll_plugin::{
     DecorationColors, Error, Invocation, MarkdownDecoration, Plugin, Position, Range, StyledDecoration, host,
     register_plugin,
 };

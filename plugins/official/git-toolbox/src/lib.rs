@@ -1,10 +1,10 @@
-//! Git Toolbox for OpenIDEA: background fetch of every open project's
+//! Git Toolbox for Atoll: background fetch of every open project's
 //! repository (on the plugin's `on-schedule`, which also fires after the
 //! instance was reclaimed while idle), and the focused file's branch with
 //! its ahead/behind counts in the status bar.
 
-use openidea_plugin::host::{self, storage};
-use openidea_plugin::{
+use atoll_plugin::host::{self, storage};
+use atoll_plugin::{
     Error, Event, Invocation, NotificationLevel, Plugin, Project, RepositoryStatus, StatusItem, register_plugin,
 };
 
@@ -142,7 +142,7 @@ fn fetch(projects: &[Project]) -> Result<usize, Error> {
             }
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(e) => {
-                host::log(openidea_plugin::LogLevel::Warn, &format!("fetch {root}: {e}"));
+                host::log(atoll_plugin::LogLevel::Warn, &format!("fetch {root}: {e}"));
                 last_error = Some(e);
             }
         }
@@ -201,7 +201,7 @@ register_plugin!(GitToolbox);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openidea_plugin::mock::MockHost;
+    use atoll_plugin::mock::MockHost;
 
     fn status(ahead: u32, behind: u32) -> RepositoryStatus {
         RepositoryStatus {

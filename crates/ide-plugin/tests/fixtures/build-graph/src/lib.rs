@@ -1,4 +1,4 @@
-use openidea_plugin::{DependencyStatus, Error, Invocation, Plugin, register_plugin};
+use atoll_plugin::{DependencyStatus, Error, Invocation, Plugin, register_plugin};
 
 #[derive(Default)]
 struct BuildGraph;

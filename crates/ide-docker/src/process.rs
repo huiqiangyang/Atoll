@@ -207,9 +207,8 @@ mod tests {
 
     #[test]
     fn a_missing_program_cannot_be_streamed() {
-        let err = stream(Command::new("/nonexistent/atoll-docker"), &CancellationToken::new(), &mut |_, _| {})
-            .err()
-            .unwrap();
+        let err =
+            stream(Command::new("/nonexistent/atoll-docker"), &CancellationToken::new(), &mut |_, _| {}).err().unwrap();
         assert_eq!(err.kind, ErrorKind::Unavailable);
         assert_eq!(err.message, "could not run docker: No such file or directory (os error 2)");
     }

@@ -66,7 +66,7 @@ fn review_comments_across_pages() {
 
 #[test]
 fn repo_view() {
-    let r = parse_repo(r#"{"defaultBranchRef":{"name":"main"},"nameWithOwner":"l0ng-ai/atoll","url":"https://github.com/l0ng-ai/openidea"}"#)
+    let r = parse_repo(r#"{"defaultBranchRef":{"name":"main"},"nameWithOwner":"l0ng-ai/atoll","url":"https://github.com/l0ng-ai/atoll"}"#)
         .unwrap();
     assert_eq!(r.name_with_owner, "l0ng-ai/atoll");
     assert_eq!(r.default_branch.as_deref(), Some("main"));

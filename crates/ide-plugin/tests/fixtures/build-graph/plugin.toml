@@ -1,7 +1,7 @@
 id = "test.build-graph"
 name = "Build dependency graph fixture"
 version = "0.1.0"
-engines.openidea = "^1.10"
+engines.atoll = "^1.10"
 wasm = "dist/plugin.wasm"
 
 [capabilities]

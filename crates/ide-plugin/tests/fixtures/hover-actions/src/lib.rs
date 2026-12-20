@@ -1,6 +1,6 @@
 //! Minimal API 1.13 fixture for the optional `hover-actions` export.
-use openidea_plugin::language_features::Document;
-use openidea_plugin::{Error, HoverAction, HoverActions, Invocation, Plugin, register_plugin};
+use atoll_plugin::language_features::Document;
+use atoll_plugin::{Error, HoverAction, HoverActions, Invocation, Plugin, register_plugin};
 
 #[derive(Default)]
 struct Fixture;

@@ -1,7 +1,7 @@
 id = "test.lsp-requests"
 name = "Language server requests fixture"
 version = "0.1.0"
-engines.openidea = "^1.9"
+engines.atoll = "^1.9"
 wasm = "dist/plugin.wasm"
 
 [capabilities]

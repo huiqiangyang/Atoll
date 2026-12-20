@@ -2,9 +2,9 @@ id = "decorations"
 name = "Decoration example"
 version = "0.1.0"
 description = "Minimal plugin API 1.17 example: line-end labels with Markdown hover cards and their own colors."
-authors = ["OpenIDEA contributors"]
+authors = ["Atoll contributors"]
 license = "Apache-2.0"
-engines.openidea = "^1.17"
+engines.atoll = "^1.17"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*"]
 

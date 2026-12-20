@@ -13,7 +13,7 @@
 //!
 //! Sources: `<plugins_dir>/<id>/` (installed), `<project>/.atoll/plugins/*/`
 //! (project plugins, loaded by [`PluginHost::sync_project`] for trusted
-//! projects) and folders linked with `openidea-plugin link` (`links.json`).
+//! projects) and folders linked with `atoll-plugin link` (`links.json`).
 
 mod api;
 mod auth;
@@ -804,7 +804,7 @@ impl PluginHost {
         }
     }
 
-    /// Re-reads `links.json` (written by `openidea-plugin link`): loads new
+    /// Re-reads `links.json` (written by `atoll-plugin link`): loads new
     /// linked plugins and unloads unlinked ones.
     pub fn sync_links(&self) {
         let links = self.links().paths;

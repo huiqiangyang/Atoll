@@ -268,10 +268,7 @@ pub fn install_current() -> io::Result<Installation> {
             io::Error::new(io::ErrorKind::NotFound, "install the command from the packaged Atoll app")
         })?;
         if translocated(&launcher) {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "move Atoll to the Applications folder first",
-            ));
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "move Atoll to the Applications folder first"));
         }
         let dir = link_dir(std::env::var_os("PATH").as_deref(), dirs::home_dir().as_deref());
         return Ok(Installation { path: install(&launcher, &dir)?, path_directory: None });

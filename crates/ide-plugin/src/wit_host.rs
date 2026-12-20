@@ -1,4 +1,4 @@
-//! The host side of the `openidea:plugin@1.0.0` world: bindings, resource
+//! The host side of the `atoll:plugin@1.0.0` world: bindings, resource
 //! types and the implementation of every import. Capabilities are checked
 //! here; a missing one returns `error::denied` (the plugin can degrade).
 
@@ -20,15 +20,15 @@ pub(crate) mod bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/workspace.project": super::ProjectRes,
-            "openidea:plugin/editor.text-editor": super::EditorRes,
-            "openidea:plugin/invocation.invocation": super::InvocationRes,
-            "openidea:plugin/tasks.task": super::TaskRes,
-            "openidea:plugin/process.child": super::ChildRes,
-            "openidea:plugin/ipc.connection": super::ConnectionRes,
-            "openidea:plugin/net.websocket": super::WebSocketRes,
-            "openidea:plugin/net.response-stream": super::ResponseStreamRes,
-            "openidea:plugin/auth.loopback": super::LoopbackRes,
+            "atoll:plugin/workspace.project": super::ProjectRes,
+            "atoll:plugin/editor.text-editor": super::EditorRes,
+            "atoll:plugin/invocation.invocation": super::InvocationRes,
+            "atoll:plugin/tasks.task": super::TaskRes,
+            "atoll:plugin/process.child": super::ChildRes,
+            "atoll:plugin/ipc.connection": super::ConnectionRes,
+            "atoll:plugin/net.websocket": super::WebSocketRes,
+            "atoll:plugin/net.response-stream": super::ResponseStreamRes,
+            "atoll:plugin/auth.loopback": super::LoopbackRes,
         },
     });
 }
@@ -40,35 +40,35 @@ pub(crate) mod syntax_bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/log": super::bindings::openidea::plugin::log,
-            "openidea:plugin/ui": super::bindings::openidea::plugin::ui,
-            "openidea:plugin/storage": super::bindings::openidea::plugin::storage,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/decorations": super::bindings::openidea::plugin::decorations,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/vcs": super::bindings::openidea::plugin::vcs,
-            "openidea:plugin/build": super::bindings::openidea::plugin::build,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
-            "openidea:plugin/events": super::bindings::openidea::plugin::events,
-            "openidea:plugin/tasks": super::bindings::openidea::plugin::tasks,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
-            "openidea:plugin/net": super::bindings::openidea::plugin::net,
-            "openidea:plugin/secrets": super::bindings::openidea::plugin::secrets,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
-            "openidea:plugin/process": super::bindings::openidea::plugin::process,
-            "openidea:plugin/output": super::bindings::openidea::plugin::output,
-            "openidea:plugin/auth": super::bindings::openidea::plugin::auth,
-            "openidea:plugin/command-runner": super::bindings::openidea::plugin::command_runner,
-            "openidea:plugin/language-servers": super::bindings::openidea::plugin::language_servers,
-            "openidea:plugin/ipc": super::bindings::openidea::plugin::ipc,
-            "openidea:plugin/fs": super::bindings::openidea::plugin::fs,
-            "openidea:plugin/views": super::bindings::openidea::plugin::views,
-            "openidea:plugin/settings": super::bindings::openidea::plugin::settings,
-            "openidea:plugin/database": super::bindings::openidea::plugin::database,
-            "openidea:plugin/mcp": super::bindings::openidea::plugin::mcp,
-            "openidea:plugin/extensions": super::bindings::openidea::plugin::extensions,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/log": super::bindings::atoll::plugin::log,
+            "atoll:plugin/ui": super::bindings::atoll::plugin::ui,
+            "atoll:plugin/storage": super::bindings::atoll::plugin::storage,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/decorations": super::bindings::atoll::plugin::decorations,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/vcs": super::bindings::atoll::plugin::vcs,
+            "atoll:plugin/build": super::bindings::atoll::plugin::build,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
+            "atoll:plugin/events": super::bindings::atoll::plugin::events,
+            "atoll:plugin/tasks": super::bindings::atoll::plugin::tasks,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
+            "atoll:plugin/net": super::bindings::atoll::plugin::net,
+            "atoll:plugin/secrets": super::bindings::atoll::plugin::secrets,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
+            "atoll:plugin/process": super::bindings::atoll::plugin::process,
+            "atoll:plugin/output": super::bindings::atoll::plugin::output,
+            "atoll:plugin/auth": super::bindings::atoll::plugin::auth,
+            "atoll:plugin/command-runner": super::bindings::atoll::plugin::command_runner,
+            "atoll:plugin/language-servers": super::bindings::atoll::plugin::language_servers,
+            "atoll:plugin/ipc": super::bindings::atoll::plugin::ipc,
+            "atoll:plugin/fs": super::bindings::atoll::plugin::fs,
+            "atoll:plugin/views": super::bindings::atoll::plugin::views,
+            "atoll:plugin/settings": super::bindings::atoll::plugin::settings,
+            "atoll:plugin/database": super::bindings::atoll::plugin::database,
+            "atoll:plugin/mcp": super::bindings::atoll::plugin::mcp,
+            "atoll:plugin/extensions": super::bindings::atoll::plugin::extensions,
         },
     });
 }
@@ -80,35 +80,35 @@ pub(crate) mod hover_actions_bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/log": super::bindings::openidea::plugin::log,
-            "openidea:plugin/ui": super::bindings::openidea::plugin::ui,
-            "openidea:plugin/storage": super::bindings::openidea::plugin::storage,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/decorations": super::bindings::openidea::plugin::decorations,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/vcs": super::bindings::openidea::plugin::vcs,
-            "openidea:plugin/build": super::bindings::openidea::plugin::build,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
-            "openidea:plugin/events": super::bindings::openidea::plugin::events,
-            "openidea:plugin/tasks": super::bindings::openidea::plugin::tasks,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
-            "openidea:plugin/net": super::bindings::openidea::plugin::net,
-            "openidea:plugin/secrets": super::bindings::openidea::plugin::secrets,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
-            "openidea:plugin/process": super::bindings::openidea::plugin::process,
-            "openidea:plugin/output": super::bindings::openidea::plugin::output,
-            "openidea:plugin/auth": super::bindings::openidea::plugin::auth,
-            "openidea:plugin/command-runner": super::bindings::openidea::plugin::command_runner,
-            "openidea:plugin/language-servers": super::bindings::openidea::plugin::language_servers,
-            "openidea:plugin/ipc": super::bindings::openidea::plugin::ipc,
-            "openidea:plugin/fs": super::bindings::openidea::plugin::fs,
-            "openidea:plugin/views": super::bindings::openidea::plugin::views,
-            "openidea:plugin/settings": super::bindings::openidea::plugin::settings,
-            "openidea:plugin/database": super::bindings::openidea::plugin::database,
-            "openidea:plugin/mcp": super::bindings::openidea::plugin::mcp,
-            "openidea:plugin/extensions": super::bindings::openidea::plugin::extensions,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/log": super::bindings::atoll::plugin::log,
+            "atoll:plugin/ui": super::bindings::atoll::plugin::ui,
+            "atoll:plugin/storage": super::bindings::atoll::plugin::storage,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/decorations": super::bindings::atoll::plugin::decorations,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/vcs": super::bindings::atoll::plugin::vcs,
+            "atoll:plugin/build": super::bindings::atoll::plugin::build,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
+            "atoll:plugin/events": super::bindings::atoll::plugin::events,
+            "atoll:plugin/tasks": super::bindings::atoll::plugin::tasks,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
+            "atoll:plugin/net": super::bindings::atoll::plugin::net,
+            "atoll:plugin/secrets": super::bindings::atoll::plugin::secrets,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
+            "atoll:plugin/process": super::bindings::atoll::plugin::process,
+            "atoll:plugin/output": super::bindings::atoll::plugin::output,
+            "atoll:plugin/auth": super::bindings::atoll::plugin::auth,
+            "atoll:plugin/command-runner": super::bindings::atoll::plugin::command_runner,
+            "atoll:plugin/language-servers": super::bindings::atoll::plugin::language_servers,
+            "atoll:plugin/ipc": super::bindings::atoll::plugin::ipc,
+            "atoll:plugin/fs": super::bindings::atoll::plugin::fs,
+            "atoll:plugin/views": super::bindings::atoll::plugin::views,
+            "atoll:plugin/settings": super::bindings::atoll::plugin::settings,
+            "atoll:plugin/database": super::bindings::atoll::plugin::database,
+            "atoll:plugin/mcp": super::bindings::atoll::plugin::mcp,
+            "atoll:plugin/extensions": super::bindings::atoll::plugin::extensions,
         },
     });
 }
@@ -120,35 +120,35 @@ pub(crate) mod completion_list_bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/log": super::bindings::openidea::plugin::log,
-            "openidea:plugin/ui": super::bindings::openidea::plugin::ui,
-            "openidea:plugin/storage": super::bindings::openidea::plugin::storage,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/decorations": super::bindings::openidea::plugin::decorations,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/vcs": super::bindings::openidea::plugin::vcs,
-            "openidea:plugin/build": super::bindings::openidea::plugin::build,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
-            "openidea:plugin/events": super::bindings::openidea::plugin::events,
-            "openidea:plugin/tasks": super::bindings::openidea::plugin::tasks,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
-            "openidea:plugin/net": super::bindings::openidea::plugin::net,
-            "openidea:plugin/secrets": super::bindings::openidea::plugin::secrets,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
-            "openidea:plugin/process": super::bindings::openidea::plugin::process,
-            "openidea:plugin/output": super::bindings::openidea::plugin::output,
-            "openidea:plugin/auth": super::bindings::openidea::plugin::auth,
-            "openidea:plugin/command-runner": super::bindings::openidea::plugin::command_runner,
-            "openidea:plugin/language-servers": super::bindings::openidea::plugin::language_servers,
-            "openidea:plugin/ipc": super::bindings::openidea::plugin::ipc,
-            "openidea:plugin/fs": super::bindings::openidea::plugin::fs,
-            "openidea:plugin/views": super::bindings::openidea::plugin::views,
-            "openidea:plugin/settings": super::bindings::openidea::plugin::settings,
-            "openidea:plugin/database": super::bindings::openidea::plugin::database,
-            "openidea:plugin/mcp": super::bindings::openidea::plugin::mcp,
-            "openidea:plugin/extensions": super::bindings::openidea::plugin::extensions,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/log": super::bindings::atoll::plugin::log,
+            "atoll:plugin/ui": super::bindings::atoll::plugin::ui,
+            "atoll:plugin/storage": super::bindings::atoll::plugin::storage,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/decorations": super::bindings::atoll::plugin::decorations,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/vcs": super::bindings::atoll::plugin::vcs,
+            "atoll:plugin/build": super::bindings::atoll::plugin::build,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
+            "atoll:plugin/events": super::bindings::atoll::plugin::events,
+            "atoll:plugin/tasks": super::bindings::atoll::plugin::tasks,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
+            "atoll:plugin/net": super::bindings::atoll::plugin::net,
+            "atoll:plugin/secrets": super::bindings::atoll::plugin::secrets,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
+            "atoll:plugin/process": super::bindings::atoll::plugin::process,
+            "atoll:plugin/output": super::bindings::atoll::plugin::output,
+            "atoll:plugin/auth": super::bindings::atoll::plugin::auth,
+            "atoll:plugin/command-runner": super::bindings::atoll::plugin::command_runner,
+            "atoll:plugin/language-servers": super::bindings::atoll::plugin::language_servers,
+            "atoll:plugin/ipc": super::bindings::atoll::plugin::ipc,
+            "atoll:plugin/fs": super::bindings::atoll::plugin::fs,
+            "atoll:plugin/views": super::bindings::atoll::plugin::views,
+            "atoll:plugin/settings": super::bindings::atoll::plugin::settings,
+            "atoll:plugin/database": super::bindings::atoll::plugin::database,
+            "atoll:plugin/mcp": super::bindings::atoll::plugin::mcp,
+            "atoll:plugin/extensions": super::bindings::atoll::plugin::extensions,
         },
     });
 }
@@ -160,35 +160,35 @@ pub(crate) mod providers_bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/log": super::bindings::openidea::plugin::log,
-            "openidea:plugin/ui": super::bindings::openidea::plugin::ui,
-            "openidea:plugin/storage": super::bindings::openidea::plugin::storage,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/decorations": super::bindings::openidea::plugin::decorations,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/vcs": super::bindings::openidea::plugin::vcs,
-            "openidea:plugin/build": super::bindings::openidea::plugin::build,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
-            "openidea:plugin/events": super::bindings::openidea::plugin::events,
-            "openidea:plugin/tasks": super::bindings::openidea::plugin::tasks,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
-            "openidea:plugin/net": super::bindings::openidea::plugin::net,
-            "openidea:plugin/secrets": super::bindings::openidea::plugin::secrets,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
-            "openidea:plugin/process": super::bindings::openidea::plugin::process,
-            "openidea:plugin/output": super::bindings::openidea::plugin::output,
-            "openidea:plugin/auth": super::bindings::openidea::plugin::auth,
-            "openidea:plugin/command-runner": super::bindings::openidea::plugin::command_runner,
-            "openidea:plugin/language-servers": super::bindings::openidea::plugin::language_servers,
-            "openidea:plugin/ipc": super::bindings::openidea::plugin::ipc,
-            "openidea:plugin/fs": super::bindings::openidea::plugin::fs,
-            "openidea:plugin/views": super::bindings::openidea::plugin::views,
-            "openidea:plugin/settings": super::bindings::openidea::plugin::settings,
-            "openidea:plugin/database": super::bindings::openidea::plugin::database,
-            "openidea:plugin/mcp": super::bindings::openidea::plugin::mcp,
-            "openidea:plugin/extensions": super::bindings::openidea::plugin::extensions,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/log": super::bindings::atoll::plugin::log,
+            "atoll:plugin/ui": super::bindings::atoll::plugin::ui,
+            "atoll:plugin/storage": super::bindings::atoll::plugin::storage,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/decorations": super::bindings::atoll::plugin::decorations,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/vcs": super::bindings::atoll::plugin::vcs,
+            "atoll:plugin/build": super::bindings::atoll::plugin::build,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
+            "atoll:plugin/events": super::bindings::atoll::plugin::events,
+            "atoll:plugin/tasks": super::bindings::atoll::plugin::tasks,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
+            "atoll:plugin/net": super::bindings::atoll::plugin::net,
+            "atoll:plugin/secrets": super::bindings::atoll::plugin::secrets,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
+            "atoll:plugin/process": super::bindings::atoll::plugin::process,
+            "atoll:plugin/output": super::bindings::atoll::plugin::output,
+            "atoll:plugin/auth": super::bindings::atoll::plugin::auth,
+            "atoll:plugin/command-runner": super::bindings::atoll::plugin::command_runner,
+            "atoll:plugin/language-servers": super::bindings::atoll::plugin::language_servers,
+            "atoll:plugin/ipc": super::bindings::atoll::plugin::ipc,
+            "atoll:plugin/fs": super::bindings::atoll::plugin::fs,
+            "atoll:plugin/views": super::bindings::atoll::plugin::views,
+            "atoll:plugin/settings": super::bindings::atoll::plugin::settings,
+            "atoll:plugin/database": super::bindings::atoll::plugin::database,
+            "atoll:plugin/mcp": super::bindings::atoll::plugin::mcp,
+            "atoll:plugin/extensions": super::bindings::atoll::plugin::extensions,
         },
     });
 }
@@ -200,40 +200,40 @@ pub(crate) mod views_bindings {
         path: "../../wit",
         imports: { default: trappable },
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/log": super::bindings::openidea::plugin::log,
-            "openidea:plugin/ui": super::bindings::openidea::plugin::ui,
-            "openidea:plugin/storage": super::bindings::openidea::plugin::storage,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/decorations": super::bindings::openidea::plugin::decorations,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/vcs": super::bindings::openidea::plugin::vcs,
-            "openidea:plugin/build": super::bindings::openidea::plugin::build,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
-            "openidea:plugin/events": super::bindings::openidea::plugin::events,
-            "openidea:plugin/tasks": super::bindings::openidea::plugin::tasks,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
-            "openidea:plugin/net": super::bindings::openidea::plugin::net,
-            "openidea:plugin/secrets": super::bindings::openidea::plugin::secrets,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
-            "openidea:plugin/process": super::bindings::openidea::plugin::process,
-            "openidea:plugin/output": super::bindings::openidea::plugin::output,
-            "openidea:plugin/auth": super::bindings::openidea::plugin::auth,
-            "openidea:plugin/command-runner": super::bindings::openidea::plugin::command_runner,
-            "openidea:plugin/language-servers": super::bindings::openidea::plugin::language_servers,
-            "openidea:plugin/ipc": super::bindings::openidea::plugin::ipc,
-            "openidea:plugin/fs": super::bindings::openidea::plugin::fs,
-            "openidea:plugin/views": super::bindings::openidea::plugin::views,
-            "openidea:plugin/settings": super::bindings::openidea::plugin::settings,
-            "openidea:plugin/database": super::bindings::openidea::plugin::database,
-            "openidea:plugin/mcp": super::bindings::openidea::plugin::mcp,
-            "openidea:plugin/extensions": super::bindings::openidea::plugin::extensions,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/log": super::bindings::atoll::plugin::log,
+            "atoll:plugin/ui": super::bindings::atoll::plugin::ui,
+            "atoll:plugin/storage": super::bindings::atoll::plugin::storage,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/decorations": super::bindings::atoll::plugin::decorations,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/vcs": super::bindings::atoll::plugin::vcs,
+            "atoll:plugin/build": super::bindings::atoll::plugin::build,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
+            "atoll:plugin/events": super::bindings::atoll::plugin::events,
+            "atoll:plugin/tasks": super::bindings::atoll::plugin::tasks,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
+            "atoll:plugin/net": super::bindings::atoll::plugin::net,
+            "atoll:plugin/secrets": super::bindings::atoll::plugin::secrets,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
+            "atoll:plugin/process": super::bindings::atoll::plugin::process,
+            "atoll:plugin/output": super::bindings::atoll::plugin::output,
+            "atoll:plugin/auth": super::bindings::atoll::plugin::auth,
+            "atoll:plugin/command-runner": super::bindings::atoll::plugin::command_runner,
+            "atoll:plugin/language-servers": super::bindings::atoll::plugin::language_servers,
+            "atoll:plugin/ipc": super::bindings::atoll::plugin::ipc,
+            "atoll:plugin/fs": super::bindings::atoll::plugin::fs,
+            "atoll:plugin/views": super::bindings::atoll::plugin::views,
+            "atoll:plugin/settings": super::bindings::atoll::plugin::settings,
+            "atoll:plugin/database": super::bindings::atoll::plugin::database,
+            "atoll:plugin/mcp": super::bindings::atoll::plugin::mcp,
+            "atoll:plugin/extensions": super::bindings::atoll::plugin::extensions,
         },
     });
 }
 
-use bindings::openidea::plugin::{
+use bindings::atoll::plugin::{
     build, commit, detail_types, diagnostics, editor, events, fs, invocation, ipc, log, net, process, secrets,
     settings, storage, tasks, types as wit, ui, vcs, views, workspace,
 };
@@ -1627,7 +1627,7 @@ pub(crate) fn commit_draft_to_wit(d: crate::types::CommitDraft) -> commit::Commi
 impl events::Host for StoreData {
     fn subscribe(&mut self, kind: String) -> Fallible<()> {
         let Some(kind) = EventKind::parse(&kind) else {
-            return Ok(Err(wit::Error::Invalid(format!("no event kind {kind:?} in this OpenIDEA"))));
+            return Ok(Err(wit::Error::Invalid(format!("no event kind {kind:?} in this Atoll"))));
         };
         if matches!(
             kind,
@@ -1683,7 +1683,7 @@ impl events::Host for StoreData {
     fn subscribe_paths_with_options(
         &mut self,
         kind: String,
-        options: bindings::openidea::plugin::events::SubscriptionOptions,
+        options: bindings::atoll::plugin::events::SubscriptionOptions,
     ) -> Fallible<()> {
         if let Err(e) = self.require(Capability::Events) {
             return Ok(Err(e));
@@ -2480,7 +2480,7 @@ impl StoreData {
     }
 }
 
-impl views_bindings::openidea::plugin::view_types::Host for StoreData {}
+impl views_bindings::atoll::plugin::view_types::Host for StoreData {}
 
 fn file_kind(t: std::fs::FileType) -> workspace::FileKind {
     if t.is_file() {
@@ -2630,7 +2630,7 @@ const MAX_VIEW_MESSAGE: usize = 8 << 20;
 pub(crate) mod indexing_bindings {
     wasmtime::component::bindgen!({
         world: "indexing", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
@@ -2639,10 +2639,10 @@ pub(crate) mod details_bindings {
     wasmtime::component::bindgen!({
         world: "details", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
         },
     });
 }
@@ -2652,11 +2652,11 @@ pub(crate) mod commit_checks_bindings {
     wasmtime::component::bindgen!({
         world: "commit-checks", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
-            "openidea:plugin/commit": super::bindings::openidea::plugin::commit,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
+            "atoll:plugin/commit": super::bindings::atoll::plugin::commit,
         },
     });
 }
@@ -2664,28 +2664,28 @@ pub(crate) mod commit_checks_bindings {
 pub(crate) mod semantic_bindings {
     wasmtime::component::bindgen!({
         world: "semantic-tokens", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
 pub(crate) mod hover_bindings {
     wasmtime::component::bindgen!({
         world: "hover", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
 pub(crate) mod inlay_bindings {
     wasmtime::component::bindgen!({
         world: "inlay-hints", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
 pub(crate) mod syntax_decoration_bindings {
     wasmtime::component::bindgen!({
         world: "syntax-decorations", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
@@ -2693,10 +2693,10 @@ pub(crate) mod endpoints_bindings {
     wasmtime::component::bindgen!({
         world: "endpoints", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
         },
     });
 }
@@ -2705,10 +2705,10 @@ pub(crate) mod search_bindings {
     wasmtime::component::bindgen!({
         world: "search", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/workspace": super::bindings::openidea::plugin::workspace,
-            "openidea:plugin/editor": super::bindings::openidea::plugin::editor,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/workspace": super::bindings::atoll::plugin::workspace,
+            "atoll:plugin/editor": super::bindings::atoll::plugin::editor,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
         },
     });
 }
@@ -2717,7 +2717,7 @@ pub(crate) mod search_bindings {
 pub(crate) mod file_actions_bindings {
     wasmtime::component::bindgen!({
         world: "file-actions-provider", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
@@ -2735,14 +2735,14 @@ fn validate_ui_path(path: &str) -> Result<(), wit::Error> {
     Ok(())
 }
 
-impl From<bindings::openidea::plugin::views::ContentAction> for crate::ContentAction {
-    fn from(v: bindings::openidea::plugin::views::ContentAction) -> Self {
+impl From<bindings::atoll::plugin::views::ContentAction> for crate::ContentAction {
+    fn from(v: bindings::atoll::plugin::views::ContentAction) -> Self {
         Self { id: v.id, label: v.label, icon: v.icon, primary: v.primary, save: v.save }
     }
 }
 
-impl From<bindings::openidea::plugin::views::ContentTab> for crate::ContentTab {
-    fn from(v: bindings::openidea::plugin::views::ContentTab) -> Self {
+impl From<bindings::atoll::plugin::views::ContentTab> for crate::ContentTab {
+    fn from(v: bindings::atoll::plugin::views::ContentTab) -> Self {
         Self {
             key: v.key,
             title: v.title,
@@ -2755,20 +2755,20 @@ impl From<bindings::openidea::plugin::views::ContentTab> for crate::ContentTab {
     }
 }
 
-impl From<bindings::openidea::plugin::views::ContentDiff> for crate::ContentDiff {
-    fn from(v: bindings::openidea::plugin::views::ContentDiff) -> Self {
+impl From<bindings::atoll::plugin::views::ContentDiff> for crate::ContentDiff {
+    fn from(v: bindings::atoll::plugin::views::ContentDiff) -> Self {
         Self { left: v.left, right: v.right, left_label: v.left_label, right_label: v.right_label, title: v.title }
     }
 }
 
-impl From<bindings::openidea::plugin::views::FileDiff> for crate::FileDiff {
-    fn from(v: bindings::openidea::plugin::views::FileDiff) -> Self {
+impl From<bindings::atoll::plugin::views::FileDiff> for crate::FileDiff {
+    fn from(v: bindings::atoll::plugin::views::FileDiff) -> Self {
         Self { left: v.left, right: v.right, left_label: v.left_label, right_label: v.right_label, title: v.title }
     }
 }
 
-impl From<bindings::openidea::plugin::views::ContentTabReply> for crate::ContentTabReply {
-    fn from(v: bindings::openidea::plugin::views::ContentTabReply) -> Self {
+impl From<bindings::atoll::plugin::views::ContentTabReply> for crate::ContentTabReply {
+    fn from(v: bindings::atoll::plugin::views::ContentTabReply) -> Self {
         Self {
             content: v.content,
             saved: v.saved,
@@ -2798,11 +2798,11 @@ impl StoreData {
     }
 }
 
-impl bindings::openidea::plugin::run_targets::Host for StoreData {
+impl bindings::atoll::plugin::run_targets::Host for StoreData {
     fn register(
         &mut self,
         project: Resource<ProjectRes>,
-        target: bindings::openidea::plugin::run_targets::RunTarget,
+        target: bindings::atoll::plugin::run_targets::RunTarget,
     ) -> Fallible<()> {
         self.register_plugin_run_target(
             project,
@@ -2828,7 +2828,7 @@ impl bindings::openidea::plugin::run_targets::Host for StoreData {
     fn register_with_overrides(
         &mut self,
         project: Resource<ProjectRes>,
-        target: bindings::openidea::plugin::run_targets::RunTargetWithOverrides,
+        target: bindings::atoll::plugin::run_targets::RunTargetWithOverrides,
     ) -> Fallible<()> {
         self.register_plugin_run_target(
             project,
@@ -2858,22 +2858,18 @@ impl bindings::openidea::plugin::run_targets::Host for StoreData {
     }
 }
 
-impl bindings::openidea::plugin::run::Host for StoreData {
+impl bindings::atoll::plugin::run::Host for StoreData {
     fn start(&mut self, config: String, args: Vec<String>, debug: bool) -> Fallible<String> {
-        self.start_with_options(
-            config,
-            args,
-            bindings::openidea::plugin::run::StartOptions { debug, output_mode: None },
-        )
+        self.start_with_options(config, args, bindings::atoll::plugin::run::StartOptions { debug, output_mode: None })
     }
 
     fn start_with_options(
         &mut self,
         config: String,
         args: Vec<String>,
-        options: bindings::openidea::plugin::run::StartOptions,
+        options: bindings::atoll::plugin::run::StartOptions,
     ) -> Fallible<String> {
-        use bindings::openidea::plugin::run::OutputMode as WitOutputMode;
+        use bindings::atoll::plugin::run::OutputMode as WitOutputMode;
         if let Err(e) = self.require_window() {
             return Ok(Err(e));
         }
@@ -2905,20 +2901,20 @@ pub(crate) mod run_configurations_bindings {
 }
 pub(crate) mod launch_configurations_bindings {
     wasmtime::component::bindgen!({ world: "launch-configurations-provider", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 pub(crate) mod execution_configurations_bindings {
     wasmtime::component::bindgen!({ world: "execution-configurations-provider", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/run": super::bindings::openidea::plugin::run,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/run": super::bindings::atoll::plugin::run,
         },
     });
 }
 pub(crate) mod test_results_bindings {
     wasmtime::component::bindgen!({ world: "test-results-provider", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
@@ -2941,8 +2937,8 @@ pub(crate) mod diagnostics_bindings {
     wasmtime::component::bindgen!({
         world: "editor-diagnostics", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/diagnostics": super::bindings::openidea::plugin::diagnostics,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/diagnostics": super::bindings::atoll::plugin::diagnostics,
         },
     });
 }
@@ -3021,7 +3017,7 @@ impl ipc::HostConnection for StoreData {
     }
 }
 
-impl bindings::openidea::plugin::command_runner::Host for StoreData {
+impl bindings::atoll::plugin::command_runner::Host for StoreData {
     fn execute(&mut self, id: String, arg: Option<String>) -> Fallible<Option<String>> {
         if let Err(e) = self.require_window() {
             return Ok(Err(e));
@@ -3052,7 +3048,7 @@ impl Drop for LoopbackRes {
         self.host.close_loopback(self.id);
     }
 }
-impl bindings::openidea::plugin::auth::Host for StoreData {
+impl bindings::atoll::plugin::auth::Host for StoreData {
     fn begin_loopback(&mut self, path: String) -> Fallible<Resource<LoopbackRes>> {
         if let Err(e) = self.require_window() {
             return Ok(Err(e));
@@ -3063,7 +3059,7 @@ impl bindings::openidea::plugin::auth::Host for StoreData {
         }
     }
 }
-impl bindings::openidea::plugin::auth::HostLoopback for StoreData {
+impl bindings::atoll::plugin::auth::HostLoopback for StoreData {
     fn redirect_uri(&mut self, this: Resource<LoopbackRes>) -> wasmtime::Result<String> {
         Ok(self.table.get(&this)?.uri.clone())
     }
@@ -3085,7 +3081,7 @@ impl bindings::openidea::plugin::auth::HostLoopback for StoreData {
     }
 }
 
-impl bindings::openidea::plugin::output::Host for StoreData {
+impl bindings::atoll::plugin::output::Host for StoreData {
     fn append(&mut self, channel: String, text: String) -> Fallible<()> {
         Ok(self.host.output_write(&channel, Some(&text)).map_err(to_wit))
     }
@@ -3137,12 +3133,12 @@ impl StoreData {
     }
 }
 
-impl bindings::openidea::plugin::decorations::Host for StoreData {
+impl bindings::atoll::plugin::decorations::Host for StoreData {
     fn set(
         &mut self,
         path: String,
         set_id: String,
-        items: Vec<bindings::openidea::plugin::decorations::Decoration>,
+        items: Vec<bindings::atoll::plugin::decorations::Decoration>,
     ) -> Fallible<()> {
         let items = items
             .into_iter()
@@ -3161,7 +3157,7 @@ impl bindings::openidea::plugin::decorations::Host for StoreData {
         &mut self,
         path: String,
         set_id: String,
-        items: Vec<bindings::openidea::plugin::decorations::MarkdownDecoration>,
+        items: Vec<bindings::atoll::plugin::decorations::MarkdownDecoration>,
     ) -> Fallible<()> {
         let items = items
             .into_iter()
@@ -3180,7 +3176,7 @@ impl bindings::openidea::plugin::decorations::Host for StoreData {
         &mut self,
         path: String,
         set_id: String,
-        items: Vec<bindings::openidea::plugin::decorations::StyledDecoration>,
+        items: Vec<bindings::atoll::plugin::decorations::StyledDecoration>,
     ) -> Fallible<()> {
         let items = items
             .into_iter()
@@ -3207,7 +3203,7 @@ impl bindings::openidea::plugin::decorations::Host for StoreData {
         &mut self,
         path: String,
         set_id: String,
-        item: bindings::openidea::plugin::decorations::FileDecoration,
+        item: bindings::atoll::plugin::decorations::FileDecoration,
     ) -> Fallible<()> {
         if let Err(e) = self.require(Capability::ProjectRead) {
             return Ok(Err(e));
@@ -3279,21 +3275,21 @@ impl bindings::openidea::plugin::decorations::Host for StoreData {
 
 pub(crate) mod language_features_bindings {
     wasmtime::component::bindgen!({ world: "editor-language-features", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 pub(crate) mod injections_bindings {
     wasmtime::component::bindgen!({ world: "language-injections", path: "../../wit",
-        with: { "openidea:plugin/types": super::bindings::openidea::plugin::types },
+        with: { "atoll:plugin/types": super::bindings::atoll::plugin::types },
     });
 }
 
-impl bindings::openidea::plugin::database::Host for StoreData {
+impl bindings::atoll::plugin::database::Host for StoreData {
     fn describe_table(
         &mut self,
         project: Resource<ProjectRes>,
-        table: bindings::openidea::plugin::database::TableRef,
-    ) -> Fallible<bindings::openidea::plugin::database::TableSchema> {
+        table: bindings::atoll::plugin::database::TableRef,
+    ) -> Fallible<bindings::atoll::plugin::database::TableSchema> {
         if let Err(e) = self.require(Capability::DatabaseSchema) {
             return Ok(Err(e));
         }
@@ -3309,7 +3305,7 @@ impl bindings::openidea::plugin::database::Host for StoreData {
         if result.is_err() {
             self.grant_io_error_grace();
         }
-        use bindings::openidea::plugin::database as db;
+        use bindings::atoll::plugin::database as db;
         Ok(result
             .map(|s| db::TableSchema {
                 comment: s.comment,
@@ -3346,7 +3342,7 @@ impl bindings::openidea::plugin::database::Host for StoreData {
     fn upsert_source(
         &mut self,
         project: Resource<ProjectRes>,
-        source: bindings::openidea::plugin::database::DataSource,
+        source: bindings::atoll::plugin::database::DataSource,
     ) -> Fallible<()> {
         if let Err(e) = self.require(Capability::DatabaseSources) {
             return Ok(Err(e));
@@ -3443,7 +3439,7 @@ impl StoreData {
     }
 }
 
-impl bindings::openidea::plugin::language_servers::Host for StoreData {
+impl bindings::atoll::plugin::language_servers::Host for StoreData {
     fn request(
         &mut self,
         project: Resource<ProjectRes>,
@@ -3464,26 +3460,26 @@ impl bindings::openidea::plugin::language_servers::Host for StoreData {
     }
 }
 
-impl bindings::openidea::plugin::extensions::Host for StoreData {
-    fn contributions(&mut self, point: String) -> Fallible<Vec<bindings::openidea::plugin::extensions::Contribution>> {
+impl bindings::atoll::plugin::extensions::Host for StoreData {
+    fn contributions(&mut self, point: String) -> Fallible<Vec<bindings::atoll::plugin::extensions::Contribution>> {
         Ok(self
             .host
             .extension_contributions(&clip(point, 128))
             .map(|list| {
                 list.into_iter()
-                    .map(|(plugin, data)| bindings::openidea::plugin::extensions::Contribution { plugin, data })
+                    .map(|(plugin, data)| bindings::atoll::plugin::extensions::Contribution { plugin, data })
                     .collect()
             })
             .map_err(to_wit))
     }
 }
-impl bindings::openidea::plugin::mcp::Host for StoreData {
+impl bindings::atoll::plugin::mcp::Host for StoreData {
     fn stdio_command(&mut self) -> wasmtime::Result<Option<Vec<String>>> {
         Ok(self.client().and_then(|client| self.host.mcp_stdio_command(client)))
     }
 }
 
-impl bindings::openidea::plugin::agents::Host for StoreData {
+impl bindings::atoll::plugin::agents::Host for StoreData {
     fn fork_session(&mut self, agent: String, session_id: String, cwd: String) -> Fallible<String> {
         if let Err(e) = self.require(Capability::Agents) {
             return Ok(Err(e));
@@ -3499,8 +3495,8 @@ impl bindings::openidea::plugin::agents::Host for StoreData {
 pub(crate) mod mcp_bindings {
     wasmtime::component::bindgen!({ world: "mcp-tools", path: "../../wit",
         with: {
-            "openidea:plugin/types": super::bindings::openidea::plugin::types,
-            "openidea:plugin/invocation": super::bindings::openidea::plugin::invocation,
+            "atoll:plugin/types": super::bindings::atoll::plugin::types,
+            "atoll:plugin/invocation": super::bindings::atoll::plugin::invocation,
         },
     });
 }

@@ -99,7 +99,10 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with: { components: "clippy, rustfmt" }
+        # Pin to rust-toolchain.toml's channel: without this the action installs `stable`,
+        # but cargo in this repo resolves to the rust-toolchain.toml toolchain, so targets
+        # and components would land on the wrong toolchain.
+        with: { toolchain: "1.100.1", components: "clippy, rustfmt" }
       # Self-hosted runners keep persistent local Cargo caches; GitHub-hosted runners use Actions cache
       # (only main saves it because saving takes minutes on Windows; PRs restore main's).
       # A failing test run on main still saves it, so the next PR doesn't compile from scratch.
@@ -221,7 +224,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with: { targets: x86_64-unknown-linux-musl }
+        with: { toolchain: "1.100.1", targets: x86_64-unknown-linux-musl }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: runner.environment != 'self-hosted'
         with: { key: server-musl }
@@ -250,7 +253,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with: { targets: wasm32-wasip2, components: "clippy, rustfmt" }
+        with: { toolchain: "1.100.1", targets: wasm32-wasip2, components: "clippy, rustfmt" }
       - if: runner.environment != 'self-hosted'
         shell: bash
         run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target-plugins" >> "$GITHUB_ENV"
@@ -275,7 +278,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in sdk/rust/openidea-plugin plugins/official/*/ crates/ide-plugin/tests/fixtures/*/; do
+          for dir in sdk/rust/atoll-plugin plugins/official/*/ crates/ide-plugin/tests/fixtures/*/; do
             [ -f "$dir/Cargo.toml" ] || continue
             echo "::group::$dir"
             cargo fmt --check --manifest-path "$dir/Cargo.toml"
@@ -315,6 +318,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with: { toolchain: "1.100.1" }
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with: { tool: cargo-deny }
       - run: cargo deny check

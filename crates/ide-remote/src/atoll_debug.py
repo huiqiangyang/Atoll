@@ -1,4 +1,4 @@
-"""Debugs a run configuration on an OpenIDEA run target: in a Docker or Compose container, or on an SSH host.
+"""Debugs a run configuration on an Atoll run target: in a Docker or Compose container, or on an SSH host.
 
     atoll_debug.py PORT PROJECT_FOLDER (SCRIPT | -m MODULE | -c CODE) [ARGS...]
 
@@ -29,7 +29,7 @@ def main():
             import debugpy
         except ImportError:
             sys.exit(
-                "debugpy is not installed for %s. Install OpenIDEA's copy (Settings > Tools) "
+                "debugpy is not installed for %s. Install Atoll's copy (Settings > Tools) "
                 "or install debugpy for this interpreter." % sys.executable
             )
     try:

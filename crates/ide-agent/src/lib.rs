@@ -1341,9 +1341,9 @@ impl AgentManager {
             .find(|p| p.id == id)
             .ok_or_else(|| IdeError::not_found(format!("unknown agent '{id}'")))?;
         let terminal_args = self.shared.terminal_auth_args.read().get(id).cloned();
-        let launch = spec.login_launch(&self.shared.paths.project_root, terminal_args.as_deref()).ok_or_else(|| {
-            IdeError::unavailable(format!("{} cannot be signed in directly from Atoll", spec.name))
-        })?;
+        let launch = spec
+            .login_launch(&self.shared.paths.project_root, terminal_args.as_deref())
+            .ok_or_else(|| IdeError::unavailable(format!("{} cannot be signed in directly from Atoll", spec.name)))?;
         self.shared.paths.catalogs.clear_failed_cooldown(&self.shared, id);
         Ok(launch)
     }

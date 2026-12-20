@@ -1,7 +1,7 @@
 id = "test.ext-owner"
 name = "Extension point owner"
 version = "0.1.0"
-engines.openidea = "^1.5"
+engines.atoll = "^1.5"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*", "on-event:extensions-changed"]
 

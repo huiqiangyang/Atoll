@@ -1,7 +1,7 @@
 id = "watch-paths"
 name = "Watched paths test"
 version = "0.1.0"
-engines.openidea = "^1.18"
+engines.atoll = "^1.18"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*", "on-event:watched-files-changed"]
 

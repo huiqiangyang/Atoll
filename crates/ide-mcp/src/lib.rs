@@ -210,10 +210,7 @@ mod tests {
         assert_eq!(stdio_request(&args(&["atoll"])), None);
         assert_eq!(stdio_request(&args(&["atoll", "/some/project"])), None);
         assert_eq!(stdio_request(&args(&["atoll", "--mcp-stdio"])), Some(None));
-        assert_eq!(
-            stdio_request(&args(&["atoll", "--mcp-stdio", "--project", "/p"])),
-            Some(Some(PathBuf::from("/p")))
-        );
+        assert_eq!(stdio_request(&args(&["atoll", "--mcp-stdio", "--project", "/p"])), Some(Some(PathBuf::from("/p"))));
         assert_eq!(stdio_request(&args(&["atoll", "--project=/q", "--mcp-stdio"])), Some(Some(PathBuf::from("/q"))));
     }
 }

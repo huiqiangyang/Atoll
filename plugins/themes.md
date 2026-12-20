@@ -17,7 +17,7 @@ my-theme/
    └─ my-theme.scheme.json        # editor colours, optional (IntelliJ: .icls)
 ```
 
-The quickest way to start is `openidea-plugin new --template theme`, or a copy of
+The quickest way to start is `atoll-plugin new --template theme`, or a copy of
 [`plugins/official/harbor-night`](official/harbor-night).
 It contains *Harbor Night*, a complete example dark theme that sets every
 themeable token. The rest of this page covers the file format, the token
@@ -111,7 +111,7 @@ these tokens inherits its corresponding base tooltip tokens, including in light 
 
 There is no build step. The package *is* the folder.
 
-1. Run `openidea-plugin new --template theme` (or copy
+1. Run `atoll-plugin new --template theme` (or copy
    `plugins/official/harbor-night`) and rename `id`, `name` and the theme files.
 2. Edit the colours. Keep `kind` truthful (`light` for light backgrounds).
 3. **Install:** *Settings › Plugins › ⚙ › Install Plugin from Disk…* (or the

@@ -1,6 +1,6 @@
-use openidea_plugin::host::{self, Project};
-use openidea_plugin::providers::{Document, Providers};
-use openidea_plugin::{Error, Invocation, Location, Plugin, Position, register_plugin};
+use atoll_plugin::host::{self, Project};
+use atoll_plugin::providers::{Document, Providers};
+use atoll_plugin::{Error, Invocation, Location, Plugin, Position, register_plugin};
 
 #[derive(Default)]
 struct Fixture {

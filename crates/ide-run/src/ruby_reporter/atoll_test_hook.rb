@@ -1,10 +1,10 @@
-# Written by OpenIDEA for test runs. Loaded first in every Ruby the run starts
+# Written by Atoll for test runs. Loaded first in every Ruby the run starts
 # (RUBYLIB=<this directory>, RUBYOPT=-ratoll_test_hook).
 #
 # Registers the test reporter once a test framework is loaded. Minitest 5 would find a plugin on
 # its own, Minitest 6 does not load plugins any more, so both are registered the same way.
 if ENV["ATOLL_TEST_REPORT"]
-  module OpenIdeaTestHook
+  module AtollTestHook
     @registered = false
 
     def self.register
@@ -22,11 +22,11 @@ if ENV["ATOLL_TEST_REPORT"]
     module Watch
       def require(path)
         result = super
-        OpenIdeaTestHook.register
+        AtollTestHook.register
         result
       end
     end
   end
 
-  Kernel.prepend(OpenIdeaTestHook::Watch)
+  Kernel.prepend(AtollTestHook::Watch)
 end

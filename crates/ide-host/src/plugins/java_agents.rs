@@ -4,7 +4,7 @@
 //!
 //! ```toml
 //! [[contributes.javaAgents]]
-//! path = "agent/openidea-spring-agent.jar"   # inside the package
+//! path = "agent/atoll-spring-agent.jar"   # inside the package
 //! args = "optional-arguments"                # optional
 //! vmOptions = ["-XX:+AllowEnhancedClassRedefinition"]  # optional, API 1.14
 //! jdk = "jetbrains"                          # optional: only those VM options on JBR
@@ -262,8 +262,7 @@ impl JavaAgentSource for PluginJavaAgents {
 mod tests {
     use super::*;
 
-    const MANIFEST: &str =
-        "id = \"acme.spring\"\nname = \"Spring\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.10\"\n";
+    const MANIFEST: &str = "id = \"acme.spring\"\nname = \"Spring\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.10\"\n";
     const MANIFEST_14: &str =
         "id = \"acme.spring\"\nname = \"Spring\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.14\"\n";
 

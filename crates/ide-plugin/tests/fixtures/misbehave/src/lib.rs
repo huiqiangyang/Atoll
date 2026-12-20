@@ -5,10 +5,10 @@ wit_bindgen::generate!({
     inline: "
         package fixture:misbehave;
         world misbehave {
-            include openidea:plugin/plugin-syntax@1.20.0;
-            export openidea:plugin/providers@1.20.0;
-            export openidea:plugin/file-actions@1.20.0;
-            export openidea:plugin/syntax-decorations-provider@1.20.0;
+            include atoll:plugin/plugin-syntax@1.20.0;
+            export atoll:plugin/providers@1.20.0;
+            export atoll:plugin/file-actions@1.20.0;
+            export atoll:plugin/syntax-decorations-provider@1.20.0;
         }
     ",
     path: "../../../../../wit",
@@ -16,12 +16,12 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-use exports::openidea::plugin::providers::{
+use exports::atoll::plugin::providers::{
     self, CodeAction, CompletionItem, Document, FileEdit, InlineSuggestion, LineMarker,
 };
-use exports::openidea::plugin::syntax_provider::{self, Fold, Symbol, Token};
-use exports::openidea::plugin::{commands, event_handler, lifecycle};
-use openidea::plugin::{invocation::Invocation, process, types};
+use exports::atoll::plugin::syntax_provider::{self, Fold, Symbol, Token};
+use exports::atoll::plugin::{commands, event_handler, lifecycle};
+use atoll::plugin::{invocation::Invocation, process, types};
 
 struct Misbehave;
 
@@ -76,11 +76,11 @@ impl commands::Guest for Misbehave {
             }
             "root" => ctx.project().map(|p| p.root()).transpose(),
             // The `fs.read` grants: the text of `arg`, or the refusal naming what it needs.
-            "fsread" => openidea::plugin::fs::read_file(&arg.unwrap_or_default()).map(Some),
+            "fsread" => atoll::plugin::fs::read_file(&arg.unwrap_or_default()).map(Some),
             // The `fs.read-dir` listing: "name kind" lines.
             "read-dir" => {
-                use openidea::plugin::workspace::FileKind;
-                let entries = openidea::plugin::fs::read_dir(&arg.unwrap_or_default())?;
+                use atoll::plugin::workspace::FileKind;
+                let entries = atoll::plugin::fs::read_dir(&arg.unwrap_or_default())?;
                 let lines: Vec<String> = entries
                     .iter()
                     .map(|e| {
@@ -97,7 +97,7 @@ impl commands::Guest for Misbehave {
             }
             // The `fs.write` grant: replaces the file at `arg`.
             "fswrite" => {
-                openidea::plugin::fs::write_file(&arg.unwrap_or_default(), "written by the plugin\n").map(|()| None)
+                atoll::plugin::fs::write_file(&arg.unwrap_or_default(), "written by the plugin\n").map(|()| None)
             }
             // The `project.write` grant: writes `arg` inside the project.
             "projwrite" => {
@@ -125,7 +125,7 @@ impl commands::Guest for Misbehave {
                     args: vec![
                         "hash-object".into(),
                         "--stdin".into(),
-                        format!("--path={}", arg.unwrap_or_else(|| "openidea-process-2027".into())),
+                        format!("--path={}", arg.unwrap_or_else(|| "atoll-process-2027".into())),
                     ],
                     env: Vec::new(),
                 };
@@ -152,15 +152,15 @@ impl commands::Guest for Misbehave {
                 let env = if id.starts_with("envdeny") {
                     vec![(arg.unwrap_or_else(|| "PATH".into()), "replacement".into())]
                 } else {
-                    vec![("OPENIDEA_PROCESS_TEST_VALUE".into(), "added by the plugin".into())]
+                    vec![("ATOLL_PROCESS_TEST_VALUE".into(), "added by the plugin".into())]
                 };
                 let cmd = process::Command {
                     program: "git".into(),
                     args: vec![
-                        "--config-env=openidea.test=OPENIDEA_PROCESS_TEST_VALUE".into(),
+                        "--config-env=atoll.test=ATOLL_PROCESS_TEST_VALUE".into(),
                         "config".into(),
                         "--get".into(),
-                        "openidea.test".into(),
+                        "atoll.test".into(),
                     ],
                     env,
                 };
@@ -174,7 +174,7 @@ impl commands::Guest for Misbehave {
             // A task that keeps reporting is still working: the call may run
             // past the background budget it began with.
             "patient" => {
-                let task = openidea::plugin::tasks::begin("waiting", false);
+                let task = atoll::plugin::tasks::begin("waiting", false);
                 let cmd = process::Command {
                     program: "git".into(),
                     args: vec!["hash-object".into(), "--stdin".into()],
@@ -218,15 +218,15 @@ impl commands::Guest for Misbehave {
                 let agent = parts.next().unwrap_or_default();
                 let session_id = parts.next().unwrap_or_default();
                 let cwd = parts.next().unwrap_or_default();
-                openidea::plugin::agents::fork_session(agent, session_id, cwd).map(Some)
+                atoll::plugin::agents::fork_session(agent, session_id, cwd).map(Some)
             }
             // The user gave up: not the plugin failing.
             "cancel" => Err(types::Error::Cancelled),
             // Event kinds are names: one this IDE doesn't know is refused.
-            "subscribe" => openidea::plugin::events::subscribe(&arg.unwrap_or_default()).map(|()| None),
+            "subscribe" => atoll::plugin::events::subscribe(&arg.unwrap_or_default()).map(|()| None),
             // Tagged problems from another tool on the line 0 of `arg`.
             "diagnose" => {
-                use openidea::plugin::diagnostics::{self, Diagnostic, Severity};
+                use atoll::plugin::diagnostics::{self, Diagnostic, Severity};
                 let start = types::Position { line: 0, character: 0 };
                 let d = Diagnostic {
                     range: types::Range { start, end: start },
@@ -245,7 +245,7 @@ impl commands::Guest for Misbehave {
 }
 
 impl event_handler::Guest for Misbehave {
-    fn handle(_events: Vec<openidea::plugin::events::Event>, _ctx: &Invocation) {}
+    fn handle(_events: Vec<atoll::plugin::events::Event>, _ctx: &Invocation) {}
 }
 
 /// Edit-path budgets: the text says how to behave. `sleep:<ms>` busy-waits
@@ -282,7 +282,7 @@ impl syntax_provider::Guest for Misbehave {
 }
 
 fn action_answer(kind: &str) -> Result<String, types::Error> {
-    use openidea::plugin::{ui, views};
+    use atoll::plugin::{ui, views};
     let items = vec![
         ui::PickItem { key: "a".into(), label: "Alpha".into(), description: None },
         ui::PickItem { key: "b".into(), label: "Beta".into(), description: None },
@@ -307,7 +307,7 @@ fn action_answer(kind: &str) -> Result<String, types::Error> {
         }
         "pick-directory" => ui::pick_directory("Not allowed", None)?,
         "open-project" => {
-            openidea::plugin::workspace::open_project("/not-allowed", false)?;
+            atoll::plugin::workspace::open_project("/not-allowed", false)?;
             None
         }
         _ => return Err(types::Error::Invalid("unknown prompt".into())),
@@ -429,12 +429,12 @@ impl providers::Guest for Misbehave {
 
 /// `files`: one action that creates, renames and deletes files, then opens
 /// one, and one listed with `data` only, whose file `resolve` creates.
-impl exports::openidea::plugin::file_actions::Guest for Misbehave {
+impl exports::atoll::plugin::file_actions::Guest for Misbehave {
     fn code_actions(
-        doc: exports::openidea::plugin::file_actions::Document,
+        doc: exports::atoll::plugin::file_actions::Document,
         _selection: types::Range,
-    ) -> Vec<exports::openidea::plugin::file_actions::FileAction> {
-        use exports::openidea::plugin::file_actions::{CreateFile, DeleteFile, FileAction, FileOperation, RenameFile};
+    ) -> Vec<exports::atoll::plugin::file_actions::FileAction> {
+        use exports::atoll::plugin::file_actions::{CreateFile, DeleteFile, FileAction, FileOperation, RenameFile};
         if doc.text == "prompt-files" {
             return vec![FileAction {
                 title: "Create a service".into(),
@@ -484,15 +484,15 @@ impl exports::openidea::plugin::file_actions::Guest for Misbehave {
     }
 
     fn resolve(
-        doc: exports::openidea::plugin::file_actions::Document,
-        action: exports::openidea::plugin::file_actions::FileAction,
-    ) -> Result<exports::openidea::plugin::file_actions::FileAction, types::Error> {
-        use exports::openidea::plugin::file_actions::{CreateFile, FileOperation};
+        doc: exports::atoll::plugin::file_actions::Document,
+        action: exports::atoll::plugin::file_actions::FileAction,
+    ) -> Result<exports::atoll::plugin::file_actions::FileAction, types::Error> {
+        use exports::atoll::plugin::file_actions::{CreateFile, FileOperation};
         if doc.text == "prompt-files" {
             let name = action_answer("input")?;
             let dir = doc.path.rsplit_once('/').map_or("", |(dir, _)| dir);
             let path = format!("{dir}/{name}.txt");
-            return Ok(exports::openidea::plugin::file_actions::FileAction {
+            return Ok(exports::atoll::plugin::file_actions::FileAction {
                 operations: vec![FileOperation::Create(CreateFile {
                     path: path.clone(),
                     text: name,
@@ -509,17 +509,17 @@ impl exports::openidea::plugin::file_actions::Guest for Misbehave {
             text: "later".into(),
             overwrite: false,
         })];
-        Ok(exports::openidea::plugin::file_actions::FileAction { operations, data: None, ..action })
+        Ok(exports::atoll::plugin::file_actions::FileAction { operations, data: None, ..action })
     }
 }
 
 /// The first node's name selects the failure: `panic`, `spin`, or `sleep:<ms>`.
 /// A normal name returns no marks, so a well behaved plugin beside this one
 /// still supplies its own.
-impl exports::openidea::plugin::syntax_decorations_provider::Guest for Misbehave {
+impl exports::atoll::plugin::syntax_decorations_provider::Guest for Misbehave {
     fn syntax_decorations(
-        request: exports::openidea::plugin::syntax_decorations_provider::DecorationRequest,
-    ) -> Vec<exports::openidea::plugin::syntax_decorations_provider::SyntaxMark> {
+        request: exports::atoll::plugin::syntax_decorations_provider::DecorationRequest,
+    ) -> Vec<exports::atoll::plugin::syntax_decorations_provider::SyntaxMark> {
         if let Some(name) = request.nodes.first().map(|node| node.name.as_str()) {
             if name == "panic" {
                 panic!("boom");

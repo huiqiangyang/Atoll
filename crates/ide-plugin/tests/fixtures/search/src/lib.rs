@@ -1,5 +1,5 @@
-use openidea_plugin::search::{SearchItem, SearchPage, SearchProvider, SearchTarget};
-use openidea_plugin::{Error, Invocation, Location, Plugin, Position, Range, register_plugin};
+use atoll_plugin::search::{SearchItem, SearchPage, SearchProvider, SearchTarget};
+use atoll_plugin::{Error, Invocation, Location, Plugin, Position, Range, register_plugin};
 
 #[derive(Default)]
 struct Fixture;
@@ -19,7 +19,7 @@ impl SearchProvider for Fixture {
             }
         }
         if query == "prompt" {
-            openidea_plugin::host::input("Search must not prompt", None)?;
+            atoll_plugin::host::input("Search must not prompt", None)?;
         }
         let target = if category == "routes" {
             let project = ctx.project().ok_or("no project")?;
@@ -43,8 +43,8 @@ impl SearchProvider for Fixture {
         })
     }
 }
-impl openidea_plugin::endpoints::EndpointsProvider for Fixture {
-    fn endpoints(&mut self, _: &Invocation) -> Result<Vec<openidea_plugin::endpoints::Endpoint>, Error> {
+impl atoll_plugin::endpoints::EndpointsProvider for Fixture {
+    fn endpoints(&mut self, _: &Invocation) -> Result<Vec<atoll_plugin::endpoints::Endpoint>, Error> {
         Ok(vec![])
     }
 }

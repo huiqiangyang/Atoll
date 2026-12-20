@@ -26,7 +26,7 @@ pub enum PluginSource {
     Installed,
     /// Loaded from `<project>/.atoll/plugins/<dir>/` while that project is open.
     Dev,
-    /// A development plugin linked from any folder (`openidea-plugin link`).
+    /// A development plugin linked from any folder (`atoll-plugin link`).
     Linked,
 }
 

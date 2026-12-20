@@ -445,20 +445,20 @@ function messageText(body: PluginViewBody): string {
 
 function htmlDocument(html: string): string {
   const style = [
-    "--openidea-fg:" + T.fg,
-    "--openidea-fg-strong:" + T.fgStrong,
-    "--openidea-fg-muted:" + T.muted,
-    "--openidea-fg-on-accent:" + T.onAccent,
-    "--openidea-bg:" + T.island,
-    "--openidea-bg-elevated:" + T.elev,
-    "--openidea-bg-input:" + T.island,
-    "--openidea-bg-hover:" + T.hover,
-    "--openidea-bg-selected:" + T.selected,
-    "--openidea-border:" + T.borderStrong,
-    "--openidea-accent:" + T.accent,
-    "--openidea-link:" + T.link,
-    "--openidea-danger:" + T.danger,
-    "--openidea-info:" + T.link,
+    "--atoll-fg:" + T.fg,
+    "--atoll-fg-strong:" + T.fgStrong,
+    "--atoll-fg-muted:" + T.muted,
+    "--atoll-fg-on-accent:" + T.onAccent,
+    "--atoll-bg:" + T.island,
+    "--atoll-bg-elevated:" + T.elev,
+    "--atoll-bg-input:" + T.island,
+    "--atoll-bg-hover:" + T.hover,
+    "--atoll-bg-selected:" + T.selected,
+    "--atoll-border:" + T.borderStrong,
+    "--atoll-accent:" + T.accent,
+    "--atoll-link:" + T.link,
+    "--atoll-danger:" + T.danger,
+    "--atoll-info:" + T.link,
     "font-family:" + T.ui,
     "color:" + T.fg,
     "background:" + T.island,
@@ -499,8 +499,8 @@ function HtmlBody(props: { body: Extract<PluginViewBody, { kind: "html" }> }) {
         style={{ flex: 1, minHeight: 0 }}
         onMessage={({ data }) => {
           try {
-            const parsed = JSON.parse(data) as { atoll?: string; openidea?: string };
-            void fire({ kind: "message", text: parsed.atoll ?? parsed.openidea ?? "" });
+            const parsed = JSON.parse(data) as { atoll?: string };
+            void fire({ kind: "message", text: parsed.atoll ?? "" });
           } catch {
             void fire({ kind: "message", text: data });
           }

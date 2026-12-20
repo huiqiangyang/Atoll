@@ -487,10 +487,9 @@ mod tests {
     #[test]
     fn project_variables_win_and_see_the_reloaded_login_values() {
         let login = vec![change("ATOLL_TEST_TOOLS", Some("/reloaded")), change("A", Some("login"))];
-        let config = devcontainer::parse(
-            r#"{ "remoteEnv": { "A": "project", "B": "${containerEnv:ATOLL_TEST_TOOLS}/bin" } }"#,
-        )
-        .unwrap();
+        let config =
+            devcontainer::parse(r#"{ "remoteEnv": { "A": "project", "B": "${containerEnv:ATOLL_TEST_TOOLS}/bin" } }"#)
+                .unwrap();
         let project = project_changes(&config, Path::new("/p"), &login);
         assert_eq!(project, [change("A", Some("project")), change("B", Some("/reloaded/bin"))]);
         let merged = merge(&login, &project);

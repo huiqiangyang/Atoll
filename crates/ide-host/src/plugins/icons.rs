@@ -645,10 +645,9 @@ mod tests {
                 "folderNames":{".GitHub":"file","src":"rust"}}"#,
         )
         .unwrap();
-        let manifest = ide_extension::Manifest::parse(
-            "id = \"p\"\nname = \"P\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"",
-        )
-        .unwrap();
+        let manifest =
+            ide_extension::Manifest::parse("id = \"p\"\nname = \"P\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"")
+                .unwrap();
         let pkg = Package::new(manifest, dir.to_path_buf());
         let decl = |path: &str| {
             let mut t = toml::Table::new();
@@ -689,10 +688,9 @@ mod tests {
             std::fs::write(dir.join(format!("icons/{icon}.svg")), SVG).unwrap();
         }
         std::fs::write(dir.join("theme.json"), theme).unwrap();
-        let manifest = ide_extension::Manifest::parse(
-            "id = \"p\"\nname = \"P\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"",
-        )
-        .unwrap();
+        let manifest =
+            ide_extension::Manifest::parse("id = \"p\"\nname = \"P\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"")
+                .unwrap();
         let pkg = Package::new(manifest, dir.to_path_buf());
         (tmp, pkg)
     }

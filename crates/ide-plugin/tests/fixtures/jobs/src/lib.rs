@@ -2,9 +2,9 @@
 //! the pinned `process:jobs`), and a terminal running `jobs follow <job>` for
 //! the activated one, titled and sized by the plugin's settings.
 
-use openidea_plugin::host;
-use openidea_plugin::views::{Body, Button, TreeItem, View, ViewEvent, Viewport, Views};
-use openidea_plugin::{Error, Invocation, NotificationLevel, PickItem, Plugin, register_plugin};
+use atoll_plugin::host;
+use atoll_plugin::views::{Body, Button, TreeItem, View, ViewEvent, Viewport, Views};
+use atoll_plugin::{Error, Invocation, NotificationLevel, PickItem, Plugin, register_plugin};
 
 pub const VIEW: &str = "jobs";
 
@@ -67,7 +67,7 @@ impl Plugin for Jobs {
                     host::notify(NotificationLevel::Info, "Choose an action", "A plugin notification");
                     return Ok(None);
                 }
-                use openidea_plugin::NotificationAction;
+                use atoll_plugin::NotificationAction;
                 let command = if arg == Some("unknown") { "not-declared" } else { "context" };
                 let count = if arg == Some("four") { 4 } else { 3 };
                 let actions = (0..count)
@@ -88,7 +88,7 @@ impl Plugin for Jobs {
                 // The argument is a path in the target project, as a scheduled check would have.
                 let path = arg.unwrap_or_default();
                 let project = host::project_of(path).ok_or("no project contains the path")?;
-                let action = openidea_plugin::NotificationAction::new("Disable", "context").argument(path);
+                let action = atoll_plugin::NotificationAction::new("Disable", "context").argument(path);
                 project.notify(NotificationLevel::Info, "Project update", path, &[action])?;
                 Ok(None)
             }
@@ -98,7 +98,7 @@ impl Plugin for Jobs {
             }
             "console-rules" => {
                 // No argument: two rules; `""` clears; anything else is one rule with that pattern.
-                use openidea_plugin::ConsoleRule;
+                use atoll_plugin::ConsoleRule;
                 let rules = match arg {
                     None => vec![
                         ConsoleRule::new(r"\[AUDIT\]").foreground("bright-yellow").style("bold").whole_line(),
@@ -115,10 +115,10 @@ impl Plugin for Jobs {
                 Ok(None)
             }
             "pick-file" => {
-                let dialog = openidea_plugin::FileDialog {
+                let dialog = atoll_plugin::FileDialog {
                     save: arg.is_some(),
                     name: arg.map(str::to_owned),
-                    filters: vec![openidea_plugin::FileFilter {
+                    filters: vec![atoll_plugin::FileFilter {
                         name: "Parquet".into(),
                         extensions: vec!["parquet".into()],
                     }],

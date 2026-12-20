@@ -12,7 +12,7 @@ below the host's own description (translated by `locales/zh-CN.json`), and the
 `open-permissions` commands open Settings there.
 
 Build with `plugins/build.sh crates/ide-plugin/tests/fixtures/settings-pages`.
-Install or link this directory with `openidea-plugin link` and open
+Install or link this directory with `atoll-plugin link` and open
 Settings › Plugins › Model Profiles. Edit without Apply and Cancel to discard;
 Apply or OK saves. Running Test also saves pending edits before the command,
 so Cancel after Test does not undo those already-applied edits.

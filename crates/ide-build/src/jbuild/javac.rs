@@ -1,4 +1,4 @@
-//! Resident javac processes (`java/java-build`, `ai.openidea.javac.Server`): one JVM per JDK
+//! Resident javac processes (`java/java-build`, `ai.atoll.javac.Server`): one JVM per JDK
 //! and JVM options, kept warm between builds, compiling one request at a time in process.
 use super::*;
 use std::io::{BufRead, BufReader, Write};
@@ -77,7 +77,7 @@ impl JavacServer {
         cmd.args(&key.jvm_args)
             .args(["-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-cp"])
             .arg(jar)
-            .arg("ai.openidea.javac.Server")
+            .arg("ai.atoll.javac.Server")
             .env("JAVA_HOME", &key.java_home)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

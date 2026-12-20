@@ -4738,11 +4738,8 @@ mod tests {
             assert!(append_process_env(&mut cmd, &[("ATOLL_NEW_ENV".into(), value)]).is_err());
         }
         assert!(
-            append_process_env(
-                &mut cmd,
-                &[("ATOLL_NEW_ENV".into(), "a".into()), ("ATOLL_NEW_ENV".into(), "b".into())]
-            )
-            .is_err()
+            append_process_env(&mut cmd, &[("ATOLL_NEW_ENV".into(), "a".into()), ("ATOLL_NEW_ENV".into(), "b".into())])
+                .is_err()
         );
         assert_eq!(env_name_eq("PATH".as_ref(), "Path".as_ref()), cfg!(windows));
         #[cfg(windows)]

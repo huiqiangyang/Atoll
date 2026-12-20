@@ -283,11 +283,8 @@ mod tests {
         let (shell, rc) = fake_shell(tmp.path());
         // macOS `ps` has no session id column; a session leader also leads its own process group.
         let column = if cfg!(target_os = "linux") { "sid" } else { "pgid" };
-        std::fs::write(
-            &rc,
-            format!("export ATOLL_TEST_PID=$$\nexport ATOLL_TEST_SID=$(ps -o {column}= -p $$)\n"),
-        )
-        .unwrap();
+        std::fs::write(&rc, format!("export ATOLL_TEST_PID=$$\nexport ATOLL_TEST_SID=$(ps -o {column}= -p $$)\n"))
+            .unwrap();
         let env = read_login_env(&shell, Duration::from_secs(10)).unwrap();
         let get = |k: &str| {
             env.iter()

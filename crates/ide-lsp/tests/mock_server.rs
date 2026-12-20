@@ -3774,10 +3774,9 @@ async fn jvm_inspect_error_maps_to_inspect_error() {
 async fn jvm_inspect_missing_bundle_is_unsupported() {
     use ide_jvm_inspect::{InspectError, JvmInspector};
     let (_h, s, inspector) = jvm_inspect_harness().await;
-    s.errors.lock().insert(
-        "workspace/executeCommand".into(),
-        (-32603, "No delegateCommandHandler for atoll.jvm.classes".into()),
-    );
+    s.errors
+        .lock()
+        .insert("workspace/executeCommand".into(), (-32603, "No delegateCommandHandler for atoll.jvm.classes".into()));
     assert_eq!(
         inspector.class_counts(&attach_target(1)).await.unwrap_err(),
         InspectError::Unsupported("the JVM inspector bundle is not loaded".into())

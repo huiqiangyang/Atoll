@@ -1,7 +1,7 @@
-package ai.openidea.jvminspect;
+package ai.atoll.jvminspect;
 
-import ai.openidea.jvminspect.VmSelector.Target;
-import ai.openidea.jvminspect.VmSelector.VmInfo;
+import ai.atoll.jvminspect.VmSelector.Target;
+import ai.atoll.jvminspect.VmSelector.VmInfo;
 import com.sun.jdi.ObjectCollectedException;
 import com.sun.jdi.ObjectReference;
 import com.sun.jdi.VMDisconnectedException;

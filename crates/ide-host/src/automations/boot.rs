@@ -599,8 +599,7 @@ mod tests {
         // Both Environment= and ExecStart= argv[0] keep `$` literal while escaping `\`, `"`, and `%`.
         assert!(env_line.contains("100%%data$dir"));
         assert!(!env_line.contains("data$$dir"));
-        let env_inner =
-            env_line.strip_prefix("Environment=\"ATOLL_SERVER_HOME=").unwrap().strip_suffix('"').unwrap();
+        let env_inner = env_line.strip_prefix("Environment=\"ATOLL_SERVER_HOME=").unwrap().strip_suffix('"').unwrap();
         assert_eq!(unescape_systemd_quoted(env_inner, false), home.to_str().unwrap());
 
         assert!(exec_line.contains("atoll$bin"));

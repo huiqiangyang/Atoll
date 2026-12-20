@@ -1,5 +1,5 @@
-use openidea_plugin::views::{Body, Button, View, ViewEvent, Viewport, Views};
-use openidea_plugin::{ClipboardContent, Error, Event, Invocation, Plugin, host, register_plugin};
+use atoll_plugin::views::{Body, Button, View, ViewEvent, Viewport, Views};
+use atoll_plugin::{ClipboardContent, Error, Event, Invocation, Plugin, host, register_plugin};
 
 /// `text=<text> image=<PNG byte count>`, `-` for what the clipboard doesn't hold.
 fn describe(content: Result<ClipboardContent, Error>) -> String {

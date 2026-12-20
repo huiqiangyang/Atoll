@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin>
   <extension point="org.eclipse.jdt.ls.core.delegateCommandHandler">
-    <delegateCommandHandler class="ai.openidea.jvminspect.InspectCommand">
-      <command id="openidea.jvm.vms"/>
-      <command id="openidea.jvm.classes"/>
-      <command id="openidea.jvm.instances"/>
-      <command id="openidea.jvm.fields"/>
-      <command id="openidea.jvm.referrers"/>
+    <delegateCommandHandler class="ai.atoll.jvminspect.InspectCommand">
+      <command id="atoll.jvm.vms"/>
+      <command id="atoll.jvm.classes"/>
+      <command id="atoll.jvm.instances"/>
+      <command id="atoll.jvm.fields"/>
+      <command id="atoll.jvm.referrers"/>
     </delegateCommandHandler>
-    <delegateCommandHandler class="ai.openidea.jvminspect.StreamCommand">
-      <command id="openidea.jvm.stream.arm"/>
-      <command id="openidea.jvm.stream.wait"/>
-      <command id="openidea.jvm.stream.stop"/>
-      <command id="openidea.jvm.stream.abort"/>
-      <command id="openidea.jvm.stream.collect"/>
-      <command id="openidea.jvm.stream.release"/>
+    <delegateCommandHandler class="ai.atoll.jvminspect.StreamCommand">
+      <command id="atoll.jvm.stream.arm"/>
+      <command id="atoll.jvm.stream.wait"/>
+      <command id="atoll.jvm.stream.stop"/>
+      <command id="atoll.jvm.stream.abort"/>
+      <command id="atoll.jvm.stream.collect"/>
+      <command id="atoll.jvm.stream.release"/>
     </delegateCommandHandler>
-    <delegateCommandHandler class="ai.openidea.jvminspect.ExceptionCommand">
-      <command id="openidea.jvm.exceptions.set"/>
+    <delegateCommandHandler class="ai.atoll.jvminspect.ExceptionCommand">
+      <command id="atoll.jvm.exceptions.set"/>
     </delegateCommandHandler>
   </extension>
 </plugin>

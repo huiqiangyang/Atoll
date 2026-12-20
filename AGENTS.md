@@ -1,4 +1,4 @@
-# Atoll / Atoll — contributor guide
+# Atoll — contributor guide
 
 Atoll is the nsh workbench in `nsh-ui/`, talking to the Rust `atoll-server`
 in `crates/`. The original React + Tauri desktop app has been removed; do not
@@ -14,7 +14,7 @@ the client.
 - `crates/ide-*` — backend domains. Depend on `ide-core` for shared types; never
   reach into another crate's internals.
 - `crates/ide-host` — the `atoll-server` binary and its WebSocket RPC
-  (`/api/ws`, protocol v4), the local web plugin host, and `openidea-plugin`
+  (`/api/ws`, protocol v4), the local web plugin host, and `atoll-plugin`
   templates.
 - `crates/ide-command` — command macros used by `ide-host`; backend tests may
   still mention the removed Tauri adapters.

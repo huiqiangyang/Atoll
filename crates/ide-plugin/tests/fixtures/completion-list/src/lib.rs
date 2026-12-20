@@ -1,8 +1,8 @@
 //! API 1.16 fixture for the optional `completion-list-provider` export: GORM-style
 //! dynamic finders, built from what has been typed after the `.`, so the list is
 //! marked incomplete.
-use openidea_plugin::providers::{CompletionItem, CompletionKind, CompletionList, Document, Providers};
-use openidea_plugin::{Error, Invocation, Plugin, Position, register_plugin};
+use atoll_plugin::providers::{CompletionItem, CompletionKind, CompletionList, Document, Providers};
+use atoll_plugin::{Error, Invocation, Plugin, Position, register_plugin};
 
 #[derive(Default)]
 struct Fixture;

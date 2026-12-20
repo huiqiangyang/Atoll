@@ -1,5 +1,5 @@
-use openidea_plugin::endpoints::{Endpoint, EndpointsProvider};
-use openidea_plugin::{Error, Invocation, Location, Plugin, Position, Range, register_plugin};
+use atoll_plugin::endpoints::{Endpoint, EndpointsProvider};
+use atoll_plugin::{Error, Invocation, Location, Plugin, Position, Range, register_plugin};
 #[derive(Default)]
 struct Fixture;
 impl Plugin for Fixture {

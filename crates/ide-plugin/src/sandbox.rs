@@ -1133,7 +1133,7 @@ mod tests {
             let mut probes = Vec::new();
             for (resolver, accepts) in RESOLVERS {
                 for spelling in 0..spellings("").len() {
-                    let name = format!("openidea-sandbox-{}-{resolver}-{spelling}", std::process::id());
+                    let name = format!("atoll-sandbox-{}-{resolver}-{spelling}", std::process::id());
                     let server = ServerOptions::new().first_pipe_instance(true).create(format!(r"\\.\pipe\{name}"));
                     let server = server.unwrap();
                     let opened = Arc::new(AtomicBool::new(false));

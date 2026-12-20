@@ -42,13 +42,11 @@ impl ExceptionClassBreakpoints for JdtExceptionBreakpoints {
     ) -> InspectFuture<'a, Vec<(String, ExceptionArmState)>> {
         Box::pin(async move {
             let arguments = vec![target_json(target), json!({ "breakpoints": breakpoints })];
-            let reply = timeout(
-                COMMAND_TIMEOUT,
-                self.lsp.jdtls_command(&self.server, "atoll.jvm.exceptions.set", arguments),
-            )
-            .await
-            .map_err(|_| InspectError::TimedOut)?
-            .map_err(command_error)?;
+            let reply =
+                timeout(COMMAND_TIMEOUT, self.lsp.jdtls_command(&self.server, "atoll.jvm.exceptions.set", arguments))
+                    .await
+                    .map_err(|_| InspectError::TimedOut)?
+                    .map_err(command_error)?;
             let states: Vec<WireState> = decode(reply)?;
             Ok(states.into_iter().map(|s| (s.id, s.state)).collect())
         })

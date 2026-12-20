@@ -7,14 +7,13 @@
 //! briefly for the first load.
 use crate::Host;
 use crate::ops::Emit;
-use crate::plugins::{FileSecretStore, HostWorkspace, PluginEvent, PluginHost, OFFICIAL_MARKET_INDEX};
+use crate::plugins::{FileSecretStore, HostWorkspace, OFFICIAL_MARKET_INDEX, PluginEvent, PluginHost};
 use ide_plugin::Limits;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-static EVENT_SUBSCRIBERS: LazyLock<parking_lot::Mutex<Vec<Emit<PluginEvent>>>> =
-    LazyLock::new(Default::default);
+static EVENT_SUBSCRIBERS: LazyLock<parking_lot::Mutex<Vec<Emit<PluginEvent>>>> = LazyLock::new(Default::default);
 
 fn publish_event(event: PluginEvent) {
     let subscribers = EVENT_SUBSCRIBERS.lock().clone();

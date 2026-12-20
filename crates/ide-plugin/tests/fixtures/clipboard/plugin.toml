@@ -3,7 +3,7 @@
 id = "test.clipboard"
 name = "Clipboard fixture"
 version = "0.1.0"
-engines.openidea = "^1.11"
+engines.atoll = "^1.11"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*", "on-view:clipboard", "on-event:editor-focused"]
 

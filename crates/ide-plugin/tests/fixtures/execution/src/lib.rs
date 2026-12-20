@@ -1,4 +1,4 @@
-use openidea_plugin::{host, register_plugin, *};
+use atoll_plugin::{host, register_plugin, *};
 #[derive(Default)]
 struct Execution;
 impl Plugin for Execution {
@@ -127,7 +127,7 @@ impl LaunchConfigurations for Execution {
                     framework: Some("plugin".into()),
                     ..Default::default()
                 },
-                env: vec![("OPENIDEA_EXECUTION_FIXTURE".into(), "1".into())],
+                env: vec![("ATOLL_EXECUTION_FIXTURE".into(), "1".into())],
                 debugger: Some(Debugger::Launch { language: "python".into() }),
             },
             PluginLaunchConfiguration {

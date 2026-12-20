@@ -60,10 +60,9 @@ export function PluginWebFrame(props: {
   const receive = (data: string): void => {
     let text = data;
     try {
-      const parsed = JSON.parse(data) as { atoll?: unknown; openidea?: unknown; text?: unknown };
+      const parsed = JSON.parse(data) as { atoll?: unknown; text?: unknown };
       if (parsed && typeof parsed === "object" && props.onFrameMessage?.(parsed)) return;
       if (typeof parsed?.atoll === "string") text = parsed.atoll;
-      else if (typeof parsed?.openidea === "string") text = parsed.openidea;
       else if (typeof parsed?.text === "string") text = parsed.text;
     } catch {
       // A page may post plain text.

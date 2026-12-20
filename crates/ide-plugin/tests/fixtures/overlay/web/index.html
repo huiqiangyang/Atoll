@@ -9,11 +9,11 @@
     height: 100%;
     padding: 12px;
     border-radius: 10px;
-    background: var(--openidea-bg-elevated);
-    border: 1px solid var(--openidea-border);
+    background: var(--atoll-bg-elevated);
+    border: 1px solid var(--atoll-border);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    font: var(--openidea-font-size) var(--openidea-font-ui);
-    color: var(--openidea-fg);
+    font: var(--atoll-font-size) var(--atoll-font-ui);
+    color: var(--atoll-fg);
   }
   button { font: inherit; margin: 8px 6px 0 0; }
 </style>
@@ -30,14 +30,14 @@
   let at = anchors.indexOf("bottom-right");
   let big = false;
   const show = (p) => { document.getElementById("where").textContent = `${p.anchor}, ${p.width}×${p.height}`; };
-  openidea.overlay.get().then(show);
+  atoll.overlay.get().then(show);
   document.getElementById("move").onclick = () => {
     at = (at + 1) % anchors.length;
-    openidea.overlay.place({ anchor: anchors[at] }).then(show);
+    atoll.overlay.place({ anchor: anchors[at] }).then(show);
   };
   document.getElementById("grow").onclick = () => {
     big = !big;
-    openidea.overlay.place(big ? { width: 360, height: 220 } : { width: 260, height: 140 }).then(show);
+    atoll.overlay.place(big ? { width: 360, height: 220 } : { width: 260, height: 140 }).then(show);
   };
 </script>
 </body>

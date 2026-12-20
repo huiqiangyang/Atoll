@@ -1,5 +1,5 @@
-use openidea_plugin::diagnostics::{DiagnosticsProvider, Document};
-use openidea_plugin::{Diagnostic, Error, Invocation, Plugin, Range, Severity, host, register_plugin, text};
+use atoll_plugin::diagnostics::{DiagnosticsProvider, Document};
+use atoll_plugin::{Diagnostic, Error, Invocation, Plugin, Range, Severity, host, register_plugin, text};
 use std::time::Duration;
 
 #[derive(Default)]
@@ -33,7 +33,7 @@ impl Plugin for Fixture {
             // keep `typo` and `weak` instead of dropping them as unknown.
             "decorate" => {
                 let path = arg.unwrap_or_default();
-                let item = |style: &str, after: &str| openidea_plugin::Decoration {
+                let item = |style: &str, after: &str| atoll_plugin::Decoration {
                     range: Range::default(),
                     style: style.into(),
                     hover: None,
@@ -86,74 +86,74 @@ impl DiagnosticsProvider for Fixture {
     }
 }
 
-impl openidea_plugin::hover::HoverProvider for Fixture {
-    fn hover(&mut self, _: &Document, _: openidea_plugin::Position) -> Option<openidea_plugin::hover::Hover> {
+impl atoll_plugin::hover::HoverProvider for Fixture {
+    fn hover(&mut self, _: &Document, _: atoll_plugin::Position) -> Option<atoll_plugin::hover::Hover> {
         None
     }
 }
 
-impl openidea_plugin::inlay_hints::InlayHints for Fixture {
-    fn inlay_hints(&mut self, _: &Document, _: Range) -> Vec<openidea_plugin::inlay_hints::InlayHint> {
+impl atoll_plugin::inlay_hints::InlayHints for Fixture {
+    fn inlay_hints(&mut self, _: &Document, _: Range) -> Vec<atoll_plugin::inlay_hints::InlayHint> {
         Vec::new()
     }
 }
 
-impl openidea_plugin::providers::Providers for Fixture {}
+impl atoll_plugin::providers::Providers for Fixture {}
 
-impl openidea_plugin::endpoints::EndpointsProvider for Fixture {
-    fn endpoints(&mut self, _: &Invocation) -> Result<Vec<openidea_plugin::endpoints::Endpoint>, Error> {
+impl atoll_plugin::endpoints::EndpointsProvider for Fixture {
+    fn endpoints(&mut self, _: &Invocation) -> Result<Vec<atoll_plugin::endpoints::Endpoint>, Error> {
         Ok(Vec::new())
     }
 }
 
-impl openidea_plugin::views::Views for Fixture {
+impl atoll_plugin::views::Views for Fixture {
     fn render(
         &mut self,
         _: &str,
-        _: Option<openidea_plugin::views::Viewport>,
+        _: Option<atoll_plugin::views::Viewport>,
         _: &Invocation,
-    ) -> Result<openidea_plugin::views::View, Error> {
-        Ok(openidea_plugin::views::View::message(""))
+    ) -> Result<atoll_plugin::views::View, Error> {
+        Ok(atoll_plugin::views::View::message(""))
     }
 }
 
-impl openidea_plugin::indexing::DocumentIndexer for Fixture {
-    fn index(&mut self, _: &openidea_plugin::indexing::Document) -> openidea_plugin::indexing::Edges {
-        openidea_plugin::indexing::Edges::default()
+impl atoll_plugin::indexing::DocumentIndexer for Fixture {
+    fn index(&mut self, _: &atoll_plugin::indexing::Document) -> atoll_plugin::indexing::Edges {
+        atoll_plugin::indexing::Edges::default()
     }
 }
 
-impl openidea_plugin::syntax::SyntaxProvider for Fixture {
-    fn highlights(&mut self, _: &str, _: &str) -> Vec<openidea_plugin::syntax::Token> {
+impl atoll_plugin::syntax::SyntaxProvider for Fixture {
+    fn highlights(&mut self, _: &str, _: &str) -> Vec<atoll_plugin::syntax::Token> {
         Vec::new()
     }
 }
 
-impl openidea_plugin::semantic_tokens::SemanticTokens for Fixture {
-    fn semantic_tokens(&mut self, _: &Document) -> Vec<openidea_plugin::semantic_tokens::SemanticToken> {
+impl atoll_plugin::semantic_tokens::SemanticTokens for Fixture {
+    fn semantic_tokens(&mut self, _: &Document) -> Vec<atoll_plugin::semantic_tokens::SemanticToken> {
         Vec::new()
     }
 }
 
-impl openidea_plugin::details::Details for Fixture {
-    fn detail(&mut self, _: &str, _: &str, _: &Invocation) -> Result<Vec<openidea_plugin::details::Tab>, Error> {
+impl atoll_plugin::details::Details for Fixture {
+    fn detail(&mut self, _: &str, _: &str, _: &Invocation) -> Result<Vec<atoll_plugin::details::Tab>, Error> {
         Ok(Vec::new())
     }
 }
 
-impl openidea_plugin::commit::CommitChecks for Fixture {
+impl atoll_plugin::commit::CommitChecks for Fixture {
     fn check(
         &mut self,
         _: &str,
-        _: &openidea_plugin::CommitDraft,
+        _: &atoll_plugin::CommitDraft,
         _: &Invocation,
-    ) -> Result<Vec<openidea_plugin::commit::CommitProblem>, Error> {
+    ) -> Result<Vec<atoll_plugin::commit::CommitProblem>, Error> {
         Ok(Vec::new())
     }
 }
 
-impl openidea_plugin::file_actions::FileActions for Fixture {
-    fn file_actions(&mut self, _: &Document, _: Range) -> Vec<openidea_plugin::file_actions::FileAction> {
+impl atoll_plugin::file_actions::FileActions for Fixture {
+    fn file_actions(&mut self, _: &Document, _: Range) -> Vec<atoll_plugin::file_actions::FileAction> {
         Vec::new()
     }
 }

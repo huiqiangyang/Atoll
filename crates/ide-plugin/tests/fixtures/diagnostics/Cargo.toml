@@ -1,5 +1,5 @@
 [package]
-name = "openidea-test-diagnostics"
+name = "atoll-test-diagnostics"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -14,7 +14,7 @@ diagnostics-first = []
 diagnostics-last = []
 
 [dependencies]
-openidea-plugin = { path = "../../../../../sdk/rust/openidea-plugin" }
+atoll-plugin = { path = "../../../../../sdk/rust/atoll-plugin" }
 
 [profile.release]
 opt-level = "s"

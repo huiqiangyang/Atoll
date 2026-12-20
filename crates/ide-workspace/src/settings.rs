@@ -1829,15 +1829,13 @@ mod tests {
         let config = tmp.path().join("config");
         let project = tmp.path().join("project");
         std::fs::create_dir_all(project.join(".atoll")).unwrap();
-        std::fs::write(project.join(".atoll/settings.toml"), "[notifications]\nsystemNotifications = false\n")
-            .unwrap();
+        std::fs::write(project.join(".atoll/settings.toml"), "[notifications]\nsystemNotifications = false\n").unwrap();
         let settings = SettingsStore::load(&config, Some(&project));
         assert!(settings.effective().notifications.system_notifications);
         assert!(settings.set(SettingsScope::Project, "notifications.systemNotifications", json!(false)).is_err());
         let s = settings.set(SettingsScope::Global, "notifications.systemNotifications", json!(false)).unwrap();
         assert!(!s.notifications.system_notifications);
-        std::fs::write(project.join(".atoll/settings.toml"), "[notifications]\nsystemNotifications = true\n")
-            .unwrap();
+        std::fs::write(project.join(".atoll/settings.toml"), "[notifications]\nsystemNotifications = true\n").unwrap();
         assert!(!settings.reload().notifications.system_notifications);
     }
 

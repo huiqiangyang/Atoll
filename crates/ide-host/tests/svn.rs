@@ -415,11 +415,8 @@ async fn an_untrusted_project_runs_no_svn() {
         &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
     );
     std::fs::create_dir(root.join(".atoll")).unwrap();
-    std::fs::write(
-        root.join(".atoll/settings.toml"),
-        format!("[vcs.svn]\nexecutable = {:?}\n", svn.to_string_lossy()),
-    )
-    .unwrap();
+    std::fs::write(root.join(".atoll/settings.toml"), format!("[vcs.svn]\nexecutable = {:?}\n", svn.to_string_lossy()))
+        .unwrap();
 
     let host = Host::new(common::host_config(&fx.base)).with_subversion(false);
     let project = host.open_project("main", &root).unwrap();
@@ -798,11 +795,8 @@ async fn a_working_copy_that_cannot_report_is_told() {
     );
     std::fs::create_dir(root.join(".atoll")).unwrap();
     fx.svn(&root, &["propset", "-q", "svn:ignore", ".atoll\ntool", "."]);
-    std::fs::write(
-        root.join(".atoll/settings.toml"),
-        format!("[vcs.svn]\nexecutable = {:?}\n", svn.to_string_lossy()),
-    )
-    .unwrap();
+    std::fs::write(root.join(".atoll/settings.toml"), format!("[vcs.svn]\nexecutable = {:?}\n", svn.to_string_lossy()))
+        .unwrap();
 
     let told: Arc<parking_lot::Mutex<Vec<String>>> = Arc::default();
     let mut config = common::host_config(&fx.base);

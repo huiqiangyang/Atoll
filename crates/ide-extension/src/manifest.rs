@@ -21,7 +21,7 @@
 //! validated by the extension point registered under that id
 //! ([`crate::ExtensionRegistry`]), so new contribution types need no change here.
 //!
-//! Manifests in the 0.1 format (`openidea-api = "0.1"`, `permissions = [...]`)
+//! Manifests in the 0.1 format (`atoll-api = "0.1"`, `permissions = [...]`)
 //! still parse: permissions become required capabilities and the plugin is
 //! activated at start-up, as before.
 
@@ -66,7 +66,7 @@ pub struct Manifest {
     pub icon: Option<PathBuf>,
     /// Its variant for dark themes.
     pub icon_dark: Option<PathBuf>,
-    /// `engines.atoll` (a semver requirement), or the legacy `openidea-api`.
+    /// `engines.atoll` (a semver requirement), or the legacy `atoll-api`.
     pub engine: String,
     /// Written in the 0.1 format.
     pub legacy: bool,
@@ -230,7 +230,7 @@ struct Raw {
     #[serde(default)]
     engines: Option<Engines>,
     /// 0.1 format.
-    #[serde(default, rename = "atoll-api", alias = "openidea-api")]
+    #[serde(default, rename = "atoll-api")]
     atoll_api: Option<String>,
     #[serde(default)]
     wasm: Option<PathBuf>,
@@ -252,8 +252,6 @@ struct Raw {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Engines {
-    // Existing published plugins use the old key; new manifests use `atoll`.
-    #[serde(alias = "openidea")]
     atoll: String,
 }
 
@@ -274,7 +272,7 @@ impl Manifest {
         let (engine, legacy) = match (raw.engines, raw.atoll_api) {
             (Some(e), None) => (e.atoll, false),
             (None, Some(api)) => (api, true),
-            (Some(_), Some(_)) => return Err("use `engines.atoll`, not `openidea-api`".into()),
+            (Some(_), Some(_)) => return Err("use `engines.atoll`, not `atoll-api`".into()),
             (None, None) => return Err("missing `engines.atoll` (e.g. \"^1.0\")".into()),
         };
         if legacy && raw.capabilities.is_some() {
@@ -368,7 +366,7 @@ impl Manifest {
         if !engine_compatible(&self.engine, self.legacy) {
             return Err(if self.legacy {
                 format!(
-                    "unsupported openidea-api {:?} (this IDE implements {LEGACY_API} and {ENGINE_VERSION})",
+                    "unsupported atoll-api {:?} (this IDE implements {LEGACY_API} and {ENGINE_VERSION})",
                     self.engine
                 )
             } else {
@@ -740,7 +738,7 @@ mod tests {
     #[test]
     fn parses_the_01_format() {
         let m = Manifest::parse(
-            "id = \"hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\nopenidea-api = \"0.1\"\nwasm = \"dist/plugin.wasm\"\n\
+            "id = \"hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\natoll-api = \"0.1\"\nwasm = \"dist/plugin.wasm\"\n\
              permissions = [\"project-read\", \"editor-write\"]\n[[contributes.commands]]\nid = \"x\"\ntitle = \"X\"",
         )
         .unwrap();
@@ -761,16 +759,13 @@ mod tests {
         assert!(err(&base("engines.atoll = \"^0.3\"")).contains("does not match"));
         assert!(err(&base("engines.atoll = \"^2\"")).contains("does not match"));
         assert!(err(&base("engines.atoll = \"^0.2\"")).contains("does not match"));
-        assert!(err(&base("openidea-api = \"0.2\"")).contains("unsupported"));
+        assert!(err(&base("atoll-api = \"0.2\"")).contains("unsupported"));
         assert!(err(&base("engines.atoll = \"^1.0\"\npermissions = [\"project-read\"]")).contains("0.1 format"));
-        assert!(
-            err(&base("engines.atoll = \"^1.0\"\n[capabilities]\nrequired = [\"network\"]")).contains("unknown")
-        );
+        assert!(err(&base("engines.atoll = \"^1.0\"\n[capabilities]\nrequired = [\"network\"]")).contains("unknown"));
         assert!(err(&base("engines.atoll = \"^1.0\"\nwasm = \"../x.wasm\"")).contains("relative path"));
         assert!(err(&base("engines.atoll = \"^1.0\"\nactivation = [\"on-command:x\"]")).contains("needs `wasm`"));
         assert!(
-            err(&base("engines.atoll = \"^1.0\"\nwasm = \"p.wasm\"\nactivation = [\"on-boot\"]"))
-                .contains("unknown")
+            err(&base("engines.atoll = \"^1.0\"\nwasm = \"p.wasm\"\nactivation = [\"on-boot\"]")).contains("unknown")
         );
         assert!(
             err(&base("engines.atoll = \"^1.0\"\nwasm = \"p.wasm\"\nactivation = [\"on-schedule:5\"]"))
@@ -778,9 +773,7 @@ mod tests {
         );
         assert!(err(&base("engines.atoll = \"^1.0\"\nbogus = 1")).contains("unknown field"));
         assert!(err(&base("engines.atoll = \"^1.0\"\ncontributes.commands = 3")).contains("table"));
-        assert!(
-            err("id = \"Bad\"\nname = \"N\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"").contains("plugin id")
-        );
+        assert!(err("id = \"Bad\"\nname = \"N\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"").contains("plugin id"));
         assert!(
             err("id = \"a..b\"\nname = \"N\"\nversion = \"1.0.0\"\nengines.atoll = \"^1.0\"").contains("plugin id")
         );
@@ -925,7 +918,7 @@ required = [\"lsp:phoxite\"]
 
     #[test]
     fn ids() {
-        assert!(validate_plugin_id("openidea.material-icons").is_ok());
+        assert!(validate_plugin_id("atoll.material-icons").is_ok());
         assert!(validate_plugin_id("hello_2").is_ok());
         assert!(validate_plugin_id(".x").is_err());
         assert!(validate_item_id("word-count.v2_x", "command id").is_ok());

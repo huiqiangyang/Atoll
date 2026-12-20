@@ -125,10 +125,7 @@ async fn docker_targets_run_through_the_docker_cli() {
     let bootstrap = host.data_dir.join("container-debug");
     assert!(args.contains(&format!("{}:/opt/atoll/debug:ro", bootstrap.display()).as_str()), "{out}");
     assert!(args.contains(&format!("{}:/opt/atoll/debugpy-lib:ro", lib.display()).as_str()), "{out}");
-    assert_eq!(
-        std::fs::read_to_string(bootstrap.join("atoll_debug.py")).unwrap(),
-        ide_remote::docker::DEBUG_BOOTSTRAP
-    );
+    assert_eq!(std::fs::read_to_string(bootstrap.join("atoll_debug.py")).unwrap(), ide_remote::docker::DEBUG_BOOTSTRAP);
     assert!(
         args.ends_with(&[
             "python:3.12",

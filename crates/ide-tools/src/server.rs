@@ -9,9 +9,9 @@ use ide_core::{IdeError, IdeResult};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const RELEASES: &str = "https://github.com/l0ng-ai/openidea/releases/download";
+const RELEASES: &str = "https://github.com/l0ng-ai/atoll/releases/download";
 /// The CNB copy of every published release (`cnb-mirror.yml`), the updater's other source.
-const CNB_RELEASES: &str = "https://cnb.cool/l0ng-ai/openidea/-/releases/download";
+const CNB_RELEASES: &str = "https://cnb.cool/l0ng-ai/atoll/-/releases/download";
 
 /// Where [`fetch`] downloads a server from.
 #[derive(Clone, Debug, Default)]
@@ -213,9 +213,9 @@ mod tests {
     use super::*;
 
     // A throwaway key pair and a signature of PAYLOAD, made with `tauri signer generate` / `sign`.
-    const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFDRjEyM0Y5NkQ2N0MxQzIKUldUQ3dXZHQrU1B4ckljNDNHNXR6QnBUQUI2WUVuSlZtNVk0cVYveGpmcEQ3cG1yYzlJN2thK24K";
-    const PAYLOAD: &[u8] = b"openidea-server test payload\n";
-    const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUQ3dXZHQrU1B4ckZwcVlHejllNUl1T3h3Nk1ybVNPeWh6dTR5dXBwRmNSblE0ODBWZkdRLzZPZU16Y3NBN1hnbnpBNTk3K0VZQlk0bGkyaFlJdklQc3ZWWFdwK2F0ZEE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTYxNTY5CWZpbGU6cGF5bG9hZC5negpBNm52UVFPdEczK3NLZnVyOXBtVk1uUnFnYUNyRXF1bWpYbWN2RGt1SFEwV0x1b0dxb204RjJIYmo2dWlmSUtqaXdWdnRXVk9BYnpZQWFXM2JVVEhCdz09Cg==";
+    const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM5MTM4RDBFQkNDNThFRTkKUldRNUU0ME92TVdPNlNESFBmOHJCMWh2SmhDRTBxckJFdU14V0lEQ0UxUkVLWHVIKzc4VUk4NVIK";
+    const PAYLOAD: &[u8] = b"atoll-server test payload\n";
+    const SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUldRNUU0ME92TVdPNlNYSzNKc09ZaEFYdE9RcTBhTXpWZFpTYUh1MXhWUXZHY29ZdEpGTUg0YlIwNzdHYW0rWVZxeTRxN25wKzJuQm4vbFpYTGpxeXVGc2UwRGV4S1JoR0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzYzMDY2CWZpbGU6cGF5bG9hZC5zaWcKVi9Bd0xSREVRaGIwZFJGREorU1dQZzU1ZlM4MXo1SDVRYnFSQkZDMWtOTmhWaW1NY0dHSjgzK3NDQmt3aE5kUkthN0toUVczTFFnQWNLZFlCaXdJQkE9PQo=";
 
     #[test]
     fn archives_verify_against_the_updater_key() {

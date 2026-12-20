@@ -1,4 +1,4 @@
-use openidea_plugin::{Error, Event, FilesChanged, Invocation, Plugin, host, register_plugin};
+use atoll_plugin::{Error, Event, FilesChanged, Invocation, Plugin, host, register_plugin};
 
 #[derive(Default)]
 struct WatchPaths;

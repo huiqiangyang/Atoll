@@ -397,12 +397,9 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         dispatcher.add(empty_list, trust, |_| async move { Ok(Vec::<Value>::new()) });
     }
 
-    for (null_opt, trust) in [
-        ("wsl_resolve", Always),
-        ("remote_current", Always),
-        ("clipboard_text", Always),
-        ("clipboard_image", Always),
-    ] {
+    for (null_opt, trust) in
+        [("wsl_resolve", Always), ("remote_current", Always), ("clipboard_text", Always), ("clipboard_image", Always)]
+    {
         dispatcher.add(null_opt, trust, |_| async move { Ok(Value::Null) });
     }
 

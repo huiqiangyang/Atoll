@@ -79,10 +79,8 @@ mod tests {
     fn validates_every_snippet_at_install_and_requires_api4() {
         let dir = tempfile::tempdir().unwrap();
         let manifest = |api| {
-            ide_extension::Manifest::parse(&format!(
-                "id='test'\nname='Test'\nversion='1.0.0'\nengines.atoll='{api}'"
-            ))
-            .unwrap()
+            ide_extension::Manifest::parse(&format!("id='test'\nname='Test'\nversion='1.0.0'\nengines.atoll='{api}'"))
+                .unwrap()
         };
         let decl: toml::Value = toml::from_str("language='sql'\npath='snippets.json'").unwrap();
         std::fs::write(

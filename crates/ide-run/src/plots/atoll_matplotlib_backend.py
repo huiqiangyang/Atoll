@@ -1,4 +1,4 @@
-"""matplotlib backend of OpenIDEA's Plots tool window (MPLBACKEND=module://atoll_matplotlib_backend).
+"""matplotlib backend of Atoll's Plots tool window (MPLBACKEND=module://atoll_matplotlib_backend).
 
 plt.show() saves every open figure as a PNG in ATOLL_PLOTS_DIR, where the IDE picks it up, and
 closes the figures; Figure.show() saves that figure. A figure shown again unchanged is not saved twice.
@@ -40,19 +40,19 @@ def _save(figure):
     os.replace(partial, os.path.join(directory, name))
 
 
-class FigureManagerOpenidea(FigureManagerBase):
+class FigureManagerAtoll(FigureManagerBase):
     def show(self):
         _save(self.canvas.figure)
 
 
-class FigureCanvasOpenidea(FigureCanvasAgg):
-    manager_class = FigureManagerOpenidea
+class FigureCanvasAtoll(FigureCanvasAgg):
+    manager_class = FigureManagerAtoll
 
 
 @_Backend.export
-class _BackendOpenidea(_Backend):
-    FigureCanvas = FigureCanvasOpenidea
-    FigureManager = FigureManagerOpenidea
+class _BackendAtoll(_Backend):
+    FigureCanvas = FigureCanvasAtoll
+    FigureManager = FigureManagerAtoll
 
     @staticmethod
     def show(*args, **kwargs):

@@ -21,8 +21,7 @@ const READ_CAP: usize = 1 << 20;
 /// Lines of output quoted when a name is still running.
 const BUSY_TAIL_LINES: usize = 20;
 
-pub(crate) const NAME: &str =
-    "Tab name. Atoll shows the tab as `_agent_<name>`; passing the prefixed name works too.";
+pub(crate) const NAME: &str = "Tab name. Atoll shows the tab as `_agent_<name>`; passing the prefixed name works too.";
 pub(crate) const SEQUENCE: &str = "\n\nUsing the same name for every command of one task reuses its tab: a name whose command \
 has finished starts the next command in the same tab. A name whose command is still running is refused (with that \
 command and its last output); stop it with `stop_run` first or use another name. Nothing is stopped implicitly.";

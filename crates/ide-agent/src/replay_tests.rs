@@ -153,8 +153,7 @@ async fn run(scenario: &str, provider: &str, dir: &Path, connector: Connector, s
             assert!(!agent_text(&mgr, &id).contains("300"));
         }
         "permission_allow" | "permission_decline" => {
-            let id =
-                create(&mgr, provider, "Use your shell tool to run exactly this command: echo atoll-replay").await;
+            let id = create(&mgr, provider, "Use your shell tool to run exactly this command: echo atoll-replay").await;
             let kind = if scenario == "permission_allow" { "allow" } else { "reject" };
             assert_eq!(answer_all(&mgr, &id, kind, secs).await, AgentStatus::Ready);
             let entries = mgr.entries(&id, None).unwrap();

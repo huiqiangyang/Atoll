@@ -976,8 +976,8 @@ mod tests {
             .expect("list packages");
         assert!(listed.iter().any(|r| r.iter().any(|c| c.as_deref() == Some("ATOLL_LIVE_PKG"))));
         let ddl = async |body: bool| -> IdeResult<Vec<Vec<Option<String>>>> {
-            let query = crate::sql::package_ddl(DbDriver::Oracle, &schema, "ATOLL_LIVE_PKG", body)
-                .expect("package DDL query");
+            let query =
+                crate::sql::package_ddl(DbDriver::Oracle, &schema, "ATOLL_LIVE_PKG", body).expect("package DDL query");
             pool.rows(&query, 1).await
         };
         let spec_ddl = match ddl(false).await {
@@ -990,8 +990,8 @@ mod tests {
             Err(_) => panic!("body DDL: DBMS_METADATA.GET_DDL failed (error withheld: it names the schema)"),
         };
         assert!(body_ddl.to_ascii_uppercase().contains("PACKAGE BODY"));
-        let spec_only_body = crate::sql::package_ddl(DbDriver::Oracle, &schema, "ATOLL_LIVE_SPEC", true)
-            .expect("spec-only body query");
+        let spec_only_body =
+            crate::sql::package_ddl(DbDriver::Oracle, &schema, "ATOLL_LIVE_SPEC", true).expect("spec-only body query");
         assert!(pool.rows(&spec_only_body, 1).await.is_err(), "a spec-only package unexpectedly has a body");
         pass(
             "packages",

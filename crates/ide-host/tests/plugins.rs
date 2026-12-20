@@ -2550,10 +2550,7 @@ fn official_material_icons_install() {
     assert_eq!(svgs.len(), defined, "every icon survives the sanitiser");
     let map = &f.host.assets("atoll.material-icons", &icon_theme_map_asset("material")).unwrap()[0].1;
     assert!(map.contains("\"src\":\"folder-src\""), "folder names are part of the mapping");
-    assert!(
-        !f.installed("atoll.material-icons").join("generate.py").exists(),
-        "only referenced files are installed"
-    );
+    assert!(!f.installed("atoll.material-icons").join("generate.py").exists(), "only referenced files are installed");
 }
 
 /// An icon theme with thousands of SVGs (sanitising, package size, start-up).
@@ -3158,9 +3155,8 @@ fn official_license_header_reports_fixes_and_scans() {
     let b = f.project.join("src/b.py");
     std::fs::write(&a, "fn a() {}\n").unwrap();
     std::fs::write(&b, "#!/usr/bin/env python3\nprint()\n").unwrap();
-    let diagnostics = |path: &Path| {
-        f.workspace.diagnostics.lock().get(&("atoll.license-header".into(), path.to_path_buf())).cloned()
-    };
+    let diagnostics =
+        |path: &Path| f.workspace.diagnostics.lock().get(&("atoll.license-header".into(), path.to_path_buf())).cloned();
 
     f.host.post_events(Some("main"), vec![WorkbenchEvent::FileOpened(to_ipc(&a))]);
     f.host.flush_events_at(Instant::now() + Duration::from_secs(3));
@@ -3854,12 +3850,12 @@ fn vcs_remotes_clipboard_and_open_url() {
 
     // `ui.copy-to-clipboard` requires `clipboard` and addresses the calling window.
     f.take_events();
-    f.run("jobs", "copy", Some("https://github.com/l0ng-ai/openidea")).unwrap();
+    f.run("jobs", "copy", Some("https://github.com/l0ng-ai/atoll")).unwrap();
     let copied = f.take_events().into_iter().find_map(|(client, e)| match e {
         PluginEvent::CopyToClipboard { plugin_id, text } => Some((client, plugin_id, text)),
         _ => None,
     });
-    assert_eq!(copied, Some((Some("main".into()), "jobs".into(), "https://github.com/l0ng-ai/openidea".into())));
+    assert_eq!(copied, Some((Some("main".into()), "jobs".into(), "https://github.com/l0ng-ai/atoll".into())));
 
     f.host.set_capability("jobs", "clipboard", false).unwrap();
     f.take_events();
@@ -3868,16 +3864,14 @@ fn vcs_remotes_clipboard_and_open_url() {
 
     // `ui.open-url` accepts http(s) URLs and rejects other schemes.
     f.take_events();
-    f.run("jobs", "open-url", Some("https://github.com/l0ng-ai/openidea/blob/main/README.md#L1")).unwrap();
+    f.run("jobs", "open-url", Some("https://github.com/l0ng-ai/atoll/blob/main/README.md#L1")).unwrap();
     let opened = f.take_events().into_iter().find_map(|(client, e)| match e {
         PluginEvent::OpenUrl { plugin_id, url } => Some((client, plugin_id, url)),
         _ => None,
     });
     assert_eq!(
         opened,
-        Some(
-            (Some("main".into()), "jobs".into(), "https://github.com/l0ng-ai/openidea/blob/main/README.md#L1".into(),)
-        )
+        Some((Some("main".into()), "jobs".into(), "https://github.com/l0ng-ai/atoll/blob/main/README.md#L1".into(),))
     );
 
     for bad in ["javascript:alert(1)", "file:///etc/passwd", ""] {
@@ -4496,8 +4490,7 @@ fn official_graphviz_turns_its_pages_reports_into_problems() {
     let event = ide_plugin::ViewEvent::Message { text: report.into() };
     f.host.view_event("atoll.graphviz", "preview", event, inv.clone()).unwrap();
     let path = f.project.join("flow.dot");
-    let problems =
-        |f: &Fixture| f.workspace.diagnostics.lock().get(&("atoll.graphviz".into(), path.clone())).cloned();
+    let problems = |f: &Fixture| f.workspace.diagnostics.lock().get(&("atoll.graphviz".into(), path.clone())).cloned();
     let d = problems(&f).expect("published");
     assert_eq!((d.len(), d[0].range.start.line), (1, 2));
     let cleared = ide_plugin::ViewEvent::Message { text: r#"{"op":"problems","items":[]}"#.into() };
@@ -6025,8 +6018,8 @@ fn web_ptys_require_a_current_exact_program_grant_and_project() {
     ] {
         assert!(options(cmd).is_err());
     }
-    let got = options(WebPtyCommand { env: [("ATOLL_WEB_PTY_TEST_NEW".into(), "yes".into())].into(), ..command() })
-        .unwrap();
+    let got =
+        options(WebPtyCommand { env: [("ATOLL_WEB_PTY_TEST_NEW".into(), "yes".into())].into(), ..command() }).unwrap();
     assert_eq!(got.env["ATOLL_WEB_PTY_TEST_NEW"], "yes");
     assert!(f.host.web_pty_options("web-pty", "missing", "main", command()).is_err());
     f.host.set_workspace(None);

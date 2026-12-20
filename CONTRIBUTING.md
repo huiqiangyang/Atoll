@@ -39,7 +39,7 @@ Project layout, coding rules, commands, checks and the evidence a PR needs are i
 
 Plugins: pull requests here add or change official plugins (`plugins/official/`)
 and the plugin API. Community plugins live in their authors' repositories and
-are listed through [l0ng-ai/openidea-plugins](https://github.com/l0ng-ai/openidea-plugins);
+are listed through [l0ng-ai/atoll-plugins](https://github.com/l0ng-ai/atoll-plugins);
 see [`plugins/README.md`](plugins/README.md) § 8.1.
 
 A check on each PR adds `needs-info` when the verification section is missing, or when the PR changes UI files and the section has neither a screenshot nor a recording nor "No visible change". It removes the label once that's fixed.

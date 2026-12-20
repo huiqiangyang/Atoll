@@ -633,11 +633,8 @@ mod tests {
         std::fs::create_dir_all(other.join(".atoll")).unwrap();
         std::fs::create_dir_all(&root).unwrap();
         let python = fake_venv(&other, ".venv");
-        std::fs::write(
-            other.join(".atoll/settings.toml"),
-            "[languages.python]\ninterpreter = \".venv/bin/python\"\n",
-        )
-        .unwrap();
+        std::fs::write(other.join(".atoll/settings.toml"), "[languages.python]\ninterpreter = \".venv/bin/python\"\n")
+            .unwrap();
         // The projects the user opened before this one.
         let config = base.join("config");
         std::fs::create_dir_all(&config).unwrap();

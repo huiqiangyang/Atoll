@@ -13,9 +13,8 @@ use tokio::sync::oneshot;
 type Outputs = Arc<Mutex<Vec<KernelOutput>>>;
 
 fn python() -> PathBuf {
-    let path = PathBuf::from(
-        std::env::var_os("ATOLL_TEST_PYTHON").expect("set ATOLL_TEST_PYTHON to a real ipykernel Python"),
-    );
+    let path =
+        PathBuf::from(std::env::var_os("ATOLL_TEST_PYTHON").expect("set ATOLL_TEST_PYTHON to a real ipykernel Python"));
     assert!(path.is_absolute());
     path
 }

@@ -1,5 +1,5 @@
 [package]
-name = "openidea-p0-probe"
+name = "atoll-p0-probe"
 version = "0.0.1"
 edition = "2024"
 publish = false

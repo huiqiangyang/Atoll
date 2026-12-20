@@ -1,4 +1,4 @@
-use openidea_plugin::{host, register_plugin, *};
+use atoll_plugin::{host, register_plugin, *};
 
 #[derive(Default)]
 struct ExecutionOutput;

@@ -314,11 +314,7 @@ pub async fn svn_version(host: &Host, window: &str, executable: String) -> IdeRe
         let (version, error) = match ide_svn::SvnContext::new(settings).version() {
             Ok((major, minor)) if (major, minor) < ide_svn::MIN_VERSION => (
                 Some(format!("{major}.{minor}")),
-                Some(format!(
-                    "Atoll needs Subversion {}.{} or later",
-                    ide_svn::MIN_VERSION.0,
-                    ide_svn::MIN_VERSION.1
-                )),
+                Some(format!("Atoll needs Subversion {}.{} or later", ide_svn::MIN_VERSION.0, ide_svn::MIN_VERSION.1)),
             ),
             Ok((major, minor)) => (Some(format!("{major}.{minor}")), None),
             Err(e) => (None, Some(e.message)),

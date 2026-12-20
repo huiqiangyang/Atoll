@@ -1,7 +1,7 @@
 //! API 1.18 fixture for `[[contributes.runAnything]]`: `task <name>` lines are
 //! suggested from a fixed task list and claimed when the task exists. The `tasks`
 //! run configuration completes task names in its Arguments field.
-use openidea_plugin::{
+use atoll_plugin::{
     Error, Invocation, Plugin, RunAnything, RunAnythingItem, RunConfigurationCompletion,
     RunConfigurationCompletionItem, register_plugin,
 };

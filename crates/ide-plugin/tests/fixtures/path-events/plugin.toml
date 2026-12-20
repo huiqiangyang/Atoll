@@ -1,7 +1,7 @@
 id = "test.path-events"
 name = "Path event fixture"
 version = "0.1.0"
-engines.openidea = "^1.6"
+engines.atoll = "^1.6"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*"]
 

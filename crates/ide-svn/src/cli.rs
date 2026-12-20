@@ -584,8 +584,9 @@ fn exec(
             && let Some(question) = stderr.unanswered()
         {
             stop(&mut child);
-            return Err(IdeError::unavailable(format!("svn asks something Atoll cannot answer: {question}"))
-                .with_tool("svn"));
+            return Err(
+                IdeError::unavailable(format!("svn asks something Atoll cannot answer: {question}")).with_tool("svn")
+            );
         }
         std::thread::sleep(Duration::from_millis(10));
     };

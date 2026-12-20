@@ -139,11 +139,7 @@ fn scripts_dir() -> PathBuf {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::hash::DefaultHasher::new();
     (ZSHENV, ZPROFILE, ZSHRC, ZLOGIN, BASHRC).hash(&mut hasher);
-    std::env::temp_dir().join(format!(
-        "atoll-shell-integration-{}-{:016x}",
-        env!("CARGO_PKG_VERSION"),
-        hasher.finish()
-    ))
+    std::env::temp_dir().join(format!("atoll-shell-integration-{}-{:016x}", env!("CARGO_PKG_VERSION"), hasher.finish()))
 }
 
 /// Writes through a temporary file and a rename, so a shell (or another process doing the

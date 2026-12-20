@@ -692,7 +692,7 @@ async fn unresponsive_driver_closes_before_reconnect() -> IdeResult<()> {
         name: "Fixture".into(),
         vendor: None,
         jars: vec![std::env::var("JDBC_FIXTURE_JAR").unwrap()],
-        class_name: "ai.openidea.jdbc.SelfTest$Fixture".into(),
+        class_name: "ai.atoll.jdbc.SelfTest$Fixture".into(),
         url_template: String::new(),
     })?;
     let source = DataSource {
@@ -743,7 +743,7 @@ async fn unresponsive_console_cancellation_keeps_other_jdbc_connections() -> Ide
         name: "Fixture".into(),
         vendor: None,
         jars: vec![std::env::var("JDBC_FIXTURE_JAR").unwrap()],
-        class_name: "ai.openidea.jdbc.SelfTest$Fixture".into(),
+        class_name: "ai.atoll.jdbc.SelfTest$Fixture".into(),
         url_template: String::new(),
     })?;
     db.save_sources(vec![DataSource {
@@ -807,7 +807,7 @@ async fn a_lost_session_reconnects_on_the_next_statement() -> IdeResult<()> {
         name: "Fixture".into(),
         vendor: None,
         jars: vec![std::env::var("JDBC_FIXTURE_JAR").unwrap()],
-        class_name: "ai.openidea.jdbc.SelfTest$Fixture".into(),
+        class_name: "ai.atoll.jdbc.SelfTest$Fixture".into(),
         url_template: String::new(),
     })?;
     let source = DataSource {

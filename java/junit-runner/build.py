@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as scratch:
         subprocess.run([tool("javac"), "-encoding", "UTF-8", "-cp", cp, "-d", str(sample),
                         *(str(root / "tests" / t) for t in ("SampleTest.java", "Junit4SampleTest.java", "ParallelSampleTest.java"))], check=True)
         run = subprocess.run([tool("java"), "-cp", os.pathsep.join([str(classes), str(sample), cp]),
-                              "ai.openidea.junit.Runner", "sample.SampleTest"], capture_output=True)
+                              "ai.atoll.junit.Runner", "sample.SampleTest"], capture_output=True)
         out = run.stdout.decode("utf-8")
         print(out)
         expected = [
@@ -65,13 +65,13 @@ with tempfile.TemporaryDirectory() as scratch:
         assert all(out.count(text) == 1 for text in ("hello", "to stderr", "loaded", "class set-up")), out
         assert "\nfrom a thread\n" in out and out.count("from a thread") == 1, out
         method = subprocess.run([tool("java"), "-cp", os.pathsep.join([str(classes), str(sample), cp]),
-                                 "ai.openidea.junit.Runner", "sample.SampleTest#parameterized"], capture_output=True)
+                                 "ai.atoll.junit.Runner", "sample.SampleTest#parameterized"], capture_output=True)
         assert method.stdout.decode().count("testStarted") == 2, method.stdout
         # Tests JUnit runs in parallel report from several threads at once: none may be lost.
         parallel = subprocess.run([tool("java"), "-Djunit.jupiter.execution.parallel.enabled=true",
                                    "-Djunit.jupiter.execution.parallel.mode.default=concurrent",
                                    "-cp", os.pathsep.join([str(classes), str(sample), cp]),
-                                   "ai.openidea.junit.Runner", "sample.ParallelSampleTest"], capture_output=True)
+                                   "ai.atoll.junit.Runner", "sample.ParallelSampleTest"], capture_output=True)
         summary = parallel.stdout.decode().splitlines()[-1]
         assert summary == "4000 tests completed, 2000 failed", summary
         assert parallel.returncode == 1, parallel.returncode
@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as scratch:
         junit4 = [j for j in jars if "/junit/junit/" in j or "hamcrest" in j]
         for classpath in (cp, os.pathsep.join(junit4)):
             run4 = lambda *tests: subprocess.run([tool("java"), "-cp", os.pathsep.join([str(classes), str(sample), classpath]),
-                                                  "ai.openidea.junit.Runner", *tests], capture_output=True)
+                                                  "ai.atoll.junit.Runner", *tests], capture_output=True)
             four = run4("sample.Junit4SampleTest", "sample.Junit4SampleTest$Params", "sample.Junit4SampleTest$Broken")
             out = four.stdout.decode("utf-8")
             print(out)
@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as scratch:
             ]
             missing = [e for e in expected if e not in out]
             assert not missing, missing
-            assert "at ai.openidea.junit." not in out, out
+            assert "at ai.atoll.junit." not in out, out
             assert four.returncode == 1, four.returncode
             method = run4("sample.Junit4SampleTest$Params#parameterized").stdout.decode()
             assert method.count("testStarted") == 2 and "other" not in method, method
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as scratch:
             assert single.returncode == 0 and "1 test completed" in single.stdout.decode(), single.stdout
         print("ok")
         sys.exit(0)
-    with zipfile.ZipFile(root / "openidea-junit-runner.jar", "w") as jar:
+    with zipfile.ZipFile(root / "atoll-junit-runner.jar", "w") as jar:
         for path in sorted(classes.rglob("*.class")):
             entry = zipfile.ZipInfo(path.relative_to(classes).as_posix(), (2026, 1, 1, 0, 0, 0))
             jar.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)

@@ -360,8 +360,7 @@ mod tests {
         let server = devshell.join("atoll-test-nil");
         std::fs::write(&server, "#!/bin/sh\n").unwrap();
         std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut config: LanguageServerConfig =
-            toml::from_str("name = \"nil\"\ncommand = \"atoll-test-nil\"").unwrap();
+        let mut config: LanguageServerConfig = toml::from_str("name = \"nil\"\ncommand = \"atoll-test-nil\"").unwrap();
         config.requires_env = vec!["ATOLL_TEST_IN_DEVSHELL".into()];
         assert!(!ProcessLauncher.available(&config, &root));
         ide_core::project_env::set(

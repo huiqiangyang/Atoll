@@ -934,8 +934,8 @@ mod tests {
         );
         // Non-SSH URLs are untouched even with a `Host *` wildcard in ~/.ssh/config.
         assert_eq!(
-            resolve_ssh_remote_url_with("https://github.com/l0ng-ai/openidea.git", Some(&config)),
-            "https://github.com/l0ng-ai/openidea.git"
+            resolve_ssh_remote_url_with("https://github.com/l0ng-ai/atoll.git", Some(&config)),
+            "https://github.com/l0ng-ai/atoll.git"
         );
     }
 

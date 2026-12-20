@@ -763,10 +763,7 @@ mod tests {
     fn local_dir_follows_the_os_unless_the_variable_is_set() {
         let os = Some(PathBuf::from("/os-local"));
         for var in [None, Some(OsString::new())] {
-            assert_eq!(
-                resolve_local(var, os.clone(), "ai.l0ng.atoll").unwrap(),
-                Path::new("/os-local/ai.l0ng.atoll")
-            );
+            assert_eq!(resolve_local(var, os.clone(), "ai.l0ng.atoll").unwrap(), Path::new("/os-local/ai.l0ng.atoll"));
         }
         assert!(resolve_local(None, None, "id").is_err());
 
