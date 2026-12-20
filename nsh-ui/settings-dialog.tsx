@@ -11,6 +11,7 @@ import { PluginsSettings } from "./plugins-settings";
 import { actionGroups, actionShortcutLabel, type ActionDefinition } from "./actions";
 import { keymapPreset, keymapPresetLabel, setKeymapPreset } from "./keymap-preset";
 import { rpc } from "./rpc";
+import { checkForUpdates } from "./updates";
 import { saveServerAddress, serverAddress, serverDisplayAddress } from "./server-settings";
 import {
   applySettings,
@@ -612,7 +613,12 @@ function AboutPage() {
     <View>
       <SectionTitle>About</SectionTitle>
       <Row label="Workbench" description="Atoll, built with nsh.">
-        <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.mono }}>0.1.0</Text>
+        <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.mono }}>0.1.58</Text>
+      </Row>
+      <Row label="Updates" description="Check GitHub Releases for a newer version.">
+        <Button onPress={() => checkForUpdates()} accessibilityLabel="Check for Updates">
+          <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>Check for Updates</Text>
+        </Button>
       </Row>
       <Row label="Project" description="The project this window is showing.">
         <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
