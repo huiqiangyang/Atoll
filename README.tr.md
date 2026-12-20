@@ -183,9 +183,3 @@ cargo test --workspace
 Arayüz değişikliklerinde gerçek sunucuyu derlenmiş `nsh-ui/dist` ile çalıştırın ve sonucu
 tarayıcıda konsol/sayfa hataları dahil kontrol edin. LSP davranışı için dil sunucusunu
 Ayarlar › Diller bölümünden kurun ve gerçek bir projeyle test edin.
-
-## Lisans
-
-[Apache 2.0](LICENSE). Pakete dahil üçüncü taraf varlıklar [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) dosyasında listelenir.
-
-<sub>JetBrains ile bağlantılı değildir. IntelliJ IDEA, JetBrains s.r.o.'nun ticari markasıdır.</sub>

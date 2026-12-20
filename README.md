@@ -181,9 +181,3 @@ cargo test --workspace
 When changing the UI, run the real server against the built `nsh-ui/dist` and check
 the result in a browser, including console/page errors. For LSP behavior, install the
 language server through Settings › Languages and test against a real project.
-
-## License
-
-[Apache 2.0](LICENSE). Bundled third-party assets are listed in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
-
-<sub>Not affiliated with JetBrains. IntelliJ IDEA is a trademark of JetBrains s.r.o.</sub>

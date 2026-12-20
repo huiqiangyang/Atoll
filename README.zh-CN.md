@@ -166,20 +166,3 @@ cargo test --workspace
 
 修改界面时，请用真实服务端加载构建后的 `nsh-ui/dist` 并在浏览器中检查，包括控制台和页面
 错误。验证 LSP 行为时，在“设置 › 语言”中安装语言服务器并用真实项目测试。
-
-## 赞助
-
-如果 Atoll 帮你节省了时间，可以通过支付宝或微信支付支持它的开发。
-
-<table>
-  <tr>
-    <td align="center"><img src=".github/assets/sponsor-alipay.png" alt="支付宝收款码" width="200"><br>支付宝</td>
-    <td align="center"><img src=".github/assets/sponsor-wechat.png" alt="微信支付收款码" width="200"><br>微信支付</td>
-  </tr>
-</table>
-
-## 许可证
-
-[Apache 2.0](LICENSE)。随附的第三方资源列在 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) 中。
-
-<sub>与 JetBrains 无关联。IntelliJ IDEA 是 JetBrains s.r.o. 的商标。</sub>
