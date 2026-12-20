@@ -4,8 +4,9 @@ name: Plugin index
 # (what released apps read) from the registry, l0ng-ai/atoll-plugins. The
 # official plugins, their key and revocations stay as the release wrote them.
 on:
-  schedule:
-    - cron: "17 * * * *"
+  # No schedule: the registry sends repository_dispatch when its index
+  # changes, and a manual run covers the rest. An hourly cron only flooded
+  # the run list with no-op (skipped/unchanged) runs.
   workflow_dispatch:
   # Sent by the registry when its index changes.
   repository_dispatch:
@@ -22,8 +23,6 @@ env:
 
 jobs:
   merge:
-    # The schedule is for this repository's release; forks can still run it by hand.
-    if: github.event_name != 'schedule' || github.repository == 'l0ng-ai/atoll'
     runs-on: ubuntu-latest
     steps:
       - name: Merge the community index
