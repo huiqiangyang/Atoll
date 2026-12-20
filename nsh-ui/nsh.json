@@ -2,7 +2,7 @@
   "name": "Atoll",
   "id": "ai.l0ng.atoll.nsh",
   "version": "0.1.57",
-  "build": 35,
+  "build": 57,
   "updater": {
     "github": "huiqiangyang/Atoll",
     "publicKey": "MQYHGi+LCDUjNwjWGZrN8sfIs7I1YZ887YbYBsiMPNA=",

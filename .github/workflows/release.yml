@@ -71,13 +71,13 @@ jobs:
           "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Package with bundled server
         shell: bash
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
+        # Version and build come from nsh.json (the single source, matching
+        # the Cargo workspace version) so desktop, Android and web builds
+        # of one tag carry the same numbers.
         run: |
           bash nsh-ui/package.sh --target "${{ matrix.target }}" \
             --out "release-${{ matrix.target }}" \
-            --bundle-server \
-            --build "$BUILD_NUMBER"
+            --bundle-server
       - name: Archive package
         shell: bash
         # Name the archive <Name>-<version>-<os>-<arch>.tar.gz so the release
@@ -110,12 +110,9 @@ jobs:
       # so no --bundle-server here (desktop-only).
       - name: Package Android APK
         shell: bash
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           bash nsh-ui/package.sh --target android --format apk \
-            --out "release-android" \
-            --build "$BUILD_NUMBER"
+            --out "release-android"
       - name: Archive package
         shell: bash
         run: tar -C "release-android" -czf "atoll-android-${GITHUB_REF_NAME:-manual}.tar.gz" .
