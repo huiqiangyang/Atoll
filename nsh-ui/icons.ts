@@ -28,6 +28,7 @@ import fileHtml from "./assets/icons/file-html.svg";
 import fileImage from "./assets/icons/file-image.svg";
 import fileJs from "./assets/icons/file-js.svg";
 import fileJson from "./assets/icons/file-json.svg";
+import fileJava from "./assets/icons/file-java.svg";
 import fileLock from "./assets/icons/file-lock.svg";
 import fileMd from "./assets/icons/file-md.svg";
 import fileRust from "./assets/icons/file-rust.svg";
@@ -96,6 +97,7 @@ export const ICONS: Record<string, unknown> = {
   "file-image": fileImage,
   "file-js": fileJs,
   "file-json": fileJson,
+  "file-java": fileJava,
   "file-lock": fileLock,
   "file-md": fileMd,
   "file-rust": fileRust,

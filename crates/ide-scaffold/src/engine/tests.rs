@@ -53,7 +53,7 @@ fn java_maven_and_gradle_trees() {
     assert_eq!(dir.file_name().unwrap(), "My App");
     assert_eq!(
         tree(&dir),
-        [".gitignore", ".atoll/settings.toml", "pom.xml", "src/main/java/com/example/myapp/Main.java"]
+        [".atoll/settings.toml", ".gitignore", "pom.xml", "src/main/java/com/example/myapp/Main.java"]
     );
     let pom = std::fs::read_to_string(dir.join("pom.xml")).unwrap();
     assert!(pom.contains("<artifactId>my-app</artifactId>"), "{pom}");

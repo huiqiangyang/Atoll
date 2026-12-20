@@ -636,7 +636,7 @@ mod tests {
         // A folder the first sync has yet to create is told apart from a missing debugpy.
         assert_eq!(
             debugpy_probe(&debug, bootstrap),
-            "cd /home/me/proj 2>/dev/null || exit 97; exec env DATA=/home/me/proj/data ATOLL_DEBUG_HOST=127.0.0.1 /opt/py/bin/python -u -c 'import debugpy'"
+            "cd /home/me/proj 2>/dev/null || exit 97; exec env ATOLL_DEBUG_HOST=127.0.0.1 DATA=/home/me/proj/data /opt/py/bin/python -u -c 'import debugpy'"
         );
 
         // A console script runs as a module; the IDE's uploaded copy is the fallback.

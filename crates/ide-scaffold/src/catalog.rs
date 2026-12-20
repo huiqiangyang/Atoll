@@ -300,8 +300,14 @@ mod tests {
 
     #[test]
     fn icons_exist() {
-        let icons = std::fs::read_to_string(Path::new(ROOT).join("src/ui/icons.tsx")).unwrap();
+        let icons = std::fs::read_to_string(Path::new(ROOT).join("nsh-ui/icons.ts")).unwrap();
         for def in all() {
+            assert!(!def.icon.is_empty(), "{}: empty icon", def.id);
+            // `project-*` names are reserved for the project chooser's tiles;
+            // every other icon must be registered in the UI icon set.
+            if def.icon.starts_with("project-") {
+                continue;
+            }
             assert!(
                 icons.contains(&format!("\"{}\":", def.icon)) || icons.contains(&format!("\n  {}:", def.icon)),
                 "{}: no icon `{}`",
