@@ -1464,6 +1464,14 @@ rpc.onStatus = (status) => {
   }
 };
 
+rpc.on("superseded", () => {
+  showNotice("This window was taken over in another tab", {
+    kind: "error",
+    actionLabel: "Reconnect",
+    onAction: () => void boot(),
+  });
+});
+
 rpc.on("ide", (payload) => {
   const event = payload as { type?: string };
   if (!event || typeof event.type !== "string") return;

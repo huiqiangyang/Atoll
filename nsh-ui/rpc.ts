@@ -24,6 +24,39 @@ export class RpcError extends Error {
 import { bundledServerUrl } from "./bundled-server";
 import { configuredServerUrl } from "./server-settings";
 
+/** Window label sent in `hello`. The server keeps one project session per label
+ *  and closes an older socket with `superseded` when another client attaches to
+ *  the same label, so every browser tab needs its own label. It lives in
+ *  sessionStorage so a reload keeps the project the tab had open. The native
+ *  shell is a single window and stays `main`. */
+type TabStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
+
+function tabStorage(): TabStorage | null {
+  try {
+    return (globalThis as { sessionStorage?: TabStorage }).sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function windowLabel(): string {
+  const base = import.meta.url;
+  if (!base.startsWith("http:") && !base.startsWith("https:")) return "main";
+  const key = "atoll.window";
+  const storage = tabStorage();
+  try {
+    const existing = storage?.getItem(key);
+    if (existing) return existing;
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const label = `web-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+    storage?.setItem(key, label);
+    return label;
+  } catch {
+    return `web-${Math.random().toString(36).slice(2, 14)}`;
+  }
+}
+
 export class RpcClient {
   private ws: WebSocket | null = null;
   private nextId = 1;
@@ -97,13 +130,14 @@ export class RpcClient {
 
     return new Promise((resolve, reject) => {
       let settled = false;
+      let superseded = false;
       const ws = new WebSocket(target);
       this.ws = ws;
       this.setStatus("connecting");
 
       ws.onopen = () => {
         if (generation !== this.generation) return;
-        ws.send(JSON.stringify({ type: "hello", window: "main" }));
+        ws.send(JSON.stringify({ type: "hello", window: windowLabel() }));
       };
 
       ws.onmessage = (event) => {
@@ -153,13 +187,20 @@ export class RpcClient {
             this.emit("channelEnd", message);
             return;
           }
+          case "superseded": {
+            // Another client attached to this window label. The server closes
+            // this socket next; don't reclaim the label in a reconnect loop.
+            superseded = true;
+            this.emit("superseded", null);
+            return;
+          }
           default:
             return;
         }
       };
 
       ws.onerror = () => {
-        if (generation !== this.generation) return;
+        if (generation !== this.generation || superseded) return;
         this.setStatus("error");
         if (!settled) {
           settled = true;
@@ -176,8 +217,9 @@ export class RpcClient {
         this.pending.clear();
         this.channels.clear();
         // A failed first connect is not a disconnect: the Settings dialog can
-        // retry it. Only a socket that reached `ready` wakes the reconnector.
-        if (wasReady) for (const listener of this.closeListeners) listener();
+        // retry it. Only a socket that reached `ready` wakes the reconnector,
+        // and a superseded socket was closed on purpose by the server.
+        if (wasReady && !superseded) for (const listener of this.closeListeners) listener();
       };
     });
   }
