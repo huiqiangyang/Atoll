@@ -3,10 +3,11 @@
 // trusted by updater.packages.roots) runs from the next start without a new
 // app build; when there is none, promptForUpdate offers the whole-app
 // update (desktop downloads and installs; iOS/Android opens the release
-// URL). The server advertises its RPC protocol (PROTOCOL_VERSION) in
-// ServerInfo / /api/health, so a TSX package is only offered when the
-// running server speaks the protocol the package was built for — the
-// manifest's minRuntime / build checks gate the rest.
+// Compatibility gate: checkForPackage only offers a package whose
+// minRuntime / build the running app meets, per the signed manifest.
+// The client does not itself compare the server's advertised
+// PROTOCOL_VERSION (ServerInfo / /api/health); a TSX package that needs a
+// newer server protocol must be paired with a whole-app update instead.
 // In a development run / on the web these resolve null: a no-op.
 import { checkForPackage, downloadPackage, promptForUpdate, restartToPackage } from "nsh/updater";
 
