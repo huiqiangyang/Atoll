@@ -4,7 +4,13 @@
   "version": "0.1.57",
   "build": 35,
   "updater": {
-    "github": "huiqiangyang/Atoll"
+    "github": "huiqiangyang/Atoll",
+    "publicKey": "MQYHGi+LCDUjNwjWGZrN8sfIs7I1YZ887YbYBsiMPNA=",
+    "packages": {
+      "roots": [
+        "NKORVHwo19VyKM7rWBlgfQrnk6cVjmyoZxp8bkStqYA="
+      ]
+    }
   },
   "appearance": "dark",
   "web": {

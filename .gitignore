@@ -47,3 +47,6 @@ pycharm-screenshots/
 /out/
 /out-android/
 fixtures/kotlin-gradle/bin/
+
+# NSH signing secrets (keep offline / CI secrets only)
+nsh-ui/keys/*.secret
