@@ -61,7 +61,12 @@ jobs:
       - name: Install nsh (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: irm https://nsh.dev/install.ps1 | iex
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          # install.ps1 puts nsh.exe in %LOCALAPPDATA%\nsh\bin and only adds it
+          # to the user PATH, which the next bash step does not see. Put it on
+          # GITHUB_PATH so package.sh finds it.
+          "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Package with bundled server
         shell: bash
         env:
