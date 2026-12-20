@@ -541,6 +541,88 @@ function contextSummary(text: string): string {
   return parts.length ? parts.join(" · ") : "Session context";
 }
 
+/** A row of the conversation list: one entry, or a run of consecutive
+ *  reasoning/tool entries folded into one collapsed group. */
+type ConversationRow =
+  | { kind: "entry"; entry: AgentEntry; index: number }
+  | { kind: "run"; start: number; count: number; thoughts: number; tools: number; failed: number };
+
+/** Folds each run of consecutive thought/tool entries into one row so a long
+ *  turn stays scannable; a run of one still folds (it is the entry's own fold). */
+function conversationRows(entries: AgentEntry[]): ConversationRow[] {
+  const rows: ConversationRow[] = [];
+  let i = 0;
+  while (i < entries.length) {
+    const entry = entries[i];
+    if (entry.type === "thought" || entry.type === "tool") {
+      const start = i;
+      let thoughts = 0;
+      let tools = 0;
+      let failed = 0;
+      while (i < entries.length && (entries[i].type === "thought" || entries[i].type === "tool")) {
+        const part = entries[i];
+        if (part.type === "thought") thoughts += 1;
+        else if (part.type === "tool") {
+          tools += 1;
+          if (part.status === "failed") failed += 1;
+        }
+        i += 1;
+      }
+      rows.push({ kind: "run", start, count: i - start, thoughts, tools, failed });
+      continue;
+    }
+    rows.push({ kind: "entry", entry, index: i });
+    i += 1;
+  }
+  return rows;
+}
+
+/** The label of a folded run: what it holds and how it ended. */
+function runLabel(run: Extract<ConversationRow, { kind: "run" }>): string {
+  const parts: string[] = [];
+  if (run.tools > 0) parts.push(`${run.tools} tool${run.tools === 1 ? "" : "s"}`);
+  if (run.thoughts > 0) parts.push(`${run.thoughts} thought${run.thoughts === 1 ? "" : "s"}`);
+  return parts.join(" · ") || "Details";
+}
+
+/** A run of consecutive thought/tool entries, collapsed by default; expanding
+ *  it shows the entries as they were, each still foldable on its own. */
+function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { kind: "run" }>; entries: () => AgentEntry[] }) {
+  const run = () => props.run();
+  const key = () => `${props.task}:run:${run().start}`;
+  const open = () => isOpen(key());
+  const active = () => props.entries().some((entry) => entry.type === "tool" && entry.status === "running");
+  return (
+    <View style={{ maxWidth: 940 }}>
+      <Button
+        onPress={() => toggle(key())}
+        style={{ minHeight: 24, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 6, borderRadius: M.rowRadius, cursor: "pointer" }}
+        hoverStyle={{ backgroundColor: T.hover }}
+        focusVisibleStyle={focusRing}
+        accessibilityLabel={`${runLabel(run())}${run().failed > 0 ? `, ${run().failed} failed` : ""}`}
+        accessibilityHint={open() ? "Hides the steps" : "Shows the steps"}
+      >
+        <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
+        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
+          {active() ? "Working…" : runLabel(run())}
+        </Text>
+        <If when={run().failed > 0}>
+          <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>
+            {`${run().failed} failed`}
+          </Text>
+        </If>
+      </Button>
+      <If when={open()}>
+        <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.border, gap: 2 }}>
+          <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
+            {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
+          </Each>
+        </View>
+      </If>
+    </View>
+  );
+}
+
 function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
@@ -1193,6 +1275,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
 export function AgentConversation(props: { task: () => string }) {
   const task = () => agentTasks()[props.task()];
   const entries = () => agentEntries()[props.task()] ?? [];
+  const rows = () => conversationRows(entries());
   const state = () => agentEntryState()[props.task()];
   // A long reply can run past the viewport while the user reads further up: the
   // list then offers a way back instead of pulling the view around.
@@ -1212,8 +1295,8 @@ export function AgentConversation(props: { task: () => string }) {
       <TaskHeader task={task} />
       <View style={{ flex: 1, minHeight: 0 }}>
         <List
-          each={entries()}
-          keyExtractor={(_entry, index) => String(index)}
+          each={rows()}
+          keyExtractor={(row) => (row.kind === "run" ? `run:${row.start}` : `entry:${row.index}`)}
           estimatedItemSize={72}
           initialScrollAtEnd
           alignment="bottom"
@@ -1237,7 +1320,12 @@ export function AgentConversation(props: { task: () => string }) {
           }
           empty={<ConversationEmpty task={task} state={state} onRetry={() => void loadAgentEntries(props.task())} />}
         >
-          {(entry, index) => <EntryRow task={props.task()} entry={entry} index={index} />}
+          {(row) => {
+            const current = row();
+            return current.kind === "run"
+              ? <RunGroup task={props.task()} run={() => current} entries={() => entries().slice(current.start, current.start + current.count)} />
+              : <EntryRow task={props.task()} entry={() => current.entry} index={() => current.index} />;
+          }}
         </List>
         <If when={!atEnd()}>
           <View style={{ position: "absolute", right: 16, bottom: 12 }}>
