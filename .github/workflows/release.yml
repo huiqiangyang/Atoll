@@ -80,20 +80,31 @@ jobs:
             --bundle-server
       - name: Archive package
         shell: bash
-        # Name the archive <Name>-<version>-<os>-<arch>.tar.gz so the release
+        # Name the archive <Name>-<version>-<os>-<arch>.<ext> so the release
         # job's `nsh update-manifest` recognises it as an update archive.
+        # macOS/Windows get a zip (ditto keeps the .app bundle intact; a
+        # .dmg/.pkg would need the server packaged separately), Linux keeps
+        # the tar.gz convention.
         run: |
           case "${{ matrix.target }}" in
-            linux)   ARCH=x86_64; OS=linux;  ;;
-            macos)   ARCH=aarch64; OS=macos; ;;
+            linux)   ARCH=x86_64; OS=linux;   ;;
+            macos)   ARCH=aarch64; OS=macos;  ;;
             windows) ARCH=x86_64; OS=windows; ;;
           esac
           VERSION="${GITHUB_REF_NAME#v}"
-          tar -C "release-${{ matrix.target }}" -czf "Atoll-${VERSION}-${OS}-${ARCH}.tar.gz" .
+          if [ "${{ matrix.target }}" = linux ]; then
+            tar -C "release-${{ matrix.target }}" -czf "Atoll-${VERSION}-${OS}-${ARCH}.tar.gz" .
+          elif [ "${{ matrix.target }}" = macos ]; then
+            ditto -c -k --keepParent "release-${{ matrix.target }}/Atoll.app" "Atoll-${VERSION}-${OS}-${ARCH}.zip"
+          else
+            python3 -c "import shutil; shutil.make_archive('Atoll-${VERSION}-${OS}-${ARCH}', 'zip', 'release-${{ matrix.target }}')"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atoll-${{ matrix.target }}
-          path: Atoll-*.tar.gz
+          path: |
+            Atoll-*.tar.gz
+            Atoll-*.zip
           if-no-files-found: error
 
   android:
@@ -115,11 +126,15 @@ jobs:
             --out "release-android"
       - name: Archive package
         shell: bash
-        run: tar -C "release-android" -czf "atoll-android-${GITHUB_REF_NAME:-manual}.tar.gz" .
+        # Ship the .apk itself, not a tar.gz around it.
+        run: |
+          apk="$(find release-android -name '*.apk' -print -quit)"
+          [ -n "$apk" ] || { echo "no .apk in release-android"; exit 1; }
+          cp "$apk" "Atoll-${GITHUB_REF_NAME#v}-android.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atoll-android
-          path: atoll-android-*.tar.gz
+          path: Atoll-*-android.apk
           if-no-files-found: error
 
   release:
@@ -155,12 +170,17 @@ jobs:
         run: |
           export PATH="$PATH:$HOME/.nsh/bin"
           printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
-          nsh update-manifest artifacts/atoll-*/Atoll-*.tar.gz --package artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg \
+          nsh update-manifest artifacts/atoll-linux/Atoll-* artifacts/atoll-macos/Atoll-* artifacts/atoll-windows/Atoll-* --package artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg \
             --key "$RUNNER_TEMP/update.secret" \
             --entry nsh-ui \
             --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
             --out artifacts
           rm -f "$RUNNER_TEMP/update.secret"
+      - name: Checksums
+        run: |
+          cd artifacts
+          find . -type f \( -name 'Atoll-*' -o -name 'latest.json*' \) -exec sha256sum {} + > SHA256SUMS.txt
+          cd ..
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
