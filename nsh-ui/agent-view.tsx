@@ -81,7 +81,7 @@ function cardStyle() {
 function Lines(props: { text: () => string; color?: string; italic?: boolean; mono?: boolean }) {
   const lines = () => (props.text() || " ").split("\n");
   return (
-    <View style={{ gap: 0 }}>
+    <View selectable style={{ gap: 0 }}>
       <Each of={lines()} key="index">
         {(line) => (
           <Text
@@ -198,7 +198,7 @@ function MessageBody(props: { text: () => string; markdown?: boolean }) {
   const blocks = () => (props.markdown === false ? [] : parseMarkdown(props.text()));
   const plain = () => (props.text() || " ").split("\n");
   return (
-    <View style={{ gap: 6 }}>
+    <View selectable style={{ gap: 6 }}>
       <If when={props.markdown === false}>
         <Each of={plain()} key="index">
           {(line) => (
