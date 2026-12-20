@@ -1,7 +1,8 @@
 name: Package release
 
 on:
-  workflow_dispatch:
+  # Tag-only: a release is a tagged commit. Manual dispatch only made
+  # duplicate runs next to the tag's own run.
   push:
     tags:
       - "v*"
@@ -11,7 +12,8 @@ permissions:
 
 concurrency:
   group: package-${{ github.ref }}
-  cancel-in-progress: false
+  # A re-pushed tag supersedes the previous run instead of queueing behind it.
+  cancel-in-progress: true
 
 jobs:
   web:
