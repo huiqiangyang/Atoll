@@ -203,29 +203,48 @@ the manifest URL from the connected server (`<server>/updates/latest.json`), so
 `nsh.json` sets `"source": "runtime"` and `"allowHttp": true` under `updater` and
 `updater.packages` (plain HTTP is accepted only on the manifest's own origin).
 
-For each release:
+`scripts/fetch-updates.py` (Python 3, stdlib only) does the whole sync:
 
-1. Unpack the release's `Atoll-<version>-update-feed.tar.gz` into the server's
-   `updates/` folder. It holds `latest.json` and `latest.json.sig` written by
-   `nsh update-manifest` without `--base-url`, so every URL in the manifest is
-   relative to the manifest and resolves on the server. (Do not copy the GitHub
-   release's top-level `latest.json` / `latest.json.sig`; those point at
-   `https://github.com/.../releases/download/<tag>/...`.)
-2. Put the files the manifest names beside it:
-   - `Atoll-<version>.nshpkg` — signed OTA package of the workbench code (used on
-     every platform; applies from the next start, iOS/Android included)
-   - `Atoll-<version>-android.apk` — the Android app build the manifest's
-     `platforms.android` link opens in the browser when a new app build is needed
-   - `Atoll-<version>-linux-x86_64.tar.gz`,
-     `Atoll-<version>-macos-aarch64.zip`,
-     `Atoll-<version>-windows-x86_64.zip` — desktop app builds for whole-app
-     updates
-   - `notes.<tag>.md` — only for languages the manifest lists notes in
-3. No server restart or client change is needed. The next update check of a
-   connected client fetches `latest.json` and its signature: OTA runs first
-   (`checkForPackage` → `downloadPackage` → `restartToPackage` / next start),
-   then whole-app updates (`checkForUpdate`: desktop downloads with progress and
-   calls `installAndRestart`; Android/iOS opens the archive URL).
+```sh
+python3 scripts/fetch-updates.py                      # latest release to ~/.atoll/updates
+python3 scripts/fetch-updates.py --version 0.1.60 --dest /srv/atoll/updates
+python3 scripts/fetch-updates.py --platform android   # Android + OTA package + notes
+```
+
+It resolves the GitHub release, downloads `Atoll-<version>-update-feed.tar.gz`
+(the signed `latest.json` + `latest.json.sig` written by `nsh update-manifest`
+without `--base-url`, so every URL in the manifest is relative to the manifest and
+resolves on the server), reads the manifest and downloads every file it names into
+`updates/`. Files are verified against the manifest's size/SHA-256 — or GitHub's
+release asset digest/size where the manifest has none, such as the
+`platforms.android` link — staged under a temporary name, and renamed into place.
+`latest.json.sig` and `latest.json` are written last, so a client never reads a
+manifest whose files are not in place yet. The script is idempotent: verified files
+are skipped; `--force` re-downloads, `--platform` limits which platform entries are
+fetched (the manifest still lists the others). `GITHUB_TOKEN` / `GH_TOKEN` raises
+API rate limits or reaches private repositories.
+
+The files in `updates/`:
+
+- `latest.json`, `latest.json.sig` — the relative-URL manifest and its signature
+  (never copy the GitHub release's top-level `latest.json`: that one points at
+  `https://github.com/.../releases/download/<tag>/...`)
+- `Atoll-<version>.nshpkg` — signed OTA package of the workbench code (used on
+  every platform; applies from the next start, iOS/Android included)
+- `Atoll-<version>-android.apk` — the Android app build the manifest's
+  `platforms.android` link opens in the browser when a new app build is needed
+- `Atoll-<version>-linux-x86_64.tar.gz`,
+  `Atoll-<version>-macos-aarch64.zip`,
+  `Atoll-<version>-windows-x86_64.zip` — desktop app builds for whole-app updates
+- `notes.<tag>.md` — only for languages the manifest lists notes in
+
+No server restart or client change is needed. The next update check of a connected
+client fetches `latest.json` and its signature: OTA runs first (`checkForPackage` →
+`downloadPackage` → `restartToPackage` / next start), then whole-app updates
+(`checkForUpdate`: desktop downloads with progress and calls `installAndRestart`;
+Android/iOS opens the archive URL).
+
+By hand, the same placement is:
 
 ```sh
 V=0.1.60

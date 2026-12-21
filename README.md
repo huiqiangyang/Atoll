@@ -155,22 +155,43 @@ Native clients check for updates on the `atoll-server` they are connected to.
 at run time: `"updater": { "source": "runtime", "allowHttp": true, "packages": { "source": "runtime", "allowHttp": true, … } }`),
 so updates work over a LAN or an HTTPS proxy without the client reaching GitHub.
 
-For each release, put the following in the server's `updates/` folder:
+For each release, the script in this repository fetches and places everything:
 
-1. Unpack the release's `Atoll-<version>-update-feed.tar.gz`: it holds
-   `latest.json` and `latest.json.sig` with **relative** URLs, so the manifest,
-   the OTA package and the archives are served from the same server origin.
-2. Put the same release's files the manifest names beside them:
-   - `Atoll-<version>.nshpkg` — OTA update of the workbench code (all platforms)
-   - `Atoll-<version>-android.apk` — Android app build (opened in the browser
-     when a new app build is needed)
-   - `Atoll-<version>-linux-x86_64.tar.gz`, `Atoll-<version>-macos-aarch64.zip`,
-     `Atoll-<version>-windows-x86_64.zip` — desktop app builds
-   - `notes.<tag>.md` if the manifest carries localized notes
-3. Nothing needs restarting: the files are read per request. Connected clients
-   discover the release on their next update check — the OTA `.nshpkg` applies
-   from the next start, desktop whole-app updates download and restart, and
-   Android opens the APK URL from the server.
+```sh
+python3 scripts/fetch-updates.py                      # latest release into ~/.atoll/updates
+python3 scripts/fetch-updates.py --version 0.1.60     # a specific release
+python3 scripts/fetch-updates.py --dest /srv/atoll/updates
+python3 scripts/fetch-updates.py --platform android   # Android + OTA package + notes only
+```
+
+The script finds the release on GitHub, downloads `Atoll-<version>-update-feed.tar.gz`,
+reads its relative-URL manifest and downloads every file the manifest names into the
+server's `updates/` folder, verifying each against the manifest's size and SHA-256 (or
+GitHub's release asset digest where the manifest has none, such as the Android link).
+Files are staged and renamed into place; `latest.json.sig` and `latest.json` are
+written last. It is idempotent (already verified files are skipped; `--force`
+re-downloads) and needs only Python 3. Set `GITHUB_TOKEN` / `GH_TOKEN` for higher
+API rate limits or private repositories; `--platform` limits which platform entries
+are fetched (the manifest still lists the others).
+
+What ends up in the server's `updates/` folder:
+
+- `latest.json`, `latest.json.sig` — the signed manifest with **relative** URLs, so
+  the manifest, the OTA package and the archives are served from the same server
+  origin
+- `Atoll-<version>.nshpkg` — OTA update of the workbench code (all platforms)
+- `Atoll-<version>-android.apk` — Android app build (opened in the browser when a
+  new app build is needed)
+- `Atoll-<version>-linux-x86_64.tar.gz`, `Atoll-<version>-macos-aarch64.zip`,
+  `Atoll-<version>-windows-x86_64.zip` — desktop app builds
+- `notes.<tag>.md` if the manifest carries localized notes
+
+Nothing needs restarting: the files are read per request. Connected clients
+discover the release on their next update check — the OTA `.nshpkg` applies from the
+next start, desktop whole-app updates download and restart, and Android opens the
+APK URL from the server.
+
+To place the files by hand instead:
 
 ```sh
 V=0.1.60

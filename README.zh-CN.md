@@ -142,19 +142,38 @@ Release 并附上产物。
 运行时更新源：`"updater": { "source": "runtime", "allowHttp": true, "packages": { "source": "runtime", "allowHttp": true, … } }`），
 所以更新可以走局域网或 HTTPS 反向代理，不要求客户端设备能访问 GitHub。
 
-每个新版本只需把以下文件放进服务端的 `updates/` 目录：
+每个新版本可以用仓库里的脚本自动拉取并放好：
 
-1. 解压该版本的 `Atoll-<version>-update-feed.tar.gz`：其中的 `latest.json` 与
-   `latest.json.sig` 使用**相对 URL**，使 manifest、OTA 包和归档共用同一服务器源。
-2. 把该版本 manifest 指向的文件放在同目录：
-   - `Atoll-<version>.nshpkg` —— 工作台代码的 OTA 更新（所有平台）
-   - `Atoll-<version>-android.apk` —— Android 应用包（需要新应用构建时在浏览器打开下载）
-   - `Atoll-<version>-linux-x86_64.tar.gz`、`Atoll-<version>-macos-aarch64.zip`、
-     `Atoll-<version>-windows-x86_64.zip` —— 桌面应用包
-   - `notes.<tag>.md`（若 manifest 带多语言更新说明）
-3. 无需重启服务：文件按请求实时读取。已连接的客户端下次检查更新即可发现 ——
-   OTA `.nshpkg` 在下次启动生效，桌面整包下载后安装重启，Android 打开服务器上的
-   APK 下载地址。
+```sh
+python3 scripts/fetch-updates.py                      # 拉取最新 release 到 ~/.atoll/updates
+python3 scripts/fetch-updates.py --version 0.1.60     # 指定版本
+python3 scripts/fetch-updates.py --dest /srv/atoll/updates
+python3 scripts/fetch-updates.py --platform android   # 只拉 Android + OTA 包 + 更新说明
+```
+
+脚本从 GitHub 找到对应 Release，下载 `Atoll-<version>-update-feed.tar.gz`，读取其中
+相对 URL 的 manifest，再把 manifest 引用的每个文件下载到服务端的 `updates/` 目录，并按
+manifest 的 size/SHA-256 校验（manifest 没写哈希的条目如 Android 链接，用 GitHub
+release asset 的 digest 校验）。文件先写入临时名再原子重命名，`latest.json.sig` 与
+`latest.json` 最后写入。脚本幂等（已校验通过的文件跳过，`--force` 强制重下），只依赖
+Python 3。需要更高 API 配额或私有仓库时设 `GITHUB_TOKEN` / `GH_TOKEN`；`--platform`
+可限制只下载哪些平台条目（manifest 仍会列出其他平台）。
+
+最终服务端 `updates/` 目录里是：
+
+- `latest.json`、`latest.json.sig` —— 使用**相对 URL** 的签名 manifest，使 manifest、
+  OTA 包和归档共用同一服务器源
+- `Atoll-<version>.nshpkg` —— 工作台代码的 OTA 更新（所有平台）
+- `Atoll-<version>-android.apk` —— Android 应用包（需要新应用构建时在浏览器打开下载）
+- `Atoll-<version>-linux-x86_64.tar.gz`、`Atoll-<version>-macos-aarch64.zip`、
+  `Atoll-<version>-windows-x86_64.zip` —— 桌面应用包
+- `notes.<tag>.md`（若 manifest 带多语言更新说明）
+
+无需重启服务：文件按请求实时读取。已连接的客户端下次检查更新即可发现 ——
+OTA `.nshpkg` 在下次启动生效，桌面整包下载后安装重启，Android 打开服务器上的
+APK 下载地址。
+
+也可以手动放置：
 
 ```sh
 V=0.1.60
