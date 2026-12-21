@@ -119,6 +119,14 @@ jobs:
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
       # Mobile clients talk to a configured atoll-server over the network,
       # so no --bundle-server here (desktop-only).
+      - name: Use the repository's Android debug keystore
+        # nsh signs with `~/.android/debug.keystore` when no release keystore
+        # is passed; a fresh one on every runner would make each APK's
+        # signature differ, so it could not install over the previous release.
+        # The committed keystore keeps the same key across CI and local builds.
+        run: |
+          mkdir -p "$HOME/.android"
+          cp nsh-ui/android-debug.keystore "$HOME/.android/debug.keystore"
       - name: Package Android APK
         shell: bash
         run: |
