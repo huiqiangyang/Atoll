@@ -192,10 +192,56 @@ Store publishing and signed updates use the official `nsh` release commands
   Android/iOS opens the archive URL from the same server).
 - OTA TSX packages use `nsh keygen` / `nsh certify` / `nsh publish --key --cert`
   and `nsh update-manifest`; only enable after the client/server RPC protocol
-  compatibility is versioned. `release.yml` writes the self-hosted feed as
-  `Atoll-<version>-update-feed.tar.gz` (relative-URL manifest + signature) to
-  unpack into `~/.atoll/updates` beside the release's `.nshpkg`, `.apk` and
-  desktop archives.
+  compatibility is versioned.
+
+#### Self-hosted feed on `atoll-server`
+
+`atoll-server` serves the files in its home's `updates/` folder (default
+`~/.atoll/updates`; `<home>/updates` with `--home` / `ATOLL_SERVER_HOME`) at
+`/updates/<file>` — no auth, `no-cache`, flat file names only. The client derives
+the manifest URL from the connected server (`<server>/updates/latest.json`), so
+`nsh.json` sets `"source": "runtime"` and `"allowHttp": true` under `updater` and
+`updater.packages` (plain HTTP is accepted only on the manifest's own origin).
+
+For each release:
+
+1. Unpack the release's `Atoll-<version>-update-feed.tar.gz` into the server's
+   `updates/` folder. It holds `latest.json` and `latest.json.sig` written by
+   `nsh update-manifest` without `--base-url`, so every URL in the manifest is
+   relative to the manifest and resolves on the server. (Do not copy the GitHub
+   release's top-level `latest.json` / `latest.json.sig`; those point at
+   `https://github.com/.../releases/download/<tag>/...`.)
+2. Put the files the manifest names beside it:
+   - `Atoll-<version>.nshpkg` — signed OTA package of the workbench code (used on
+     every platform; applies from the next start, iOS/Android included)
+   - `Atoll-<version>-android.apk` — the Android app build the manifest's
+     `platforms.android` link opens in the browser when a new app build is needed
+   - `Atoll-<version>-linux-x86_64.tar.gz`,
+     `Atoll-<version>-macos-aarch64.zip`,
+     `Atoll-<version>-windows-x86_64.zip` — desktop app builds for whole-app
+     updates
+   - `notes.<tag>.md` — only for languages the manifest lists notes in
+3. No server restart or client change is needed. The next update check of a
+   connected client fetches `latest.json` and its signature: OTA runs first
+   (`checkForPackage` → `downloadPackage` → `restartToPackage` / next start),
+   then whole-app updates (`checkForUpdate`: desktop downloads with progress and
+   calls `installAndRestart`; Android/iOS opens the archive URL).
+
+```sh
+V=0.1.60
+mkdir -p ~/.atoll/updates
+tar -xzf "Atoll-${V}-update-feed.tar.gz" -C ~/.atoll/updates
+gh release download "v${V}" --repo huiqiangyang/Atoll --dir ~/.atoll/updates \
+  --pattern "Atoll-${V}.nshpkg" \
+  --pattern "Atoll-${V}-android.apk" \
+  --pattern "Atoll-${V}-linux-x86_64.tar.gz" \
+  --pattern "Atoll-${V}-macos-aarch64.zip" \
+  --pattern "Atoll-${V}-windows-x86_64.zip"
+```
+
+The Android job copies `nsh-ui/android-debug.keystore` to
+`$HOME/.android/debug.keystore` before `nsh package` so every CI build is signed by
+the same key and can install over the previous release.
 
 Release builds should set `build` (and usually `version`) in `nsh.json`, or
 override with `--build` / `--app-version` from CI. The desktop package carries

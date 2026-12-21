@@ -143,11 +143,50 @@ for all flags, signing, store publishing and update notes.
 
 `.github/workflows/release.yml` builds the web site and bundled desktop packages for
 Linux, macOS and Windows on `v*` tags or manual dispatch, uploads them as workflow
-artifacts, and on tags creates a GitHub Release with the artifacts. The release also
-carries `Atoll-<version>-update-feed.tar.gz` for self-hosted updates: unpack it into
-the server home's `updates/` directory (`~/.atoll/updates`) next to the release's
-`.nshpkg`, Android `.apk` and desktop archives, and `atoll-server` serves them at
-`/updates/latest.json` for connected clients to update from.
+artifacts, and on tags creates a GitHub Release with the artifacts.
+
+### Self-hosted updates
+
+Native clients check for updates on the `atoll-server` they are connected to.
+`atoll-server` serves the files in its home's `updates/` folder — default
+`~/.atoll/updates`, or `<home>/updates` with `--home` / `ATOLL_SERVER_HOME` — at
+`/updates/<file>` (no auth, like the web assets). The client passes
+`<server>/updates/latest.json` to `nsh/updater` (`nsh.json` opts into a feed chosen
+at run time: `"updater": { "source": "runtime", "allowHttp": true, "packages": { "source": "runtime", "allowHttp": true, … } }`),
+so updates work over a LAN or an HTTPS proxy without the client reaching GitHub.
+
+For each release, put the following in the server's `updates/` folder:
+
+1. Unpack the release's `Atoll-<version>-update-feed.tar.gz`: it holds
+   `latest.json` and `latest.json.sig` with **relative** URLs, so the manifest,
+   the OTA package and the archives are served from the same server origin.
+2. Put the same release's files the manifest names beside them:
+   - `Atoll-<version>.nshpkg` — OTA update of the workbench code (all platforms)
+   - `Atoll-<version>-android.apk` — Android app build (opened in the browser
+     when a new app build is needed)
+   - `Atoll-<version>-linux-x86_64.tar.gz`, `Atoll-<version>-macos-aarch64.zip`,
+     `Atoll-<version>-windows-x86_64.zip` — desktop app builds
+   - `notes.<tag>.md` if the manifest carries localized notes
+3. Nothing needs restarting: the files are read per request. Connected clients
+   discover the release on their next update check — the OTA `.nshpkg` applies
+   from the next start, desktop whole-app updates download and restart, and
+   Android opens the APK URL from the server.
+
+```sh
+V=0.1.60
+mkdir -p ~/.atoll/updates
+tar -xzf "Atoll-${V}-update-feed.tar.gz" -C ~/.atoll/updates
+gh release download "v${V}" --repo huiqiangyang/Atoll --dir ~/.atoll/updates \
+  --pattern "Atoll-${V}.nshpkg" \
+  --pattern "Atoll-${V}-android.apk" \
+  --pattern "Atoll-${V}-linux-x86_64.tar.gz" \
+  --pattern "Atoll-${V}-macos-aarch64.zip" \
+  --pattern "Atoll-${V}-windows-x86_64.zip"
+```
+
+Do not copy the release's top-level `latest.json` / `latest.json.sig`: those pin
+absolute GitHub URLs for the default GitHub feed. The `-update-feed.tar.gz` archive
+is the relative-URL pair for a self-hosted server.
 
 ## Plugins
 

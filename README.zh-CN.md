@@ -131,11 +131,45 @@ bash nsh-ui/package.sh --target windows --format msix
 
 `.github/workflows/release.yml` 在 `v*` 标签或手动触发时构建 Web 站点及带服务端的
 Linux、macOS、Windows 桌面包并上传为 workflow artifact；标签触发时还会创建 GitHub
-Release 并附上产物。Release 同时附带自托管更新源
-`Atoll-<version>-update-feed.tar.gz`：解压到服务端 home 下的 `updates/` 目录
-（默认 `~/.atoll/updates`），并把该版本的 `.nshpkg`、Android `.apk` 和桌面归档放在
-同一目录，`atoll-server` 会通过 `/updates/latest.json` 提供，已连接的客户端即可从服务端
-检查和下载更新。
+Release 并附上产物。
+
+### 自托管更新源
+
+原生客户端会向当前连接的 `atoll-server` 检查更新。`atoll-server` 通过
+`/updates/<file>` 直接托管其 home 目录下 `updates/` 里的文件（默认
+`~/.atoll/updates`，可用 `--home` / `ATOLL_SERVER_HOME` 改 home），与 Web 静态资源一样
+无需鉴权。客户端把 `<服务器>/updates/latest.json` 传给 `nsh/updater`（`nsh.json` 选择
+运行时更新源：`"updater": { "source": "runtime", "allowHttp": true, "packages": { "source": "runtime", "allowHttp": true, … } }`），
+所以更新可以走局域网或 HTTPS 反向代理，不要求客户端设备能访问 GitHub。
+
+每个新版本只需把以下文件放进服务端的 `updates/` 目录：
+
+1. 解压该版本的 `Atoll-<version>-update-feed.tar.gz`：其中的 `latest.json` 与
+   `latest.json.sig` 使用**相对 URL**，使 manifest、OTA 包和归档共用同一服务器源。
+2. 把该版本 manifest 指向的文件放在同目录：
+   - `Atoll-<version>.nshpkg` —— 工作台代码的 OTA 更新（所有平台）
+   - `Atoll-<version>-android.apk` —— Android 应用包（需要新应用构建时在浏览器打开下载）
+   - `Atoll-<version>-linux-x86_64.tar.gz`、`Atoll-<version>-macos-aarch64.zip`、
+     `Atoll-<version>-windows-x86_64.zip` —— 桌面应用包
+   - `notes.<tag>.md`（若 manifest 带多语言更新说明）
+3. 无需重启服务：文件按请求实时读取。已连接的客户端下次检查更新即可发现 ——
+   OTA `.nshpkg` 在下次启动生效，桌面整包下载后安装重启，Android 打开服务器上的
+   APK 下载地址。
+
+```sh
+V=0.1.60
+mkdir -p ~/.atoll/updates
+tar -xzf "Atoll-${V}-update-feed.tar.gz" -C ~/.atoll/updates
+gh release download "v${V}" --repo huiqiangyang/Atoll --dir ~/.atoll/updates \
+  --pattern "Atoll-${V}.nshpkg" \
+  --pattern "Atoll-${V}-android.apk" \
+  --pattern "Atoll-${V}-linux-x86_64.tar.gz" \
+  --pattern "Atoll-${V}-macos-aarch64.zip" \
+  --pattern "Atoll-${V}-windows-x86_64.zip"
+```
+
+不要复制 Release 顶层的 `latest.json` / `latest.json.sig`：那是给 GitHub 默认更新源用的、
+URL 写死为 GitHub 绝对地址；自托管服务器请用 `-update-feed.tar.gz` 里的相对 URL 版本。
 
 ## 插件
 
