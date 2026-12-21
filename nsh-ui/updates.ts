@@ -1,39 +1,182 @@
-// App self-updates via nsh/updater, driven by nsh.json's "updater" source
-// (GitHub Releases). OTA first: a newer signed TSX package (checkForPackage,
-// trusted by updater.packages.roots) runs from the next start without a new
-// app build; when there is none, promptForUpdate offers the whole-app
-// update (desktop downloads and installs; iOS/Android opens the release
-// Compatibility gate: checkForPackage only offers a package whose
-// minRuntime / build the running app meets, per the signed manifest.
-// The client does not itself compare the server's advertised
-// PROTOCOL_VERSION (ServerInfo / /api/health); a TSX package that needs a
-// newer server protocol must be paired with a whole-app update instead.
-// In a development run / on the web these resolve null: a no-op.
-import { checkForPackage, downloadPackage, promptForUpdate, restartToPackage } from "nsh/updater";
+// App self-updates from the atoll-server this window is connected to: its
+// `/updates/` feed (`latest.json`, `latest.json.sig`, the OTA package and the
+// app archives). nsh.json opts into a feed chosen at run time
+// (`"source": "runtime"`), so the update requests go to the server over the
+// same network as the workbench, with no dependency on GitHub Releases from
+// the client's device.
+//
+// OTA first: a newer signed TSX package (`checkForPackage`) runs from the
+// next start without a new app build. When no package is offered,
+// `checkForUpdate` offers a new app build: desktop downloads and restarts;
+// Android/iOS open the archive's URL for the user to install.
+import { openUrl } from "nsh";
+import {
+  checkForPackage,
+  checkForUpdate,
+  downloadPackage,
+  downloadUpdate,
+  installAndRestart,
+  restartToPackage,
+  runningPackage,
+  shellInfo,
+} from "nsh/updater";
+import { startProgress } from "./progress";
+import { errorText, rpc } from "./rpc";
+import { showNotice } from "./workbench";
 
-/** OTA check: download a newer signed package and restart into it. */
-async function checkForPackageUpdate(): Promise<boolean> {
-  const update = await checkForPackage().catch(() => null);
-  if (!update) return false;
+type AppUpdate = NonNullable<Awaited<ReturnType<typeof checkForUpdate>>>;
+
+/** Whether this run is the browser build, whose updates are the server's deploy. */
+function isWebClient(): boolean {
+  const base = import.meta.url;
+  return base.startsWith("http:") || base.startsWith("https:");
+}
+
+/** The manifest URL on the connected server (`<server>/updates/latest.json`). */
+function feedUrl(): string | null {
+  const base = rpc.serverHttpBase;
+  if (!base) return null;
   try {
-    await downloadPackage();
+    return new URL("updates/latest.json", base).toString();
   } catch {
-    return false;
+    return null;
   }
-  await restartToPackage().catch(() => {});
+}
+
+function isUnavailable(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM"
+  );
+}
+
+function bytesLabel(received: number, total: number | null | undefined): string {
+  const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return total ? `${mb(received)} / ${mb(total)}` : mb(received);
+}
+
+/** The running workbench version: the OTA package's when one runs, else the
+ *  installed app's; empty on the web and on runtimes without version info. */
+export function workbenchVersion(): string {
+  try {
+    const running = runningPackage();
+    if (running?.version) return running.version;
+    const shell = shellInfo();
+    if (shell?.version) return shell.version;
+  } catch {
+    /* older runtimes and the web have no shell info */
+  }
+  return "";
+}
+
+/** OTA: download a newer signed package from the server feed. `true`: handled
+ *  (downloaded and restarting, or waiting for the next start). */
+async function installPackage(quiet: boolean, url: string): Promise<boolean> {
+  const update = await checkForPackage({ url }).catch((error: unknown) => {
+    if (quiet) return null;
+    throw error;
+  });
+  if (!update) return false;
+  const progress = quiet ? null : startProgress(`Updating to Atoll ${update.version}`);
+  try {
+    await downloadPackage(({ received, total }) => {
+      progress?.set(total ? received / total : null, bytesLabel(received, total));
+    });
+  } catch (error) {
+    progress?.fail(`Update failed: ${errorText(error)}`);
+    if (quiet) return false;
+    throw error;
+  }
+  try {
+    await restartToPackage();
+    progress?.finish(`Restarting into Atoll ${update.version}`);
+  } catch (error) {
+    if (!isUnavailable(error)) {
+      progress?.fail(`Update failed: ${errorText(error)}`);
+      if (!quiet) throw error;
+      return true;
+    }
+    // Android and iOS run the downloaded package from the app's next start.
+    progress?.finish(`Atoll ${update.version} will run on the next start`);
+    if (!quiet) showNotice(`Restart Atoll to run ${update.version}`);
+  }
   return true;
 }
 
-/** Quiet background check at startup; shows nothing unless an update waits. */
-export function checkForUpdatesQuietly(): void {
-  void checkForPackageUpdate()
-    .then((installed) => (installed ? undefined : promptForUpdate({ quiet: true })))
-    .catch(() => {});
+/** Whole-app update where the app can install it (desktop): download and
+ *  restart into the new build. */
+async function downloadAppUpdate(update: AppUpdate): Promise<void> {
+  const progress = startProgress(`Downloading Atoll ${update.version}`);
+  try {
+    await downloadUpdate(({ received, total }) => {
+      progress.set(total ? received / total : null, bytesLabel(received, total));
+    });
+    progress.set(null, "Installing…");
+    await installAndRestart();
+    progress.finish(`Installed Atoll ${update.version}`);
+  } catch (error) {
+    progress.fail(`Update failed: ${errorText(error)}`);
+  }
 }
 
-/** Manual "Check for Updates…" — OTA first, then the whole-app prompt. */
+function openDownload(update: AppUpdate): void {
+  void openUrl(update.url).catch((error: unknown) => {
+    showNotice(`Cannot open the download: ${errorText(error)}`, { kind: "error" });
+  });
+}
+
+function offerAppUpdate(update: AppUpdate): void {
+  const action = update.canInstall ? "Install" : "Download";
+  showNotice(`Atoll ${update.version} is available`, {
+    actionLabel: action,
+    onAction: () => {
+      if (update.canInstall) void downloadAppUpdate(update);
+      else openDownload(update);
+    },
+  });
+}
+
+async function runCheck(quiet: boolean): Promise<void> {
+  if (isWebClient()) {
+    if (!quiet) showNotice("The web workbench updates with the server");
+    return;
+  }
+  const url = feedUrl();
+  if (!url) {
+    if (!quiet) showNotice("Not connected to the server", { kind: "error" });
+    return;
+  }
+  if (await installPackage(quiet, url)) return;
+  const update = await checkForUpdate({ url }).catch((error: unknown) => {
+    if (quiet) return null;
+    throw error;
+  });
+  if (!update) {
+    if (!quiet) showNotice("Atoll is up to date");
+    return;
+  }
+  if (quiet) {
+    offerAppUpdate(update);
+    return;
+  }
+  if (update.canInstall) {
+    await downloadAppUpdate(update);
+    return;
+  }
+  // Android/iOS: open the new build's download URL in the browser.
+  showNotice(`Opening the Atoll ${update.version} download…`);
+  await openUrl(update.url);
+}
+
+/** Quiet background check at startup: installs/offers silently. */
+export function checkForUpdatesQuietly(): void {
+  void runCheck(true).catch(() => {});
+}
+
+/** Manual "Check for Updates…": reports failures and "up to date". */
 export function checkForUpdates(): void {
-  void checkForPackageUpdate()
-    .then((installed) => (installed ? undefined : promptForUpdate()))
-    .catch(() => {});
+  void runCheck(false).catch((error: unknown) => {
+    showNotice(`Update check failed: ${errorText(error)}`, { kind: "error" });
+  });
 }

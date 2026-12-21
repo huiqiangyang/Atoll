@@ -11,7 +11,7 @@ import { prefs, setEditorSoftWrap } from "./settings";
 import { saveServerAddress, serverDisplayAddress } from "./server-settings";
 import { boot, connLabel, connection, projectName } from "./workbench";
 import { rpc } from "./rpc";
-import { checkForUpdates } from "./updates";
+import { checkForUpdates, workbenchVersion } from "./updates";
 
 const THEMES: Array<{ value: ThemeMode; label: string }> = [
   { value: "dark", label: "Dark" },
@@ -226,9 +226,11 @@ function AboutSection() {
     <View>
       <MobileSectionHeader title="About" />
       <MobileRow label="Workbench" description="Atoll, built with nsh.">
-        <Text style={{ color: T.muted, fontSize: MOBILE.meta, fontFamily: T.mono }}>0.1.58</Text>
+        <Text style={{ color: T.muted, fontSize: MOBILE.meta, fontFamily: T.mono }}>
+          {workbenchVersion() || rpc.serverVersion || "unknown"}
+        </Text>
       </MobileRow>
-      <MobileRow label="Updates" description="Check GitHub Releases for a newer version.">
+      <MobileRow label="Updates" description="Check the connected server for a newer version.">
         <Button onPress={() => checkForUpdates()} accessibilityLabel="Check for Updates">
           <Text style={{ color: T.fg, fontSize: MOBILE.meta, fontFamily: T.ui }}>Check for Updates</Text>
         </Button>

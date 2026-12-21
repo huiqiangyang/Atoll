@@ -181,12 +181,21 @@ Store publishing and signed updates use the official `nsh` release commands
   `"store"` object or a `store/` directory and keep credentials in CI secrets,
   never in the repository. `nsh publish status` / `nsh publish doctor` inspect
   a release.
-- Self-updates on desktops use `nsh.json` `"updater"` (`github` or a signed
-  manifest URL with `publicKey`) and the `nsh/updater` module; the client does
-  not call it yet.
+- Self-updates use `nsh/updater` against the connected `atoll-server`'s
+  `/updates/` directory (`~/.atoll/updates` by default): the signed
+  `latest.json` + `latest.json.sig`, the OTA `.nshpkg` and the app archives
+  are served from that one origin. `nsh.json` sets
+  `"updater": { "source": "runtime", "allowHttp": true, "packages": { "source": "runtime", "allowHttp": true, … } }`,
+  so the client passes the server's manifest URL at each check: OTA first
+  (`checkForPackage`, `downloadPackage`, `restartToPackage`), then a
+  whole-app update (`checkForUpdate`: desktop downloads and restarts,
+  Android/iOS opens the archive URL from the same server).
 - OTA TSX packages use `nsh keygen` / `nsh certify` / `nsh publish --key --cert`
   and `nsh update-manifest`; only enable after the client/server RPC protocol
-  compatibility is versioned.
+  compatibility is versioned. `release.yml` writes the self-hosted feed as
+  `Atoll-<version>-update-feed.tar.gz` (relative-URL manifest + signature) to
+  unpack into `~/.atoll/updates` beside the release's `.nshpkg`, `.apk` and
+  desktop archives.
 
 Release builds should set `build` (and usually `version`) in `nsh.json`, or
 override with `--build` / `--app-version` from CI. The desktop package carries

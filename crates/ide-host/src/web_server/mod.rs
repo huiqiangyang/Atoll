@@ -215,6 +215,9 @@ struct ServerState {
     shell: Arc<WebShellState>,
     hub: Arc<WebEventHub>,
     web_dir: PathBuf,
+    /// App update feed (`latest.json`, its signature, OTA packages and app
+    /// archives), served under `/updates/` so clients update from this server.
+    updates_dir: PathBuf,
     base_path: Option<String>,
     auth_token: Option<String>,
     instance: String,
@@ -228,6 +231,13 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         std::fs::create_dir_all(dir)
             .map_err(|e| IdeError::internal(format!("cannot create {}: {e}", dir.display())))?;
     }
+    // Drop the release's update feed files here (`latest.json`,
+    // `latest.json.sig`, `.nshpkg` and platform archives); `nsh update-manifest`
+    // writes the manifest and its signature, and `/updates/` serves them.
+    let updates_dir = base.join("updates");
+    std::fs::create_dir_all(&updates_dir)
+        .map_err(|e| IdeError::internal(format!("cannot create {}: {e}", updates_dir.display())))?;
+    let updates_dir = dunce::canonicalize(&updates_dir).unwrap_or(updates_dir);
     let web_dir = dunce::canonicalize(&config.web_dir).map_err(|e| {
         IdeError::invalid(format!(
             "web assets directory {} is not readable: {e} (build the frontend with `pnpm build` or pass --web-dir)",
@@ -304,6 +314,7 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         shell,
         hub,
         web_dir,
+        updates_dir,
         base_path: config.base_path.as_deref().and_then(normalize_base_path),
         auth_token: config.auth_token,
         instance: generate_token()[..16].to_owned(),
@@ -719,6 +730,13 @@ async fn handle_http(req: Request<Incoming>, state: Arc<ServerState>) -> Respons
 
     let head_only = req.method() == Method::HEAD;
     let gzip = accepts_gzip(&req);
+
+    // Self-hosted app update feed. The updater's requests carry no
+    // credentials, and static assets are public too; only files directly
+    // inside `updates_dir` are served.
+    if let Some(name) = effective_path.strip_prefix("/updates/") {
+        return serve_update_file(&state.updates_dir, name, head_only, gzip).await;
+    }
 
     // Resolve static assets inside `web_dir` (supporting reverse-proxy subpaths even when rewrite=false).
     if let Some((file_path, rel_path)) = resolve_static_asset(&state.web_dir, &effective_path) {
@@ -1184,6 +1202,9 @@ fn content_type_for(rel: &str) -> &'static str {
         "ttf" => "font/ttf",
         "otf" => "font/otf",
         "wasm" => "application/wasm",
+        "md" => "text/markdown; charset=utf-8",
+        "sig" => "application/pgp-signature",
+        "apk" => "application/vnd.android.package-archive",
         _ => "application/octet-stream",
     }
 }
@@ -1248,6 +1269,32 @@ async fn serve_static_file(path: &Path, rel: &str, head_only: bool, gzip: bool) 
         builder = builder.header(header::CONTENT_ENCODING, "gzip");
     }
     builder.body(Full::new(Bytes::from(payload))).unwrap()
+}
+
+/// Serves one file of the update feed (`/updates/<name>`): a flat file name
+/// directly inside `updates_dir`, with no directory traversal or nested paths.
+async fn serve_update_file(
+    updates_dir: &Path,
+    raw_name: &str,
+    head_only: bool,
+    gzip: bool,
+) -> Response<Full<Bytes>> {
+    let Some(name) = percent_decode(raw_name) else {
+        return text_response(StatusCode::BAD_REQUEST, "text/plain; charset=utf-8", "Bad Request");
+    };
+    let clean = !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0']);
+    if !clean {
+        return text_response(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", "Not Found");
+    }
+    let candidate = updates_dir.join(&name);
+    let Ok(canon) = dunce::canonicalize(&candidate) else {
+        return text_response(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", "Not Found");
+    };
+    if !canon.starts_with(updates_dir) || !canon.is_file() {
+        return text_response(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", "Not Found");
+    }
+    // `updates/…` keeps the feed out of the immutable `assets/` cache rule.
+    serve_static_file(&canon, &format!("updates/{name}"), head_only, gzip).await
 }
 
 fn inject_web_meta(html: &str) -> String {
@@ -1337,6 +1384,56 @@ mod tests {
         assert_eq!(strip_base_path("/ide/api/health", Some("ide")), "/api/health");
         assert_eq!(strip_base_path("/ide", Some("ide")), "/");
         assert_eq!(strip_base_path("/other/path", Some("ide")), "/other/path");
+    }
+
+    #[tokio::test]
+    async fn serves_self_hosted_update_feed_without_auth() {
+        let tmp = tempfile::tempdir().unwrap();
+        let web_dir = tmp.path().join("dist");
+        let home_dir = tmp.path().join("home");
+        std::fs::create_dir_all(&web_dir).unwrap();
+        std::fs::write(web_dir.join("index.html"), "<!doctype html><html><head></head><body>ok</body></html>").unwrap();
+        std::fs::create_dir_all(home_dir.join("updates")).unwrap();
+        std::fs::create_dir_all(home_dir.join("config")).unwrap();
+        std::fs::write(home_dir.join("updates/latest.json"), r#"{"id":"ai.l0ng.atoll.nsh"}"#).unwrap();
+        std::fs::write(home_dir.join("config/private.txt"), "secret").unwrap();
+
+        let server = start(
+            WebServerConfig {
+                host: "127.0.0.1".into(),
+                port: 0,
+                base_path: None,
+                web_dir,
+                project: None,
+                trust_project: false,
+                auth_token: Some("a-token".into()),
+            },
+            home_dir,
+        )
+        .await
+        .unwrap();
+
+        // The update feed is public: updater requests carry no auth credentials.
+        let (status, headers, body) = http_get(server.addr, "/updates/latest.json", &[]).await;
+        assert_eq!(status, 200);
+        assert_eq!(headers.get("content-type").map(String::as_str), Some("application/json; charset=utf-8"));
+        assert!(body.contains("ai.l0ng.atoll.nsh"));
+
+        let (status, _, _) = http_get(server.addr, "/updates/latest.json.sig", &[]).await;
+        assert_eq!(status, 404);
+
+        // Traversal out of `updates/` and nested paths are refused.
+        for path in [
+            "/updates/../config/private.txt",
+            "/updates/%2e%2e%2fconfig%2fprivate.txt",
+            "/updates/..",
+            "/updates/",
+        ] {
+            let (status, _, _) = http_get(server.addr, path, &[]).await;
+            assert_eq!(status, 404, "{path}");
+        }
+
+        server.shutdown().await;
     }
 
     async fn http_get(

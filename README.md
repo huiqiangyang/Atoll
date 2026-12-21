@@ -143,7 +143,11 @@ for all flags, signing, store publishing and update notes.
 
 `.github/workflows/release.yml` builds the web site and bundled desktop packages for
 Linux, macOS and Windows on `v*` tags or manual dispatch, uploads them as workflow
-artifacts, and on tags creates a GitHub Release with the artifacts.
+artifacts, and on tags creates a GitHub Release with the artifacts. The release also
+carries `Atoll-<version>-update-feed.tar.gz` for self-hosted updates: unpack it into
+the server home's `updates/` directory (`~/.atoll/updates`) next to the release's
+`.nshpkg`, Android `.apk` and desktop archives, and `atoll-server` serves them at
+`/updates/latest.json` for connected clients to update from.
 
 ## Plugins
 

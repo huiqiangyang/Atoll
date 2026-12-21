@@ -4,12 +4,15 @@
   "version": "0.1.59",
   "build": 59,
   "updater": {
-    "github": "huiqiangyang/Atoll",
+    "source": "runtime",
+    "allowHttp": true,
     "publicKey": "MQYHGi+LCDUjNwjWGZrN8sfIs7I1YZ887YbYBsiMPNA=",
     "packages": {
       "roots": [
         "NKORVHwo19VyKM7rWBlgfQrnk6cVjmyoZxp8bkStqYA="
-      ]
+      ],
+      "source": "runtime",
+      "allowHttp": true
     }
   },
   "appearance": "dark",

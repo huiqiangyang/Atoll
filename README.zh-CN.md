@@ -131,7 +131,11 @@ bash nsh-ui/package.sh --target windows --format msix
 
 `.github/workflows/release.yml` 在 `v*` 标签或手动触发时构建 Web 站点及带服务端的
 Linux、macOS、Windows 桌面包并上传为 workflow artifact；标签触发时还会创建 GitHub
-Release 并附上产物。
+Release 并附上产物。Release 同时附带自托管更新源
+`Atoll-<version>-update-feed.tar.gz`：解压到服务端 home 下的 `updates/` 目录
+（默认 `~/.atoll/updates`），并把该版本的 `.nshpkg`、Android `.apk` 和桌面归档放在
+同一目录，`atoll-server` 会通过 `/updates/latest.json` 提供，已连接的客户端即可从服务端
+检查和下载更新。
 
 ## 插件
 

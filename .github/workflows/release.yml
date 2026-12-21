@@ -176,6 +176,27 @@ jobs:
             --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
             --out artifacts
           rm -f "$RUNNER_TEMP/update.secret"
+      - name: Write self-hosted update feed
+        # The feed atoll-server serves from its `updates/` directory
+        # (`<server>/updates/latest.json`): the same release's manifest with
+        # relative URLs beside its files, including the Android APK the app
+        # opens when a new build is needed. Packed as one archive for an admin
+        # to unpack into `~/.atoll/updates` next to the release files.
+        env:
+          NSH_UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+        run: |
+          export PATH="$PATH:$HOME/.nsh/bin"
+          VERSION="${GITHUB_REF_NAME#v}"
+          printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
+          mkdir -p artifacts/selfhost
+          nsh update-manifest artifacts/atoll-linux/Atoll-* artifacts/atoll-macos/Atoll-* artifacts/atoll-windows/Atoll-* \
+            --link "android=Atoll-${VERSION}-android.apk" \
+            --package "artifacts/Atoll-${VERSION}.nshpkg" \
+            --key "$RUNNER_TEMP/update.secret" \
+            --entry nsh-ui \
+            --out artifacts/selfhost
+          tar -C artifacts/selfhost -czf "$PWD/artifacts/Atoll-${VERSION}-update-feed.tar.gz" latest.json latest.json.sig
+          rm -rf artifacts/selfhost "$RUNNER_TEMP/update.secret"
       - name: Checksums
         run: |
           cd artifacts
