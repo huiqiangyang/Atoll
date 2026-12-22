@@ -1,8 +1,8 @@
 {
   "name": "Atoll",
   "id": "ai.l0ng.atoll.nsh",
-  "version": "0.1.62",
-  "build": 62,
+  "version": "0.1.63",
+  "build": 63,
   "updater": {
     "source": "runtime",
     "allowHttp": true,
