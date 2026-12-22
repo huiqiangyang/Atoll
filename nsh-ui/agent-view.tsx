@@ -719,6 +719,14 @@ function subagentStatusLabel(status: string): string {
 function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
+  // The reply's copy button floats over the message instead of taking a column
+  // beside it, so the text keeps the full width of the conversation column.
+  const replyHover = signal(false);
+  const compact = () => windowSize().width < 760;
+  effect(() => {
+    key();
+    replyHover.set(false);
+  });
   return (
     <View style={{ width: "100%", alignItems: "center" }}>
     <View style={{ width: "100%", maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 3 : 0 }}>
@@ -820,17 +828,32 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             </If>
           </If>
           <If when={!isSessionContext((entry() as Extract<AgentEntry, { type: "agent" }>).text)}>
-            <View style={{ width: "100%", flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
-              </View>
-              <IconButton
-                icon="copy"
-                label="Copy the reply"
-                size={12}
-                style={{ width: 20, height: 20 }}
-                onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
-              />
+            <View
+              style={{ position: "relative", width: "100%" }}
+              onMouseEnter={() => replyHover.set(true)}
+              onMouseLeave={() => replyHover.set(false)}
+            >
+              <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+              <If when={replyHover() || compact()}>
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    paddingLeft: 6,
+                    backgroundColor: T.island,
+                    borderRadius: M.controlRadius,
+                  }}
+                >
+                  <IconButton
+                    icon="copy"
+                    label="Copy the reply"
+                    size={12}
+                    style={{ width: 20, height: 20 }}
+                    onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
+                  />
+                </View>
+              </If>
             </View>
           </If>
         </View>
