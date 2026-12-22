@@ -595,54 +595,56 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
   const open = () => isOpen(key());
   const active = () => props.entries().some((entry) => entry.type === "tool" && entry.status === "running");
   return (
-    <View style={{ width: "100%", maxWidth: 940 }}>
-      <Button
-        onPress={() => toggle(key())}
-        style={{
-          alignSelf: "flex-start",
-          minHeight: 28,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 7,
-          paddingHorizontal: 9,
-          borderRadius: 7,
-          borderWidth: 1,
-          borderColor: T.border,
-          backgroundColor: T.elev,
-          cursor: "pointer",
-        }}
-        hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
-        focusVisibleStyle={focusRing}
-        accessibilityLabel={`${runLabel(run())}${run().failed > 0 ? `, ${run().failed} failed` : ""}`}
-        accessibilityHint={open() ? "Hides the steps" : "Shows the steps"}
-      >
-        <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.6} />
-        <If when={active()}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
-        </If>
-        <Text
+    <View style={{ width: "100%", alignItems: "center" }}>
+      <View style={{ width: "100%", maxWidth: 940 }}>
+        <Button
+          onPress={() => toggle(key())}
           style={{
-            color: active() ? T.fg : T.muted,
-            fontSize: M.tiny,
-            fontWeight: active() ? "600" : "400",
-            fontFamily: T.ui,
+            alignSelf: "flex-start",
+            minHeight: 28,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 7,
+            paddingHorizontal: 9,
+            borderRadius: 7,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+            cursor: "pointer",
           }}
+          hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel={`${runLabel(run())}${run().failed > 0 ? `, ${run().failed} failed` : ""}`}
+          accessibilityHint={open() ? "Hides the steps" : "Shows the steps"}
         >
-          {active() ? "Working…" : runLabel(run())}
-        </Text>
-        <If when={run().failed > 0}>
-          <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>
-            {`${run().failed} failed`}
+          <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.6} />
+          <If when={active()}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
+          </If>
+          <Text
+            style={{
+              color: active() ? T.fg : T.muted,
+              fontSize: M.tiny,
+              fontWeight: active() ? "600" : "400",
+              fontFamily: T.ui,
+            }}
+          >
+            {active() ? "Working…" : runLabel(run())}
           </Text>
+          <If when={run().failed > 0}>
+            <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>
+              {`${run().failed} failed`}
+            </Text>
+          </If>
+        </Button>
+        <If when={open()}>
+          <View style={{ marginTop: 5, paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 2, borderLeftColor: T.border, gap: 3 }}>
+            <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
+              {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
+            </Each>
+          </View>
         </If>
-      </Button>
-      <If when={open()}>
-        <View style={{ marginTop: 5, paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 2, borderLeftColor: T.border, gap: 3 }}>
-          <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
-            {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
-          </Each>
-        </View>
-      </If>
+      </View>
     </View>
   );
 }
@@ -668,11 +670,13 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
   return (
+    <View style={{ width: "100%", alignItems: "center" }}>
     <View style={{ width: "100%", maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 4 : 0 }}>
       <If when={entry().type === "user"}>
-        <View style={{ width: "100%", alignItems: "flex-end" }}>
+        <View style={{ width: "100%", flexDirection: "row", justifyContent: "flex-end" }}>
           <View
             style={{
+              minWidth: 140,
               maxWidth: "86%",
               paddingHorizontal: 12,
               paddingVertical: 9,
@@ -941,6 +945,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
         </View>
       </If>
     </View>
+    </View>
   );
 }
 
@@ -1014,11 +1019,11 @@ function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => st
   const tone = () => (limited() ? T.danger : T.warning);
   return (
     <If when={!!retry() || !!interrupted() || limited()}>
+      <View style={{ flexShrink: 0, width: "100%", alignItems: "center", paddingHorizontal: 12, paddingTop: 10 }}>
       <View
         style={{
-          flexShrink: 0,
-          marginHorizontal: 12,
-          marginTop: 10,
+          width: "100%",
+          maxWidth: 940,
           paddingHorizontal: 10,
           paddingVertical: 8,
           flexDirection: "row",
@@ -1092,6 +1097,7 @@ function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => st
             </If>
           </View>
         </If>
+      </View>
       </View>
     </If>
   );
@@ -1755,7 +1761,7 @@ export function AgentConversation(props: { task: () => string }) {
           initialScrollAtEnd
           alignment="bottom"
           maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
-          contentStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 14, alignItems: "center" }}
+          contentStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 14 }}
           style={{ flex: 1, minHeight: 0 }}
           ref={(ref) => {
             list = ref;
@@ -1766,7 +1772,7 @@ export function AgentConversation(props: { task: () => string }) {
           }}
           footer={
             <If when={working()}>
-              <View style={{ width: "100%", maxWidth: 940, paddingTop: 2, paddingBottom: 4, flexDirection: "row" }}>
+              <View style={{ width: "100%", paddingTop: 2, paddingBottom: 4, flexDirection: "row", justifyContent: "center" }}>
                 <View
                   style={{
                     height: 26,
