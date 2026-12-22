@@ -1,5 +1,5 @@
-// Native Git blame gutter: the author, commit and date at the end of each
-// visible line, aligned with the editor's real row boxes. The plugin API's
+// Native Git blame gutter: the author and date at the end of each visible
+// line, aligned with the editor's real row boxes. The plugin API's
 // decorations cannot carry trailing text, so this is a first-class workbench
 // feature rather than a plugin surface.
 import { Text, View, signal } from "nsh";
@@ -93,10 +93,6 @@ function loadBlame(path: string, text: string): void {
     });
 }
 
-function shortCommit(commit: string): string {
-  return /^0+$/.test(commit) ? "local" : commit.slice(0, 8);
-}
-
 function hash(value: string): number {
   let result = 0;
   for (let index = 0; index < value.length; index++) result = (result * 31 + value.charCodeAt(index)) | 0;
@@ -108,7 +104,7 @@ type BlameRow = {
   top: number;
   height: number;
   author: string;
-  detail: string;
+  date: string;
   summary: string;
   band: number;
   commit: string;
@@ -201,7 +197,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
         top: top + line * height - scroll,
         height,
         author: item.author || "unknown",
-        detail: `${shortCommit(item.commit)}${item.timeMs ? ` · ${formatDate(item.timeMs)}` : ""}`,
+        date: item.timeMs ? formatDate(item.timeMs) : "",
         summary: item.summary ?? "",
         band: Math.abs(hash(item.commit ?? "")) % 2,
         commit: item.commit ?? "",
@@ -228,7 +224,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
         {(row) => (
           <Button
             disabled={!row().commit || /^0+$/.test(row().commit)}
-            accessibilityLabel={`Line ${row().line + 1}: ${row().author} ${row().detail} ${row().summary}`}
+            accessibilityLabel={`Line ${row().line + 1}: ${row().author} ${row().date} ${row().summary}`}
             onPress={() => {
               if (!row().commit || /^0+$/.test(row().commit)) return;
               void openCommitDetails({
@@ -267,7 +263,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
                   numberOfLines: 1,
                 }}
               >
-                {`${row().author} · ${row().detail}`}
+                {row().date ? `${row().author} · ${row().date}` : row().author}
               </Text>
             }>
               <Text
@@ -293,7 +289,7 @@ export function NativeBlameColumn(props: { tab: () => Tab; editor: () => EditorR
                   numberOfLines: 1,
                 }}
               >
-                {row().detail}
+                {row().date}
               </Text>
             </If>
           </Button>

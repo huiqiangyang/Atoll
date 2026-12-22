@@ -506,7 +506,7 @@ function EditorPage() {
           onChange={(value) => updateDraft({ editorShowLineNumbers: value })}
         />
       </Row>
-      <Row label="Git blame annotations" description="Show the author, commit and date at the end of each line.">
+      <Row label="Git blame annotations" description="Show the author and date at the end of each line.">
         <Toggle
           value={() => draft().editorShowBlame}
           label="Git blame annotations"
