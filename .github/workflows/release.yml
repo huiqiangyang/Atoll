@@ -82,9 +82,8 @@ jobs:
         shell: bash
         # Name the archive <Name>-<version>-<os>-<arch>.<ext> so the release
         # job's `nsh update-manifest` recognises it as an update archive.
-        # macOS/Windows get a zip (ditto keeps the .app bundle intact; a
-        # .dmg/.pkg would need the server packaged separately), Linux keeps
-        # the tar.gz convention.
+        # nsh's updater replaces the app with the archive's single top-level
+        # directory, so every archive here holds only `Atoll/` or `Atoll.app/`.
         run: |
           case "${{ matrix.target }}" in
             linux)   ARCH=x86_64; OS=linux;   ;;
@@ -93,11 +92,12 @@ jobs:
           esac
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${{ matrix.target }}" = linux ]; then
-            tar -C "release-${{ matrix.target }}" -czf "Atoll-${VERSION}-${OS}-${ARCH}.tar.gz" .
+            tar -C "release-${{ matrix.target }}" -czf "Atoll-${VERSION}-${OS}-${ARCH}.tar.gz" Atoll
           elif [ "${{ matrix.target }}" = macos ]; then
             ditto -c -k --keepParent "release-${{ matrix.target }}/Atoll.app" "Atoll-${VERSION}-${OS}-${ARCH}.zip"
           else
-            python3 -c "import shutil; shutil.make_archive('Atoll-${VERSION}-${OS}-${ARCH}', 'zip', 'release-${{ matrix.target }}')"
+            python3 -c "import shutil; shutil.make_archive('Atoll-${VERSION}-${OS}-${ARCH}', 'zip', 'release-${{ matrix.target }}', 'Atoll')"
+            cp "release-${{ matrix.target }}/Atoll-setup.exe" "Atoll-${VERSION}-${OS}-${ARCH}-setup.exe"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -105,6 +105,7 @@ jobs:
           path: |
             Atoll-*.tar.gz
             Atoll-*.zip
+            Atoll-*-setup.exe
           if-no-files-found: error
 
   android:
@@ -178,7 +179,7 @@ jobs:
         run: |
           export PATH="$PATH:$HOME/.nsh/bin"
           printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
-          nsh update-manifest artifacts/atoll-linux/Atoll-* artifacts/atoll-macos/Atoll-* artifacts/atoll-windows/Atoll-* --package artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg \
+          nsh update-manifest artifacts/atoll-linux/Atoll-*.tar.gz artifacts/atoll-macos/Atoll-*.zip artifacts/atoll-windows/Atoll-*.zip --package artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg \
             --key "$RUNNER_TEMP/update.secret" \
             --entry nsh-ui \
             --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
@@ -197,7 +198,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
           mkdir -p artifacts/selfhost
-          nsh update-manifest artifacts/atoll-linux/Atoll-* artifacts/atoll-macos/Atoll-* artifacts/atoll-windows/Atoll-* \
+          nsh update-manifest artifacts/atoll-linux/Atoll-*.tar.gz artifacts/atoll-macos/Atoll-*.zip artifacts/atoll-windows/Atoll-*.zip \
             --link "android=Atoll-${VERSION}-android.apk" \
             --package "artifacts/Atoll-${VERSION}.nshpkg" \
             --key "$RUNNER_TEMP/update.secret" \

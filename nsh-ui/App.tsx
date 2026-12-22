@@ -3,6 +3,7 @@ import { Command, ContextMenu, Dialog, Input, Menu, Toast, ToastStack, type Comm
 import { Button } from "./ui-button";
 import { MenuItem } from "./ui-menu-item";
 import { Head } from "nsh/web";
+import { titleBar } from "nsh/desktop";
 import { fileIcon } from "./file-icons";
 import { iconAsset } from "./icons";
 import { rpc } from "./rpc";
@@ -80,7 +81,6 @@ import { EditorIsland } from "./editor";
 import { initLsp } from "./lsp";
 import { bottomSize, endResize, loadLayout, moveResize, resizing } from "./layout";
 import { ResizeHandle } from "./resize-handle";
-import { WindowControls, WindowResizeEdges } from "./window-chrome";
 import { initFileEvents } from "./file-ops";
 import { SettingsSurface } from "./settings-dialog";
 import { BranchWidget } from "./branch-widget";
@@ -128,13 +128,13 @@ export function TitleBar() {
     <View
       desktop={{ windowDrag: true }}
       style={{
-        height: M.titlebar,
+        height: titleBar().height || M.titlebar,
         flexShrink: 0,
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
-        paddingLeft: 10,
-        paddingRight: 8,
+        paddingLeft: titleBar().left + 10,
+        paddingRight: titleBar().right + 8,
       }}
     >
       <Button
@@ -188,7 +188,6 @@ export function TitleBar() {
           onPress={() => void openSettings()}
         />
       </View>
-      <WindowControls />
     </View>
   );
 }
@@ -1421,7 +1420,6 @@ export function App() {
             }}
           />
         </If>
-        <WindowResizeEdges />
       </If>
       <CrashBoundary label="Plugin overlays" compact>
         <PluginOverlays />

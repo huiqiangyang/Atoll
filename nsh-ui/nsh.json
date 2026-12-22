@@ -16,6 +16,12 @@
     }
   },
   "appearance": "dark",
+  "window": {
+    "titleBar": {
+      "style": "hidden",
+      "height": 40
+    }
+  },
   "web": {
     "base": "/"
   },
