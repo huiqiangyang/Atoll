@@ -630,24 +630,68 @@ function runLabel(run: Extract<ConversationRow, { kind: "run" }>): string {
   return parts.join(" · ") || "Details";
 }
 
-/** A run of consecutive thought/tool entries, collapsed by default; expanding
- *  it shows the entries as they were, each still foldable on its own. */
-/** A run of consecutive thought/tool entries, shown as a compact block so every
- *  step and its result stays visible without cards or extra spacing. */
+/** A run of consecutive thought/tool entries: one unified group, collapsed by
+ *  default. Expanding shows each step inline (tool status/title/command/duration,
+ *  thought preview), still compact. */
 function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { kind: "run" }>; entries: () => AgentEntry[] }) {
   const run = () => props.run();
+  const key = () => `${props.task}:run:${run().start}`;
+  const open = () => isOpen(key());
+  const active = () => props.entries().some((entry) => entry.type === "tool" && entry.status === "running");
+  const summary = () => {
+    const label = runLabel(run());
+    return active() ? `Working… · ${label}` : label;
+  };
   return (
-    <View
-      style={{ width: "100%", alignItems: "center" }}
-      accessibilityLabel={runLabel(run())}
-    >
-      <View style={{ width: "100%", maxWidth: 940, flexDirection: "row", gap: 8 }}>
-        <View style={{ width: 2, borderRadius: 1, backgroundColor: T.border, marginVertical: 3 }} />
-        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
-            {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
-          </Each>
-        </View>
+    <View style={{ width: "100%", alignItems: "center" }}>
+      <View style={{ width: "100%", maxWidth: 940 }}>
+        <Button
+          onPress={() => toggle(key())}
+          style={{
+            alignSelf: "flex-start",
+            height: 26,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 8,
+            borderRadius: 6,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel={`${summary()}${run().failed > 0 ? `, ${run().failed} failed` : ""}`}
+          accessibilityHint={open() ? "Hides the steps" : "Shows the steps"}
+        >
+          <Icon name={open() ? "chevron-down" : "chevron-right"} size={11} opacity={0.6} />
+          <If when={active()}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
+          </If>
+          <Text
+            style={{
+              color: active() ? T.fg : T.muted,
+              fontSize: M.tiny,
+              fontWeight: active() ? "600" : "400",
+              fontFamily: T.ui,
+            }}
+          >
+            {summary()}
+          </Text>
+          <If when={run().failed > 0}>
+            <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>
+              {`· ${run().failed} failed`}
+            </Text>
+          </If>
+        </Button>
+        <If when={open()}>
+          <View style={{ marginTop: 4, paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 2, borderLeftColor: T.border, gap: 1 }}>
+            <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
+              {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
+            </Each>
+          </View>
+        </If>
       </View>
     </View>
   );
