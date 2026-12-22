@@ -235,12 +235,57 @@ if [[ "$TARGET" == "linux" && -f "$OUT/$NAME.tar.gz" ]]; then
 fi
 
 if [[ "$TARGET" == "windows" ]]; then
-  if command -v zip >/dev/null 2>&1 && [[ -f "$OUT/$NAME.zip" ]]; then
+  # `nsh package` wrote `$NAME.zip` and `$NAME-setup.exe` before the server was
+  # copied into `$NAME/`; rebuild both so the portable zip and the installer
+  # carry the bundled server (and bundled official plugins) too.
+  if [[ -f "$OUT/$NAME.zip" ]]; then
     rm -f "$OUT/$NAME.zip"
-    (cd "$OUT" && zip -qr "$NAME.zip" "$NAME")
-  else
-    echo "note: the nsh Windows installer/zip was created before the server was copied;" >&2
-    echo "      distribute the directory $APP or rebuild the installer after bundling." >&2
+    if command -v zip >/dev/null 2>&1; then
+      (cd "$OUT" && zip -qr "$NAME.zip" "$NAME")
+    elif command -v python3 >/dev/null 2>&1; then
+      python3 - "$OUT" "$NAME" <<'PY'
+import os, sys, zipfile
+out, name = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(os.path.join(out, name + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
+    for base, dirs, files in os.walk(os.path.join(out, name)):
+        dirs.sort()
+        archive.writestr(os.path.relpath(base, out).replace(os.sep, "/") + "/", b"")
+        for file in sorted(files):
+            full = os.path.join(base, file)
+            archive.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
+PY
+    else
+      echo "note: zip/python3 not found; $OUT/$NAME.zip predates the bundled server" >&2
+    fi
+  fi
+  # Recompile the Inno Setup script (`Source: "Atoll\*"; recursesubdirs`) when
+  # ISCC is installed; otherwise the setup exe from `nsh package` predates the
+  # bundled server.
+  if [[ -f "$OUT/$NAME.iss" ]]; then
+    iscc=""
+    for candidate in ISCC.exe iscc.exe iscc; do
+      if command -v "$candidate" >/dev/null 2>&1; then iscc="$(command -v "$candidate")"; break; fi
+    done
+    if [[ -z "$iscc" ]]; then
+      for candidate in \
+        "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
+        "/c/Program Files/Inno Setup 6/ISCC.exe" \
+        "${LOCALAPPDATA:-$HOME/AppData/Local}/Programs/Inno Setup 6/ISCC.exe"; do
+        if [[ -f "$candidate" ]]; then iscc="$candidate"; break; fi
+      done
+    fi
+    if [[ -n "$iscc" ]]; then
+      out_win="$OUT"
+      script_win="$OUT/$NAME.iss"
+      if command -v cygpath >/dev/null 2>&1; then
+        out_win="$(cygpath -w "$OUT")"
+        script_win="$(cygpath -w "$OUT/$NAME.iss")"
+      fi
+      MSYS2_ARG_CONV_EXCL='*' MSYS_NO_PATHCONV=1 "$iscc" /Q "/O$out_win" "$script_win"
+    else
+      echo "note: Inno Setup (ISCC.exe) not found; $OUT/$NAME-setup.exe predates the bundled server" >&2
+      echo "      install Inno Setup 6 or ship the directory $APP" >&2
+    fi
   fi
 fi
 

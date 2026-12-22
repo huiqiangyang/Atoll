@@ -21,21 +21,26 @@ function bundleRoot(): string | null {
     return null;
   }
   path = path.replace(/\\/g, "/");
+  // `file:///C:/…` on Windows leaves a leading slash before the drive.
+  if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1);
   const bundle = path.lastIndexOf("/");
   if (bundle < 0) return null;
   const nshDir = path.slice(0, bundle);
   const root = nshDir.slice(0, nshDir.lastIndexOf("/"));
-  return root || null;
+  if (!root) return null;
+  return process.platform === "windows" ? root.replace(/\//g, "\\") : root;
 }
 
 async function startBundledServer(): Promise<string | null> {
   if (typeof process === "undefined" || !process.spawn || !process.dataDir) return null;
   const root = bundleRoot();
   if (!root) return null;
-  const exe = process.platform === "windows" ? "atoll-server.exe" : "atoll-server";
-  const binary = `${root}/${exe}`;
-  const webDir = `${root}/server-web`;
-  const home = `${process.dataDir}/atoll-server`;
+  const windows = process.platform === "windows";
+  const sep = windows ? "\\" : "/";
+  const exe = windows ? "atoll-server.exe" : "atoll-server";
+  const binary = `${root}${sep}${exe}`;
+  const webDir = `${root}${sep}server-web`;
+  const home = `${process.dataDir.replace(/[\\/]+$/, "")}${sep}atoll-server`;
   let proc: ChildProcess;
   try {
     proc = process.spawn(binary, [
