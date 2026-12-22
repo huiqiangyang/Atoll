@@ -552,12 +552,16 @@ function contextSummary(text: string): string {
 /** A row of the conversation list: one entry, or a run of consecutive
  *  reasoning/tool entries folded into one collapsed group. */
 type ConversationRow =
+  | { kind: "earlier"; remaining: number }
   | { kind: "entry"; entry: AgentEntry; index: number }
   | { kind: "run"; start: number; count: number; thoughts: number; tools: number; failed: number };
 
+/** Entries shown before the "Show earlier messages" button restores the previous ones. */
+const INITIAL_ENTRIES = 30;
+
 /** Folds each run of consecutive thought/tool entries into one row so a long
- *  turn stays scannable; a run of one still folds (it is the entry's own fold). */
-function conversationRows(entries: AgentEntry[]): ConversationRow[] {
+ *  turn stays scannable; `offset` is the absolute index of `entries[0]`. */
+function conversationRows(entries: AgentEntry[], offset = 0): ConversationRow[] {
   const rows: ConversationRow[] = [];
   let i = 0;
   while (i < entries.length) {
@@ -576,13 +580,46 @@ function conversationRows(entries: AgentEntry[]): ConversationRow[] {
         }
         i += 1;
       }
-      rows.push({ kind: "run", start, count: i - start, thoughts, tools, failed });
+      rows.push({ kind: "run", start: offset + start, count: i - start, thoughts, tools, failed });
       continue;
     }
-    rows.push({ kind: "entry", entry, index: i });
+    rows.push({ kind: "entry", entry, index: offset + i });
     i += 1;
   }
   return rows;
+}
+
+/** Earlier entries are not loaded into the conversation until asked for. */
+function EarlierRow(props: { remaining: () => number; onLoad: () => void }) {
+  return (
+    <View style={{ width: "100%", alignItems: "center" }}>
+      <View style={{ width: "100%", maxWidth: 940, flexDirection: "row", justifyContent: "center", paddingVertical: 2 }}>
+        <Button
+          onPress={props.onLoad}
+          style={{
+            height: 26,
+            paddingHorizontal: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            borderRadius: 13,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel={`Show ${props.remaining()} earlier messages`}
+        >
+          <Icon name="history" size={12} opacity={0.65} />
+          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
+            {`Show ${props.remaining()} earlier message${props.remaining() === 1 ? "" : "s"}`}
+          </Text>
+        </Button>
+      </View>
+    </View>
+  );
 }
 
 /** The label of a folded run: what it holds and how it ended. */
@@ -1711,7 +1748,23 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
 export function AgentConversation(props: { task: () => string }) {
   const task = () => agentTasks()[props.task()];
   const entries = () => agentEntries()[props.task()] ?? [];
-  const rows = () => conversationRows(entries());
+  // Long sessions open with their latest entries; earlier ones stay unloaded until "Show earlier".
+  const shown = signal(INITIAL_ENTRIES);
+  let shownTask = "";
+  effect(() => {
+    const id = props.task();
+    if (id !== shownTask) {
+      shownTask = id;
+      shown.set(INITIAL_ENTRIES);
+    }
+  });
+  const offset = () => Math.max(0, entries().length - shown());
+  const rows = () => {
+    const start = offset();
+    const list: ConversationRow[] = conversationRows(entries().slice(start), start);
+    if (start > 0) list.unshift({ kind: "earlier", remaining: start });
+    return list;
+  };
   const state = () => agentEntryState()[props.task()];
   // A long reply can run past the viewport while the user reads further up: the
   // list then offers a way back instead of pulling the view around.
@@ -1733,7 +1786,7 @@ export function AgentConversation(props: { task: () => string }) {
       <View style={{ flex: 1, minHeight: 0 }}>
         <List
           each={rows()}
-          keyExtractor={(row) => (row.kind === "run" ? `run:${row.start}` : `entry:${row.index}`)}
+          keyExtractor={(row) => (row.kind === "earlier" ? "earlier" : row.kind === "run" ? `run:${row.start}` : `entry:${row.index}`)}
           estimatedItemSize={72}
           initialScrollAtEnd
           alignment="bottom"
@@ -1771,12 +1824,37 @@ export function AgentConversation(props: { task: () => string }) {
           }
           empty={<ConversationEmpty task={task} state={state} onRetry={() => void loadAgentEntries(props.task())} />}
         >
-          {(row) => {
-            const current = row();
-            return current.kind === "run"
-              ? <RunGroup task={props.task()} run={() => current} entries={() => entries().slice(current.start, current.start + current.count)} />
-              : <EntryRow task={props.task()} entry={() => current.entry} index={() => current.index} />;
-          }}
+          {(row) => (
+            <If
+              when={row().kind === "earlier"}
+              else={
+                <If
+                  when={row().kind === "run"}
+                  else={
+                    <EntryRow
+                      task={props.task()}
+                      entry={() => (row() as Extract<ConversationRow, { kind: "entry" }>).entry}
+                      index={() => (row() as Extract<ConversationRow, { kind: "entry" }>).index}
+                    />
+                  }
+                >
+                  <RunGroup
+                    task={props.task()}
+                    run={() => row() as Extract<ConversationRow, { kind: "run" }>}
+                    entries={() => {
+                      const run = row() as Extract<ConversationRow, { kind: "run" }>;
+                      return entries().slice(run.start, run.start + run.count);
+                    }}
+                  />
+                </If>
+              }
+            >
+              <EarlierRow
+                remaining={() => (row() as Extract<ConversationRow, { kind: "earlier" }>).remaining}
+                onLoad={() => shown.set(shown() + INITIAL_ENTRIES)}
+              />
+            </If>
+          )}
         </List>
         <If when={!atEnd()}>
           <View style={{ position: "absolute", right: 16, bottom: 12 }}>
