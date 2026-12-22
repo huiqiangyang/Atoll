@@ -559,7 +559,7 @@ type ConversationRow =
   | { kind: "run"; start: number; count: number; thoughts: number; tools: number; failed: number };
 
 /** Rows shown before the "Show earlier messages" button restores the previous ones. */
-const INITIAL_ROWS = 30;
+const INITIAL_ROWS = 100;
 
 /** Folds each run of consecutive thought/tool entries into one row so a long
  *  turn stays scannable; `offset` is the absolute index of `entries[0]`. */
@@ -1877,6 +1877,8 @@ export function AgentConversation(props: { task: () => string }) {
             const distance = event.contentSize.height - (event.offset.y + event.size.height);
             atEnd.set(distance < 48);
           }}
+          loadMoreAtStartThreshold={1}
+          onLoadMoreAtStart={() => shown.set(shown() + INITIAL_ROWS)}
           footer={
             <If when={working()}>
               <View style={{ width: "100%", paddingTop: 2, paddingBottom: 4, flexDirection: "row", justifyContent: "center" }}>
