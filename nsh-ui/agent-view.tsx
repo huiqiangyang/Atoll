@@ -7,7 +7,8 @@ import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
 import { Choice, Icon, IconButton } from "./ui";
 import { MenuItem } from "./ui-menu-item";
-import { M, T, disabled, focusRing } from "./theme";
+import { chatCodeFontStack, chatCodeFs, chatFontStack, chatFs } from "./fonts";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import { errorText, rpc } from "./rpc";
 import type { AgentConfigValue, AgentCost, AgentEntry, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
 import {
@@ -52,6 +53,7 @@ import {
 import { openPath, project, projectName, relativePath, showNotice } from "./workbench";
 import { PathPickerHost, openPathPicker } from "./path-picker";
 import { formatClock, formatDateTime } from "./format";
+import { agentTokenSpeeds } from "./token-speed";
 import { firstLine, parseMarkdown, type Block } from "./markdown";
 
 /** Tool output and reasoning open per entry; both stay closed so a long run of
@@ -89,9 +91,9 @@ function Lines(props: { text: () => string; color?: string; italic?: boolean; mo
           <Text
             style={{
               color: props.color ?? T.fg,
-              fontSize: props.mono ? M.small : M.ui,
-              lineHeight: props.mono ? 18 : 19,
-              fontFamily: props.mono ? T.mono : T.ui,
+              fontSize: props.mono ? chatCodeFs(12) : chatFs(13),
+              lineHeight: props.mono ? chatCodeFs(18) : chatFs(19),
+              fontFamily: props.mono ? chatCodeFontStack() : chatFontStack(),
               fontStyle: props.italic ? "italic" : "normal",
             }}
           >
@@ -127,17 +129,17 @@ function BlockView(props: { block: () => Block }) {
           style={{
             paddingTop: 4,
             color: T.fgStrong,
-            fontSize: (block() as Extract<Block, { kind: "h" }>).level <= 2 ? 15 : 14,
+            fontSize: chatFs((block() as Extract<Block, { kind: "h" }>).level <= 2 ? 15 : 14),
             fontWeight: "600",
-            lineHeight: 22,
-            fontFamily: T.ui,
+            lineHeight: chatFs(22),
+            fontFamily: chatFontStack(),
           }}
         >
           {(block() as Extract<Block, { kind: "h" }>).text}
         </Text>
       </If>
       <If when={block().kind === "p"}>
-        <Text style={{ color: T.fg, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui }}>
+        <Text style={{ color: T.fg, fontSize: chatFs(13), lineHeight: chatFs(20), fontFamily: chatFontStack() }}>
           {(block() as Extract<Block, { kind: "p" }>).text || " "}
         </Text>
       </If>
@@ -150,14 +152,14 @@ function BlockView(props: { block: () => Block }) {
                   style={{
                     minWidth: 12,
                     color: T.subtle,
-                    fontSize: M.ui,
-                    lineHeight: 20,
-                    fontFamily: T.ui,
+                    fontSize: chatFs(13),
+                    lineHeight: chatFs(20),
+                    fontFamily: chatFontStack(),
                   }}
                 >
                   {item().marker}
                 </Text>
-                <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui }}>
+                <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: chatFs(13), lineHeight: chatFs(20), fontFamily: chatFontStack() }}>
                   {item().text}
                 </Text>
               </View>
@@ -167,7 +169,7 @@ function BlockView(props: { block: () => Block }) {
       </If>
       <If when={block().kind === "quote"}>
         <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.borderStrong }}>
-          <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 20, fontFamily: T.ui, fontStyle: "italic" }}>
+          <Text style={{ color: T.muted, fontSize: chatFs(13), lineHeight: chatFs(20), fontFamily: chatFontStack(), fontStyle: "italic" }}>
             {(block() as Extract<Block, { kind: "quote" }>).text}
           </Text>
         </View>
@@ -175,7 +177,7 @@ function BlockView(props: { block: () => Block }) {
       <If when={block().kind === "code"}>
         <View style={{ ...CODE_STYLE(), flexDirection: "row", alignItems: "flex-start", gap: 4 }}>
           <Scroll horizontal scrollbar={false} style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+            <Text style={{ color: T.fg, fontSize: chatCodeFs(12), lineHeight: chatCodeFs(18), fontFamily: chatCodeFontStack() }}>
               {(block() as Extract<Block, { kind: "code" }>).text || " "}
             </Text>
           </Scroll>
@@ -204,7 +206,7 @@ function MessageBody(props: { text: () => string; markdown?: boolean }) {
       <If when={props.markdown === false}>
         <Each of={plain()} key="index">
           {(line) => (
-            <Text style={{ color: T.fg, fontSize: M.ui, lineHeight: 19, fontFamily: T.ui }}>{line() || " "}</Text>
+            <Text style={{ color: T.fg, fontSize: chatFs(13), lineHeight: chatFs(19), fontFamily: chatFontStack() }}>{line() || " "}</Text>
           )}
         </Each>
       </If>
@@ -289,7 +291,7 @@ function DiffFileRow(props: { diff: AgentToolDiff }) {
                         : line().startsWith("-") && !line().startsWith("---") ? T.danger
                           : line().startsWith("@@") ? T.accent : T.muted,
                       fontSize: M.tiny,
-                      lineHeight: 16,
+                      lineHeight: fs(16),
                       fontFamily: T.mono,
                     }}
                   >
@@ -358,7 +360,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
         accessibilityLabel={`${entry().title}, ${entry().status}`}
         accessibilityHint={expandable() ? "Shows the tool's details" : undefined}
       >
-        <Text style={{ color: markColor(), fontSize: 11, fontFamily: T.mono }}>{mark()}</Text>
+        <Text style={{ color: markColor(), fontSize: fs(11), fontFamily: T.mono }}>{mark()}</Text>
         <View style={{ flex: 1, minWidth: 0, gap: 0 }}>
           <Text
             style={{
@@ -371,20 +373,20 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
             {entry().title}
           </Text>
           <If when={!!command() && command() !== entry().title}>
-            <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono, numberOfLines: 1 }}>
+            <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
               {`$ ${command() ?? ""}`}
             </Text>
           </If>
         </View>
         <If when={diffs().length > 0}>
-          <Text style={{ color: T.success, fontSize: 10, fontFamily: T.mono }}>{`+${added()}`}</Text>
-          <Text style={{ color: T.danger, fontSize: 10, fontFamily: T.mono }}>{`\u2212${removed()}`}</Text>
-          <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>
+          <Text style={{ color: T.success, fontSize: fs(10), fontFamily: T.mono }}>{`+${added()}`}</Text>
+          <Text style={{ color: T.danger, fontSize: fs(10), fontFamily: T.mono }}>{`\u2212${removed()}`}</Text>
+          <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>
             {`${diffs().length} file${diffs().length === 1 ? "" : "s"}`}
           </Text>
         </If>
         <If when={!!duration()}>
-          <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>{duration()}</Text>
+          <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{duration()}</Text>
         </If>
         <If when={expandable()}>
           <Icon name={open() ? "chevron-down" : "chevron-right"} size={11} opacity={0.55} />
@@ -410,7 +412,7 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
             </View>
           </If>
           <If when={!!command()}>
-            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.mono }}>
               {`$ ${command() ?? ""}`}
             </Text>
           </If>
@@ -450,7 +452,7 @@ function QuestionCard(props: { task: string; entry: () => Extract<AgentEntry, { 
       <Each of={entry().questions} key="index">
         {(question) => (
           <View style={{ gap: 5 }}>
-            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
               {question().question}
             </Text>
             <If when={pending()}>
@@ -499,7 +501,7 @@ function PermissionCard(props: { task: string; entry: () => Extract<AgentEntry, 
             backgroundColor: T.island,
             color: T.fg,
             fontSize: M.small,
-            lineHeight: 18,
+            lineHeight: fs(18),
             fontFamily: T.mono,
           }}
         >
@@ -556,8 +558,8 @@ type ConversationRow =
   | { kind: "entry"; entry: AgentEntry; index: number }
   | { kind: "run"; start: number; count: number; thoughts: number; tools: number; failed: number };
 
-/** Entries shown before the "Show earlier messages" button restores the previous ones. */
-const INITIAL_ENTRIES = 30;
+/** Rows shown before the "Show earlier messages" button restores the previous ones. */
+const INITIAL_ROWS = 30;
 
 /** Folds each run of consecutive thought/tool entries into one row so a long
  *  turn stays scannable; `offset` is the absolute index of `entries[0]`. */
@@ -736,11 +738,11 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Text style={{ flex: 1, color: T.subtle, fontSize: 10, fontWeight: "700", fontFamily: T.ui }}>
+              <Text style={{ flex: 1, color: T.subtle, fontSize: fs(10), fontWeight: "700", fontFamily: T.ui }}>
                 {(entry() as Extract<AgentEntry, { type: "user" }>).steered ? "YOU · SENT INTO THE TURN" : "YOU"}
               </Text>
               <If when={!!(entry() as Extract<AgentEntry, { type: "user" }>).sentMs}>
-                <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.ui }}>
+                <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.ui }}>
                   {formatClock((entry() as Extract<AgentEntry, { type: "user" }>).sentMs ?? 0)}
                 </Text>
               </If>
@@ -887,7 +889,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             backgroundColor: T.elev,
           }}
         >
-          <Text style={{ color: T.subtle, fontSize: 10, fontWeight: "700", fontFamily: T.ui }}>PLAN</Text>
+          <Text style={{ color: T.subtle, fontSize: fs(10), fontWeight: "700", fontFamily: T.ui }}>PLAN</Text>
           <Each of={(entry() as Extract<AgentEntry, { type: "plan" }>).items} key="index">
             {(item) => (
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
@@ -897,7 +899,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                     color:
                       item().status === "completed" ? T.success : item().status === "in_progress" ? T.accent : T.faint,
                     fontSize: M.small,
-                    lineHeight: 19,
+                    lineHeight: fs(19),
                     fontFamily: T.mono,
                   }}
                 >
@@ -909,7 +911,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                     minWidth: 0,
                     color: item().status === "completed" ? T.subtle : T.fg,
                     fontSize: M.small,
-                    lineHeight: 19,
+                    lineHeight: fs(19),
                     fontFamily: T.ui,
                   }}
                 >
@@ -976,7 +978,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                         : (entry() as Extract<AgentEntry, { type: "subagent" }>).status === "done"
                           ? T.success
                           : T.faint,
-                fontSize: 10,
+                fontSize: fs(10),
                 fontWeight: "600",
                 fontFamily: T.ui,
               }}
@@ -997,7 +999,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             backgroundColor: T.dangerSurface,
           }}
         >
-          <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+          <Text style={{ color: T.danger, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
             {(entry() as Extract<AgentEntry, { type: "error" }>).message}
           </Text>
         </View>
@@ -1197,6 +1199,35 @@ function HeaderChip(props: { label: () => string; icon?: string }) {
   );
 }
 
+/** The model's live output speed for this session, hidden while nothing streams. */
+function TokenSpeedChip(props: { task: () => AgentTask | undefined }) {
+  const speed = () => agentTokenSpeeds()[props.task()?.id ?? ""] ?? 0;
+  return (
+    <If when={speed() > 0}>
+      <View
+        accessibilityLabel={`Token output speed: ${speed()} tokens per second`}
+        style={{
+          flexShrink: 0,
+          height: 22,
+          paddingHorizontal: 7,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          borderRadius: 6,
+          borderWidth: 1,
+          borderColor: T.border,
+          backgroundColor: T.elev,
+        }}
+      >
+        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: T.accent }} />
+        <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+          {`${speed()} tok/s`}
+        </Text>
+      </View>
+    </If>
+  );
+}
+
 /** Above the conversation: what the session is doing, on which agent and model. */
 function TaskHeader(props: { task: () => AgentTask | undefined }) {
   const task = () => props.task();
@@ -1256,6 +1287,7 @@ function TaskHeader(props: { task: () => AgentTask | undefined }) {
         </If>
       </View>
       <View style={{ flex: 1, minWidth: 4 }} />
+      <TokenSpeedChip task={task} />
       <If when={!!task()?.usage}>
         <View
           accessibilityLabel={`Context: ${formatTokens(task()!.usage!.used)} of ${formatTokens(task()!.usage!.size)} tokens`}
@@ -1368,7 +1400,7 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
               <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                 <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{value().name}</Text>
                 <If when={!!detail()}>
-                  <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>{detail()}</Text>
+                  <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.ui, numberOfLines: 1 }}>{detail()}</Text>
                 </If>
               </View>
               <If when={value().value === option().current}>
@@ -1702,7 +1734,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
             backgroundColor: "transparent",
             color: T.fg,
             fontSize: M.ui,
-            lineHeight: 19,
+            lineHeight: fs(19),
             fontFamily: T.ui,
             placeholderColor: T.faint,
           }}
@@ -1792,20 +1824,21 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
 export function AgentConversation(props: { task: () => string }) {
   const task = () => agentTasks()[props.task()];
   const entries = () => agentEntries()[props.task()] ?? [];
-  // Long sessions open with their latest entries; earlier ones stay unloaded until "Show earlier".
-  const shown = signal(INITIAL_ENTRIES);
+  // Long sessions open with their latest rows; earlier ones stay unloaded until "Show earlier".
+  // Paging counts displayed rows, so a run of thought/tool entries is one row, not many.
+  const shown = signal(INITIAL_ROWS);
   let shownTask = "";
   effect(() => {
     const id = props.task();
     if (id !== shownTask) {
       shownTask = id;
-      shown.set(INITIAL_ENTRIES);
+      shown.set(INITIAL_ROWS);
     }
   });
-  const offset = () => Math.max(0, entries().length - shown());
   const rows = () => {
-    const start = offset();
-    const list: ConversationRow[] = conversationRows(entries().slice(start), start);
+    const all = conversationRows(entries());
+    const start = Math.max(0, all.length - shown());
+    const list = all.slice(start);
     if (start > 0) list.unshift({ kind: "earlier", remaining: start });
     return list;
   };
@@ -1895,7 +1928,7 @@ export function AgentConversation(props: { task: () => string }) {
             >
               <EarlierRow
                 remaining={() => (row() as Extract<ConversationRow, { kind: "earlier" }>).remaining}
-                onLoad={() => shown.set(shown() + INITIAL_ENTRIES)}
+                onLoad={() => shown.set(shown() + INITIAL_ROWS)}
               />
             </If>
           )}
@@ -1970,7 +2003,7 @@ function ConversationEmpty(props: {
         <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, textAlign: "center" }}>
           Session unavailable
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui, textAlign: "center" }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui, textAlign: "center" }}>
           This session is not in the project's list any more.
         </Text>
       </If>
@@ -1985,7 +2018,7 @@ function ConversationEmpty(props: {
           {props.state() === "ready" ? "No messages yet" : "Loading conversation…"}
         </Text>
         <If when={props.state() === "ready"}>
-          <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui, textAlign: "center" }}>
+          <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui, textAlign: "center" }}>
             Say what you want done in the box below.
           </Text>
         </If>
@@ -2145,7 +2178,7 @@ function IsolationChoice(props: { value: "local" | "worktree"; label: string; hi
           <Text style={{ color: T.accent, fontSize: M.small, fontFamily: T.ui }}>✓</Text>
         </If>
       </View>
-      <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 15, fontFamily: T.ui }}>{props.hint}</Text>
+      <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(15), fontFamily: T.ui }}>{props.hint}</Text>
     </Button>
   );
 }
@@ -2172,10 +2205,10 @@ export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}
       <Scroll style={{ flex: 1, minHeight: 0 }} keyboardDismissMode="interactive" contentStyle={{ padding: props.mobile ? 14 : 20, gap: 16 }}>
         <View style={{ width: "100%", maxWidth: 720, gap: 16 }}>
           <View style={{ gap: 4 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 16, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: T.fgStrong, fontSize: fs(16), fontWeight: "600", fontFamily: T.ui }}>
               Start a task with a coding agent
             </Text>
-            <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 19, fontFamily: T.ui }}>
+            <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(19), fontFamily: T.ui }}>
               It works in {projectName()} and reports here. The session joins the Agents list and
               reopens as a tab.
             </Text>
@@ -2228,7 +2261,7 @@ export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}
                 backgroundColor: T.island,
                 color: T.fg,
                 fontSize: M.ui,
-                lineHeight: 20,
+                lineHeight: fs(20),
                 fontFamily: T.ui,
                 placeholderColor: T.faint,
               }}
@@ -2256,7 +2289,7 @@ export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}
                 {agentHomeStarting() ? "Starting…" : "Start Task"}
               </Text>
             </Button>
-            <Text style={{ flex: props.mobile ? undefined : 1, color: T.faint, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>
+            <Text style={{ flex: props.mobile ? undefined : 1, color: T.faint, fontSize: M.tiny, lineHeight: fs(16), fontFamily: T.ui }}>
               The agent asks before it runs commands; answer it in the conversation.
             </Text>
           </View>

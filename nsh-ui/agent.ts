@@ -8,6 +8,7 @@
 import { signal } from "nsh";
 import { T } from "./theme";
 import { errorText, rpc } from "./rpc";
+import { recordTokenOutput } from "./token-speed";
 import {
   activeIndex,
   closeTabAt,
@@ -233,8 +234,18 @@ function applyEntryEvent(event: Extract<AgentEvent, { type: "entry" }>): void {
     void loadAgentEntries(event.task);
     return;
   }
+  const previous = entries[event.index];
+  const entry = event.entry;
+  if (entry.type === "agent" || entry.type === "thought") {
+    const before =
+      previous && (previous.type === "agent" || previous.type === "thought") && previous.type === entry.type
+        ? previous.text
+        : "";
+    const added = entry.text.startsWith(before) ? entry.text.slice(before.length) : entry.text;
+    if (added) recordTokenOutput(event.task, added);
+  }
   const next = entries.slice();
-  next[event.index] = event.entry;
+  next[event.index] = entry;
   agentEntries.update((all) => ({ ...all, [event.task]: next }));
 }
 
@@ -259,7 +270,10 @@ function applyTextEvent(event: Extract<AgentEvent, { type: "append" | "toolOutpu
       void loadAgentEntries(event.task);
       return;
     }
-    if (text !== entry.text) next = { ...entry, text };
+    if (text !== entry.text) {
+      recordTokenOutput(event.task, event.text);
+      next = { ...entry, text };
+    }
   }
   if (!next) return;
   const copy = entries.slice();
