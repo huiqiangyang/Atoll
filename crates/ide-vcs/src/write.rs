@@ -314,7 +314,8 @@ pub(crate) fn diff_text(r: &Repo, path: &Path, staged: bool, encoding: TextEncod
     let mut args: Vec<&str> = base.to_vec();
     if !staged && !in_index {
         // Untracked: show the whole file as added.
-        args.extend(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", &rel]);
+        let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
+        args.extend(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", null, &rel]);
         let out = cli::run_raw(r.root(), &args, None)?;
         return match out.code {
             Some(0) | Some(1) => Ok(decode_diff(&out.stdout, encoding)),

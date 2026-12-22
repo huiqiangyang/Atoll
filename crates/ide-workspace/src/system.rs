@@ -594,6 +594,80 @@ mod imp {
         (ok != 0 && m.ullTotalPhys > 0).then(|| (m.ullTotalPhys.saturating_sub(m.ullAvailPhys), m.ullTotalPhys))
     }
 
+    fn net_counters() -> Option<super::TransferCounters> {
+        use windows_sys::Win32::NetworkManagement::IpHelper::{
+            FreeMibTable, GetIfTable2, IF_TYPE_SOFTWARE_LOOPBACK, MIB_IF_TABLE2,
+        };
+        let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
+        // SAFETY: GetIfTable2 allocates a table on success, released with FreeMibTable below.
+        if unsafe { GetIfTable2(&mut table) } != 0 || table.is_null() {
+            return None;
+        }
+        let mut counters = super::TransferCounters::default();
+        let mut any = false;
+        // SAFETY: the table has `NumEntries` rows; the pointer is freed once after reading.
+        unsafe {
+            let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), (*table).NumEntries as usize);
+            for row in rows {
+                if row.Type == IF_TYPE_SOFTWARE_LOOPBACK {
+                    continue;
+                }
+                counters.read_or_rx_bytes = counters.read_or_rx_bytes.saturating_add(row.InOctets);
+                counters.write_or_tx_bytes = counters.write_or_tx_bytes.saturating_add(row.OutOctets);
+                any = true;
+            }
+            FreeMibTable(table as *const _);
+        }
+        any.then_some(counters)
+    }
+
+    fn disk_counters() -> Option<super::TransferCounters> {
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        use windows_sys::Win32::System::IO::DeviceIoControl;
+        use windows_sys::Win32::System::Ioctl::{DISK_PERFORMANCE, IOCTL_DISK_PERFORMANCE};
+
+        let mut counters = super::TransferCounters::default();
+        let mut any = false;
+        for index in 0..32u32 {
+            let name: Vec<u16> = format!("\\\\.\\PhysicalDrive{index}\0").encode_utf16().collect();
+            // SAFETY: `name` is NUL-terminated and the handle is closed before the next iteration.
+            let handle = unsafe {
+                CreateFileW(name.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut())
+            };
+            if handle == INVALID_HANDLE_VALUE || handle.is_null() {
+                continue;
+            }
+            let mut performance = DISK_PERFORMANCE::default();
+            let mut returned = 0u32;
+            // SAFETY: `performance` is a writable DISK_PERFORMANCE and the handle is live.
+            let ok = unsafe {
+                DeviceIoControl(
+                    handle,
+                    IOCTL_DISK_PERFORMANCE,
+                    std::ptr::null(),
+                    0,
+                    &mut performance as *mut _ as *mut _,
+                    std::mem::size_of::<DISK_PERFORMANCE>() as u32,
+                    &mut returned,
+                    std::ptr::null_mut(),
+                )
+            };
+            // SAFETY: `handle` was opened above and is not used afterwards.
+            unsafe { CloseHandle(handle) };
+            if ok != 0 {
+                let read = u64::try_from(performance.BytesRead).unwrap_or(0);
+                let written = u64::try_from(performance.BytesWritten).unwrap_or(0);
+                counters.read_or_rx_bytes = counters.read_or_rx_bytes.saturating_add(read);
+                counters.write_or_tx_bytes = counters.write_or_tx_bytes.saturating_add(written);
+                any = true;
+            }
+        }
+        any.then_some(counters)
+    }
+
     pub fn snapshot() -> RawSystemCounters {
         let (memory_used_bytes, memory_total_bytes) = match memory_usage() {
             Some((u, t)) => (Some(u), Some(t)),
@@ -602,11 +676,12 @@ mod imp {
         RawSystemCounters {
             cpu: cpu_counters(),
             cpu_cores: host_cpu_cores(),
+            // Windows has no Unix-style load average; network and disk I/O come from Win32.
             load_average: None,
             memory_used_bytes,
             memory_total_bytes,
-            net: None,
-            disk_io: None,
+            net: net_counters(),
+            disk_io: disk_counters(),
         }
     }
 }

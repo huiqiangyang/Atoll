@@ -81,7 +81,7 @@ if [ "${ATOLL_LOGIN:-}" = 1 ]; then
 else
   [ -f ~/.bashrc ] && . ~/.bashrc
 fi
-__atoll_osc7() { printf '\e]133;D;%s\a\e]7;file://%s%s\a\e]133;Atoll;Env;VIRTUAL_ENV=%s\a\e]133;Atoll;Env;CONDA_PREFIX=%s\a\e]133;Atoll;Env;PATH=%s\a' "$?" "${HOSTNAME}" "${PWD}" "${VIRTUAL_ENV-}" "${CONDA_PREFIX-}" "${PATH}"; }
+__atoll_osc7() { local __atoll_status=$? __atoll_cwd; __atoll_cwd=$(pwd -W 2>/dev/null) || __atoll_cwd=$PWD; case "$__atoll_cwd" in /*) ;; *) __atoll_cwd="/$__atoll_cwd" ;; esac; printf '\e]133;D;%s\a\e]7;file://%s%s\a\e]133;Atoll;Env;VIRTUAL_ENV=%s\a\e]133;Atoll;Env;CONDA_PREFIX=%s\a\e]133;Atoll;Env;PATH=%s\a' "$__atoll_status" "${HOSTNAME:-}" "$__atoll_cwd" "${VIRTUAL_ENV-}" "${CONDA_PREFIX-}" "${PATH}"; }
 case ";${PROMPT_COMMAND:-};" in
   *";__atoll_osc7;"*) ;;
   *) PROMPT_COMMAND="__atoll_osc7${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
@@ -130,7 +130,39 @@ const FISH_INIT: &str = concat!(
     r#"bind \e\[9999\~ 'commandline ""' 2>/dev/null; bind -M insert \e\[9999\~ 'commandline ""' 2>/dev/null"#,
 );
 
-const POWERSHELL_INIT: &str = r#"$atollClearHost = (Get-Command Clear-Host).ScriptBlock; $atollClearHandler = { & $atollClearHost @args; [Console]::Write([char]27 + ']133;Atoll;ClearScrollback' + [char]7) }.GetNewClosure(); Set-Item Function:global:Clear-Host -Value $atollClearHandler"#;
+const POWERSHELL_INIT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$atollEsc = [char]27
+$atollBel = [char]7
+$atollClearHost = (Get-Command Clear-Host).ScriptBlock
+$atollClearHandler = { & $atollClearHost @args; [Console]::Write($atollEsc + ']133;Atoll;ClearScrollback' + $atollBel) }.GetNewClosure()
+Set-Item Function:global:Clear-Host -Value $atollClearHandler
+$global:__atoll_original_prompt = if (Test-Path Function:prompt) { $function:prompt } else { { "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) " } }
+function global:prompt {
+  $atollOk = $?
+  $atollCode = if ($atollOk) { 0 } elseif ($global:LASTEXITCODE -is [int]) { $global:LASTEXITCODE } else { 1 }
+  $atollCwd = (Get-Location).ProviderPath
+  if (-not $atollCwd) { $atollCwd = (Get-Location).Path }
+  try { $atollUri = ([System.Uri]::new($atollCwd)).AbsoluteUri } catch { $atollUri = 'file:///' + ($atollCwd -replace '\\', '/') }
+  [Console]::Write($atollEsc + ']133;D;' + $atollCode + $atollBel)
+  [Console]::Write($atollEsc + ']7;' + $atollUri + $atollBel)
+  [Console]::Write($atollEsc + ']133;Atoll;Env;VIRTUAL_ENV=' + $env:VIRTUAL_ENV + $atollBel)
+  [Console]::Write($atollEsc + ']133;Atoll;Env;CONDA_PREFIX=' + $env:CONDA_PREFIX + $atollBel)
+  [Console]::Write($atollEsc + ']133;Atoll;Env;PATH=' + $env:PATH + $atollBel)
+  [Console]::Write($atollEsc + ']133;A' + $atollBel)
+  $atollLine = & $global:__atoll_original_prompt
+  return ($atollLine + $atollEsc + ']133;B' + $atollBel)
+}
+try {
+  if (Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue) {
+    Set-PSReadLineOption -AddToHistoryHandler {
+      param([string]$line)
+      [Console]::Write($atollEsc + ']133;C' + $atollBel)
+      return $true
+    }
+  }
+} catch {}
+"#;
 
 /// Directory holding the generated startup files (written on demand). Keyed by the scripts'
 /// content as well as the version, so builds with different scripts (a dev build next to a
@@ -172,7 +204,8 @@ pub(crate) fn apply(shell_name: &str, args: &mut Vec<String>, env: &mut BTreeMap
         args.extend(["-NoExit".into(), "-Command".into(), POWERSHELL_INIT.into()]);
         return true;
     }
-    if !cfg!(unix) {
+    // Git Bash is the POSIX shell available on Windows; the other scripts are Unix-only.
+    if !cfg!(unix) && !(cfg!(windows) && shell_name == "bash") {
         return false;
     }
     let dir = scripts_dir();
@@ -201,7 +234,9 @@ pub(crate) fn apply(shell_name: &str, args: &mut Vec<String>, env: &mut BTreeMap
                 if args.iter().any(|a| a == "-l" || a == "--login") {
                     env.insert("ATOLL_LOGIN".into(), "1".into());
                 }
-                *args = vec!["--init-file".into(), rc.to_string_lossy().into_owned(), "-i".into()];
+                // MSYS/Git Bash reads forward-slash paths; Windows temp paths use backslashes.
+                let rc = if cfg!(windows) { rc.to_string_lossy().replace('\\', "/") } else { rc.to_string_lossy().into_owned() };
+                *args = vec!["--init-file".into(), rc, "-i".into()];
                 Ok(())
             })()
         }
@@ -232,8 +267,23 @@ mod tests {
         // zsh and bash read `$?`, fish `$status`, each at hook entry before any
         // other command runs.
         assert!(ZSHRC.contains(r"\e]133;D;%s\a") && ZSHRC.contains("\"$?\""));
-        assert!(BASHRC.contains(r"\e]133;D;%s\a") && BASHRC.contains("\"$?\""));
+        assert!(BASHRC.contains(r"\e]133;D;%s\a") && BASHRC.contains("__atoll_status=$?"));
         assert!(FISH_INIT.contains(r"\e]133;D;%s\a") && FISH_INIT.contains("\"$status\""));
+    }
+
+    #[test]
+    fn powershell_reports_prompt_cwd_and_command_marks() {
+        assert!(POWERSHELL_INIT.contains("133;D;"));
+        assert!(POWERSHELL_INIT.contains("]7;"));
+        assert!(POWERSHELL_INIT.contains("133;C"));
+        assert!(POWERSHELL_INIT.contains("133;B"));
+        assert!(POWERSHELL_INIT.contains("ClearScrollback"));
+    }
+
+    #[test]
+    fn bash_integration_supports_git_bash_paths() {
+        assert!(BASHRC.contains("pwd -W"));
+        assert!(BASHRC.contains("${HOSTNAME:-}"));
     }
 
     #[test]

@@ -230,11 +230,47 @@ fn find_osc_end(bytes: &[u8], mut i: usize) -> Option<(usize, usize)> {
 }
 
 fn parse_file_url_path(url: &str) -> Option<String> {
+    parse_file_url_path_for(url, cfg!(windows))
+}
+
+/// Parses an OSC 7 `file://host/path` URL into the shell's working directory. On Windows,
+/// `file:///C:/proj`, `file://C:/proj` and `file://host/C:/proj` all name the drive path
+/// `C:\proj`, and `file://server/share/proj` names the UNC path `\\server\share\proj`.
+fn parse_file_url_path_for(url: &str, windows: bool) -> Option<String> {
     let rest = url.trim().strip_prefix("file://")?;
-    let slash = rest.find('/')?;
-    let raw_path = &rest[slash..];
-    let decoded = percent_decode(raw_path)?;
-    (!decoded.is_empty()).then_some(decoded)
+    let Some(slash) = rest.find('/') else {
+        // `file://C:` has no path separator after the drive letter.
+        if windows && rest.len() == 2 && rest.as_bytes()[0].is_ascii_alphabetic() && rest.as_bytes()[1] == b':' {
+            return Some(format!("{rest}\\"));
+        }
+        return None;
+    };
+    let (host, path) = if slash == 0 { ("", rest) } else { (&rest[..slash], &rest[slash..]) };
+    let path = percent_decode(path)?;
+    let host = percent_decode(host)?;
+    if !windows {
+        return (!path.is_empty()).then_some(path);
+    }
+    let host = if host.eq_ignore_ascii_case("localhost") { "" } else { host.as_str() };
+    let mut combined = String::new();
+    if host.len() == 2 && host.as_bytes()[0].is_ascii_alphabetic() && host.as_bytes()[1] == b':' {
+        // `file://C:/proj` parses the drive as the URL authority.
+        combined.push_str(host);
+    }
+    combined.push_str(&path);
+    let path = if combined.starts_with('/') { &combined[1..] } else { &combined };
+    let bytes = path.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes.len() == 2 || bytes[2] == b'/') {
+        return Some(path.replace('/', "\\"));
+    }
+    if !host.is_empty() {
+        let tail = path.trim_start_matches('/').replace('/', "\\");
+        return Some(if tail.is_empty() { format!("\\\\{host}") } else { format!("\\\\{host}\\{tail}") });
+    }
+    if combined.is_empty() {
+        return None;
+    }
+    Some(combined.trim_start_matches('/').replace('/', "\\"))
 }
 
 fn percent_decode(input: &str) -> Option<String> {
@@ -258,6 +294,18 @@ fn percent_decode(input: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_file_urls_on_unix_and_windows() {
+        assert_eq!(parse_file_url_path_for("file://host/home/coder/my%20repo", false).as_deref(), Some("/home/coder/my repo"));
+        assert_eq!(parse_file_url_path_for("file:///tmp/a", false).as_deref(), Some("/tmp/a"));
+        assert_eq!(parse_file_url_path_for("file:///C:/proj", true).as_deref(), Some(r"C:\proj"));
+        assert_eq!(parse_file_url_path_for("file://C:/proj", true).as_deref(), Some(r"C:\proj"));
+        assert_eq!(parse_file_url_path_for("file://myhost/C:/my%20proj", true).as_deref(), Some(r"C:\my proj"));
+        assert_eq!(parse_file_url_path_for("file://server/share/x", true).as_deref(), Some(r"\\server\share\x"));
+        assert_eq!(parse_file_url_path_for("file://localhost/C:/x", true).as_deref(), Some(r"C:\x"));
+        assert_eq!(parse_file_url_path_for("file://C:", true).as_deref(), Some(r"C:\"));
+    }
 
     #[test]
     fn tracks_osc_cwd_title_and_command_across_split_chunks() {

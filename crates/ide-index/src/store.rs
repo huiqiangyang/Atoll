@@ -65,19 +65,41 @@ pub(crate) fn external_ignore_candidates(root: &Path) -> Vec<std::path::PathBuf>
     if let Some(path) = ignore::gitignore::gitconfig_excludes_path() {
         out.insert(path);
     }
-    out.insert(std::path::PathBuf::from("/etc/gitconfig"));
-    if let Some(path) = std::env::var_os("GIT_CONFIG_GLOBAL") {
-        out.insert(path.into());
+    // System and global Git config files: changing them can change ignore rules.
+    for var in ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"] {
+        if let Some(path) = std::env::var_os(var).filter(|p| !p.is_empty()) {
+            out.insert(path.into());
+        }
     }
-    if let Some(home) = std::env::var_os("HOME") {
+    #[cfg(unix)]
+    out.insert(std::path::PathBuf::from("/etc/gitconfig"));
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).filter(|p| !p.is_empty()) {
         let home = std::path::PathBuf::from(home);
         out.insert(home.join(".gitconfig"));
-        out.insert(
-            std::env::var_os("XDG_CONFIG_HOME")
-                .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| home.join(".config"))
-                .join("git/config"),
-        );
+        let xdg = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|p| !p.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| home.join(".config"));
+        out.insert(xdg.join("git/config"));
+        #[cfg(windows)]
+        if let Some(appdata) = std::env::var_os("APPDATA").filter(|p| !p.is_empty()) {
+            out.insert(std::path::PathBuf::from(appdata).join("git/config"));
+        }
+    }
+    #[cfg(windows)]
+    {
+        // Git for Windows: system config beside the installation and the ProgramData location.
+        for var in ["PROGRAMFILES", "PROGRAMFILES(X86)"] {
+            if let Some(dir) = std::env::var_os(var).filter(|p| !p.is_empty()) {
+                out.insert(std::path::PathBuf::from(dir).join("Git").join("etc/gitconfig"));
+            }
+        }
+        if let Some(dir) = std::env::var_os("LOCALAPPDATA").filter(|p| !p.is_empty()) {
+            out.insert(std::path::PathBuf::from(dir).join("Programs/Git/etc/gitconfig"));
+        }
+        if let Some(dir) = std::env::var_os("PROGRAMDATA").filter(|p| !p.is_empty()) {
+            out.insert(std::path::PathBuf::from(dir).join("Git/config"));
+        }
     }
     out.into_iter().collect()
 }

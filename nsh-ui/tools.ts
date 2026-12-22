@@ -196,11 +196,36 @@ export function beginDockDrag(tool: ToolId, page: { x: number; y: number }): voi
   dockingDrag.set({ tool, startX: page.x, startY: page.y, active: false, target: null });
 }
 
+/** The dock drop zones, shared by `DockZones` (what is highlighted) and
+ *  `targetAt` (where a drop lands). Side zones sit below the top inset; the
+ *  bottom zone only spans the middle of the window. */
+export const DOCK_GEOMETRY = {
+  inset: 8,
+  sideTop: 48,
+  sideWidth: 0.17,
+  sideHeight: 0.72,
+  bottomHeight: 0.18,
+  bottomSide: 0.18,
+};
+
 function targetAt(page: { x: number; y: number }): Slot | null {
   const size = windowSize();
-  if (size.width >= 760 && page.x < size.width * 0.2) return "left";
-  if (size.width >= 860 && page.x > size.width * 0.8) return "right";
-  if (page.y > size.height * 0.8) return "bottom";
+  if (size.width <= 0 || size.height <= 0) return null;
+  const { inset, sideTop, sideWidth, sideHeight, bottomHeight, bottomSide } = DOCK_GEOMETRY;
+  const bottomTop = size.height - inset - size.height * bottomHeight;
+  if (
+    page.y >= bottomTop &&
+    page.y <= size.height - inset &&
+    page.x >= size.width * bottomSide &&
+    page.x <= size.width * (1 - bottomSide)
+  ) {
+    return "bottom";
+  }
+  const sideBottom = Math.min(sideTop + size.height * sideHeight, size.height - inset);
+  if (page.y >= sideTop && page.y <= sideBottom) {
+    if (page.x >= inset && page.x <= inset + size.width * sideWidth) return "left";
+    if (page.x <= size.width - inset && page.x >= size.width - inset - size.width * sideWidth) return "right";
+  }
   return null;
 }
 

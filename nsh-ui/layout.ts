@@ -28,11 +28,20 @@ export const DEFAULT_DIFF_RATIO = 0.5;
 export const commitDetailsHeight = signal(DEFAULT_COMMIT_DETAILS);
 export const commitFilesRatio = signal(DEFAULT_COMMIT_FILES);
 export const diffPaneRatio = signal(DEFAULT_DIFF_RATIO);
+// Editor split (right/down) ratio; persisted like the other splits so a
+// resized split survives a reload.
+export const DEFAULT_SPLIT_RATIO = 0.5;
+export const splitRatio = signal(DEFAULT_SPLIT_RATIO);
 export type ResizeSide = "left" | "right" | "bottom";
 export const resizing = signal<ResizeSide | null>(null);
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** Clamp a ratio without rounding it to an integer. */
+function clampRatio(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 /** The largest useful size at the current window size: a panel may not eat
@@ -115,6 +124,7 @@ export async function saveLayout(): Promise<void> {
         commitDetails: commitDetailsHeight(),
         commitFiles: commitFilesRatio(),
         diffRatio: diffPaneRatio(),
+        splitRatio: splitRatio(),
       }),
     );
   } catch {
@@ -137,6 +147,7 @@ export async function loadLayout(): Promise<void> {
       commitDetails?: unknown;
       commitFiles?: unknown;
       diffRatio?: unknown;
+      splitRatio?: unknown;
     };
     if (typeof value.left === "number" && Number.isFinite(value.left)) leftWidth.set(value.left);
     if (typeof value.right === "number" && Number.isFinite(value.right)) rightWidth.set(value.right);
@@ -145,10 +156,13 @@ export async function loadLayout(): Promise<void> {
       commitDetailsHeight.set(clamp(value.commitDetails, 140, 560));
     }
     if (typeof value.commitFiles === "number" && Number.isFinite(value.commitFiles)) {
-      commitFilesRatio.set(clamp(value.commitFiles, 0.24, 0.68));
+      commitFilesRatio.set(clampRatio(value.commitFiles, 0.24, 0.68));
     }
     if (typeof value.diffRatio === "number" && Number.isFinite(value.diffRatio)) {
-      diffPaneRatio.set(clamp(value.diffRatio, 0.25, 0.75));
+      diffPaneRatio.set(clampRatio(value.diffRatio, 0.25, 0.75));
+    }
+    if (typeof value.splitRatio === "number" && Number.isFinite(value.splitRatio)) {
+      splitRatio.set(clampRatio(value.splitRatio, 0.25, 0.75));
     }
   } catch {
     // Ignore missing or malformed layout preferences.

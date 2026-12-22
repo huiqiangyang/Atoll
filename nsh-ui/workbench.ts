@@ -362,6 +362,204 @@ effect(() => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Session restore: the tab pool, split and active tab are saved per project
+// and reopened on boot, so a reload keeps the workbench where it was.
+// Document ids are assigned by the host on each open, so groups are stored
+// as tab indices and remapped through `tabKey` after reopening.
+// ---------------------------------------------------------------------------
+
+const SESSION_KEY = "atoll.nsh.session.v1";
+
+type SessionEntry =
+  | { type: "file"; path: string }
+  | { type: "agent"; task: string; name: string }
+  | { type: "home" };
+
+type SessionGroup = { indices: number[]; active: number | null };
+
+type SessionData = {
+  root: string;
+  entries: SessionEntry[];
+  splitMode: SplitMode;
+  activePane: PaneId;
+  activeIndex: number;
+  groups: Record<PaneId, SessionGroup>;
+};
+
+function sessionGroupFrom(pane: PaneId): SessionGroup {
+  const group = editorGroups()[pane];
+  const indexOf = (key: string | null): number | null => {
+    if (key === null) return null;
+    const index = tabs().findIndex((tab) => tabKey(tab) === key);
+    return index >= 0 ? index : null;
+  };
+  return {
+    indices: group.keys.map(indexOf).filter((index): index is number => index !== null),
+    active: indexOf(group.activeKey),
+  };
+}
+
+let sessionSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let sessionRestoring = false;
+let sessionEpoch = 0;
+
+function cancelSessionSave(): void {
+  if (sessionSaveTimer !== undefined) {
+    clearTimeout(sessionSaveTimer);
+    sessionSaveTimer = undefined;
+  }
+}
+
+function scheduleSessionSave(): void {
+  if (sessionRestoring) return;
+  cancelSessionSave();
+  sessionSaveTimer = setTimeout(() => {
+    sessionSaveTimer = undefined;
+    if (sessionRestoring) return;
+    const current = project();
+    if (!current?.root) return;
+    const data: SessionData = {
+      root: current.root,
+      entries: tabs().map((tab): SessionEntry =>
+        tab.kind === "agent"
+          ? { type: "agent", task: tab.task ?? "", name: tab.name }
+          : tab.kind === "agentHome"
+            ? { type: "home" }
+            : { type: "file", path: tab.path },
+      ),
+      splitMode: splitMode(),
+      activePane: activePane(),
+      activeIndex: activeIndex(),
+      groups: { primary: sessionGroupFrom("primary"), secondary: sessionGroupFrom("secondary") },
+    };
+    void Storage.setItem(SESSION_KEY, JSON.stringify(data)).catch(() => undefined);
+  }, 250);
+}
+
+effect(() => {
+  // Subscribe to every signal the snapshot reads; the snapshot itself is
+  // taken when the debounce fires, so it never pairs stale values.
+  void project();
+  void tabs();
+  void splitMode();
+  void editorGroups();
+  void activePane();
+  void activeIndex();
+  if (sessionRestoring || !project()?.root) return;
+  scheduleSessionSave();
+});
+
+function validSessionEntry(value: unknown): SessionEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const entry = value as Record<string, unknown>;
+  if (entry.type === "file" && typeof entry.path === "string" && entry.path.length > 0) {
+    return { type: "file", path: entry.path };
+  }
+  if (entry.type === "agent" && typeof entry.task === "string") {
+    return {
+      type: "agent",
+      task: entry.task,
+      name: typeof entry.name === "string" && entry.name.length > 0 ? entry.name : "Agent Task",
+    };
+  }
+  if (entry.type === "home") return { type: "home" };
+  return null;
+}
+
+async function loadSession(root: string): Promise<SessionData | null> {
+  try {
+    const raw = await Storage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SessionData;
+    if (!data || data.root !== root || !Array.isArray(data.entries) || data.entries.length === 0) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+async function restoreSession(root: string, epoch: number): Promise<void> {
+  const stale = () => epoch !== sessionEpoch || project()?.root !== root;
+  if (stale()) return;
+  const data = await loadSession(root);
+  if (stale() || !data || data.entries.length === 0) return;
+  // Map each saved pool index to the tab reopened for it. A file that no
+  // longer opens maps to null, so the later entries do not shift.
+  const remap: (number | null)[] = [];
+  for (const raw of data.entries) {
+    if (stale()) return;
+    // Invalid entries still take a slot so saved indices keep pointing at the
+    // right entries.
+    const entry = validSessionEntry(raw);
+    if (!entry) {
+      remap.push(null);
+      continue;
+    }
+    const before = tabs().length;
+    if (entry.type === "file") await openPath(entry.path, true);
+    else if (entry.type === "agent") openAgentTab(entry.task, entry.name);
+    else openAgentHomeTab();
+    if (stale()) return;
+    if (tabs().length > before) {
+      remap.push(before);
+      continue;
+    }
+    // Already open (a duplicate entry) or failed: bind to the existing tab
+    // when there is one, else drop the index.
+    const index = tabs().findIndex((tab) =>
+      entry.type === "file"
+        ? tab.path === entry.path
+        : entry.type === "agent"
+          ? tab.kind === "agent" && tab.task === entry.task
+          : tab.kind === "agentHome",
+    );
+    remap.push(index >= 0 ? index : null);
+  }
+  const pool = tabs();
+  if (pool.length === 0) return;
+  const mapIndex = (value: unknown): number | null => {
+    if (typeof value !== "number" || value < 0 || value >= remap.length) return null;
+    return remap[value] ?? null;
+  };
+  const groupFrom = (id: PaneId, stored: SessionGroup | undefined): EditorGroup => {
+    const keys: string[] = [];
+    const indices = Array.isArray(stored?.indices) ? stored.indices : [];
+    for (const saved of indices) {
+      const index = mapIndex(saved);
+      const tab = index !== null ? pool[index] : undefined;
+      if (tab) keys.push(tabKey(tab));
+    }
+    const active = mapIndex(stored?.active);
+    const activeTab = active !== null ? pool[active] : undefined;
+    return { id, keys, activeKey: activeTab ? tabKey(activeTab) : null };
+  };
+  const primary = groupFrom("primary", data.groups?.primary);
+  const secondary = groupFrom("secondary", data.groups?.secondary);
+  const mode = data.splitMode === "right" || data.splitMode === "down" ? data.splitMode : "none";
+  const canSplit = mode !== "none" && primary.keys.length > 0 && secondary.keys.length > 0;
+  const savedActive = mapIndex(data.activeIndex);
+  batch(() => {
+    if (canSplit) {
+      splitMode.set(mode);
+      editorGroups.set({ primary, secondary });
+      activePane.set(data.activePane === "secondary" ? "secondary" : "primary");
+    } else {
+      splitMode.set("none");
+      editorGroups.set({
+        primary: {
+          id: "primary",
+          keys: pool.map(tabKey),
+          activeKey: savedActive !== null ? tabKey(pool[savedActive]) : null,
+        },
+        secondary: { id: "secondary", keys: [], activeKey: null },
+      });
+      activePane.set("primary");
+    }
+    if (savedActive !== null) activeIndex.set(savedActive);
+  });
+}
+
 // An empty pool has no split: drop both groups' keys and any stale selection.
 effect(() => {
   if (tabs().length !== 0) return;
@@ -1200,7 +1398,7 @@ export async function createEntry(): Promise<void> {
         .replace(/\$PROJECT_NAME\$/g, projectName)
         .replace(/\$PACKAGE\$/g, "")
         .replace(/\$PACKAGE_NAME\$/g, "")
-        .replace(/\$USER\$/g, rpc.serverHome.split("/").filter(Boolean).pop() ?? "")
+        .replace(/\$USER\$/g, rpc.serverHome.split(/[\\/]/).filter(Boolean).pop() ?? "")
         .replace(/\$DATE\$/g, date)
         .replace(/\$TIME\$/g, time)
         .replace(/\$YEAR\$/g, String(now.getUTCFullYear()))
@@ -1261,6 +1459,13 @@ export async function boot(options: { quiet?: boolean } = {}): Promise<void> {
 
 export async function adoptProject(info: ProjectInfo, resetTabs = true): Promise<void> {
   closeCommitView();
+  const epoch = resetTabs ? ++sessionEpoch : sessionEpoch;
+  if (resetTabs) {
+    // Hold the session save until the restore has read the stored session and
+    // reopened its tabs; otherwise the boot snapshot clobbers it with an empty tab pool.
+    sessionRestoring = true;
+    cancelSessionSave();
+  }
   project.set(info);
   rememberProject(info);
   projectOpenError.set("");
@@ -1280,6 +1485,23 @@ export async function adoptProject(info: ProjectInfo, resetTabs = true): Promise
   vcsFileStatus.set({});
   selectedDir.set(info.root);
   await loadDir(info.root);
+  if (project()?.root !== info.root) {
+    if (resetTabs && epoch === sessionEpoch) {
+      sessionRestoring = false;
+      scheduleSessionSave();
+    }
+    return;
+  }
+  if (resetTabs) {
+    try {
+      await restoreSession(info.root, epoch);
+    } finally {
+      if (epoch === sessionEpoch) {
+        sessionRestoring = false;
+        scheduleSessionSave();
+      }
+    }
+  }
   void refreshVcs();
   void loadWorkbenchSettings();
   // Language servers publish diagnostics before a reloaded UI listens; ask
@@ -1366,7 +1588,7 @@ export async function openFile(entry: FileEntry): Promise<void> {
   await openPath(entry.path);
 }
 
-export async function openPath(path: string): Promise<void> {
+export async function openPath(path: string, quiet = false): Promise<void> {
   closeCommitView();
   // A diff is a transient review view over the editor island; opening a
   // document must bring the document forward.
@@ -1405,7 +1627,7 @@ export async function openPath(path: string): Promise<void> {
     activateIndex(tabs().length - 1);
     postFileOpened(tab.path);
   } catch (error) {
-    showNotice(`Cannot open ${baseName(path)}: ${errorText(error)}`);
+    if (!quiet) showNotice(`Cannot open ${baseName(path)}: ${errorText(error)}`);
   } finally {
     busy.set("");
   }

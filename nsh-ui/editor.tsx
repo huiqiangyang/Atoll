@@ -18,6 +18,7 @@ import { PluginCustomEditor } from "./plugins-custom";
 import { PluginEditorPanels } from "./plugin-editor-panels";
 import { EDITING_BINDINGS, runEditing } from "./editing";
 import { Splitter } from "./splitter";
+import { DEFAULT_SPLIT_RATIO, saveLayout, splitRatio } from "./layout";
 import { isMacKeymap, keymapPreset, shortcutKeys, shortcutLabel } from "./keymap-preset";
 import { closeSurface } from "./close-surface";
 import { openWithCustomEditor, pluginCustomEditorsFor, pluginMenus, pluginOpenInMenus, runPluginCommand } from "./plugins";
@@ -177,7 +178,17 @@ export function TabItem(props: { tab: () => Tab; index: () => number; active: ()
       }}
     >
       <Button
-        onPress={props.onSelect}
+        // The Button's onPressDown payload omits pagePosition, so the
+        // start is the island's last mouse position.
+        onPressDown={() => beginTabDrag(props.index(), lastMousePos)}
+        onPress={() => {
+          if (tabDrag()?.active) return;
+          // Keyboard activation and touch taps may never deliver a mouse-up on
+          // the island; clear the pending drag so it cannot go stale.
+          tabDrag.set(null);
+          if (tabDropJustEnded()) return;
+          props.onSelect();
+        }}
         style={{
           height: M.tab,
           flexDirection: "row",
@@ -886,14 +897,55 @@ export function EmptyEditor() {
     </View>
   );
 }
-const splitRatio = signal(0.5);
+// Drag a tab to a half of the editor island: left/right move it between the
+// split groups (or split the island), bottom splits it down. The island's
+// bounds come from its onLayout; the drop overlay shows the target half.
+type TabDropTarget = "left" | "right" | "bottom";
+type TabDrag = { index: number; startX: number; startY: number; active: boolean; target: TabDropTarget | null };
+const tabDrag = signal<TabDrag | null>(null);
+let lastMousePos = { x: 0, y: 0 };
+const islandSize = signal({ width: 0, height: 0 });
+let lastTabDropAt = 0;
+
+function beginTabDrag(index: number, page: { x: number; y: number }): void {
+  tabDrag.set({ index, startX: page.x, startY: page.y, active: false, target: null });
+}
+
+function moveTabDrag(position: { x: number; y: number }): void {
+  const drag = tabDrag();
+  if (!drag) return;
+  if (!drag.active && Math.hypot(position.x - drag.startX, position.y - drag.startY) <= 8) return;
+  const size = islandSize();
+  if (size.width <= 0 || size.height <= 0) return;
+  const target: TabDropTarget =
+    position.y > size.height * 0.6 ? "bottom" : position.x > size.width * 0.5 ? "right" : "left";
+  tabDrag.set({ ...drag, active: true, target });
+}
+
+function endTabDrag(): void {
+  const drag = tabDrag();
+  tabDrag.set(null);
+  if (!drag?.active || !drag.target) return;
+  lastTabDropAt = Date.now();
+  if (drag.target === "left") moveTabToPane(drag.index, "primary");
+  else if (drag.target === "right") moveTabToPane(drag.index, "secondary", "right");
+  else moveTabToPane(drag.index, "secondary", "down");
+}
+
+function tabDropJustEnded(): boolean {
+  return Date.now() - lastTabDropAt < 100;
+}
+
 const splitDragging = signal(false);
 const splitSize = signal({ width: 0, height: 0 });
-let splitDrag: { start: number; startRatio: number } | null = null;
+let splitDrag: { start: number; startRatio: number; active: boolean } | null = null;
 
 function beginSplitDrag(page: { x: number; y: number }): void {
-  splitDrag = { start: splitMode() === "right" ? page.x : page.y, startRatio: splitRatio() };
-  splitDragging.set(true);
+  splitDrag = {
+    start: splitMode() === "right" ? page.x : page.y,
+    startRatio: splitRatio(),
+    active: false,
+  };
 }
 
 function moveSplitDrag(page: { x: number; y: number }): void {
@@ -901,13 +953,24 @@ function moveSplitDrag(page: { x: number; y: number }): void {
   const size = splitMode() === "right" ? splitSize().width : splitSize().height;
   if (size <= 0) return;
   const delta = (splitMode() === "right" ? page.x : page.y) - splitDrag.start;
+  if (!splitDrag.active) {
+    if (Math.abs(delta) <= 4) return;
+    splitDrag.active = true;
+    splitDragging.set(true);
+  }
   splitRatio.set(Math.max(0.25, Math.min(0.75, splitDrag.startRatio + delta / size)));
+}
+
+function resetSplitDrag(): void {
+  splitDrag = null;
+  splitDragging.set(false);
 }
 
 function endSplitDrag(): void {
   if (!splitDrag) return;
-  splitDrag = null;
-  splitDragging.set(false);
+  const active = splitDrag.active;
+  resetSplitDrag();
+  if (active) void saveLayout();
 }
 
 function TabContent(props: { tab: () => Tab | undefined; pane?: PaneId; onFocus?: () => void; autoFocus?: boolean; empty?: any }) {
@@ -991,6 +1054,13 @@ function EditorSplit() {
         active={splitDragging()}
         label="Resize split editors"
         onPressDown={(event) => beginSplitDrag(event.pagePosition)}
+        onPress={(event) => {
+          if (event.clickCount === 2) {
+            resetSplitDrag();
+            splitRatio.set(DEFAULT_SPLIT_RATIO);
+            void saveLayout();
+          }
+        }}
       />
       <View style={{ flexGrow: 1 - splitRatio(), flexBasis: 0, minWidth: 0, minHeight: 0 }}>
         <EditorPane pane="secondary" />
@@ -1026,9 +1096,19 @@ export function EditorIsland() {
   });
   return (
     <View
+      onLayout={({ bounds }) => islandSize.set({ width: bounds.size.width, height: bounds.size.height })}
+      onMouseEnter={(event) => { lastMousePos = event.position; }}
+      onMouseMove={(event) => {
+        lastMousePos = event.position;
+        // Only a held left button drags a tab; hover or a stale press cannot
+        // start a drag on its own.
+        if (event.pressedButton === "left") moveTabDrag(event.position);
+      }}
       onMouseUp={(event) => {
+        endTabDrag();
         if (event.button === "left") focusEditor();
       }}
+      onMouseLeave={() => tabDrag.set(null)}
       style={{
         flex: 1,
         minWidth: 0,
@@ -1037,8 +1117,31 @@ export function EditorIsland() {
         backgroundColor: T.island,
         borderRadius: M.islandRadius,
         overflow: "hidden",
+        position: "relative",
       }}
     >
+      <If when={tabDrag()?.active && tabDrag()?.target}>
+        <View
+          style={{
+            position: "absolute",
+            zIndex: 60,
+            pointerEvents: "none",
+            backgroundColor: T.selected,
+            borderWidth: 1,
+            borderColor: T.accent,
+            borderRadius: M.islandRadius,
+            alignItems: "center",
+            justifyContent: "center",
+            ...(tabDrag()?.target === "right"
+              ? { left: "50%", top: 0, width: "50%", height: "100%" }
+              : tabDrag()?.target === "bottom"
+                ? { left: 0, top: "50%", width: "100%", height: "50%" }
+                : { right: "50%", top: 0, width: "50%", height: "100%" }),
+          }}
+        >
+          <Text style={{ color: T.fgStrong, fontSize: M.small, fontFamily: T.ui }}>Drop tab here</Text>
+        </View>
+      </If>
       <If when={commitViewOpen()}>
         <CommitWorkspace />
       </If>

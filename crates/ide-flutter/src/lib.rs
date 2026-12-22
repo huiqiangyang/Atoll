@@ -146,6 +146,10 @@ fn merged(daemon: &BTreeMap<String, FlutterDevice>, adb: &[AndroidDevice]) -> Ve
 struct Running {
     child: Child,
     stdin: Option<ChildStdin>,
+    /// Keeps the whole daemon tree in a Windows job object: when the IDE process exits or
+    /// crashes, closing this handle kills the daemon with `KILL_ON_JOB_CLOSE`.
+    #[cfg(windows)]
+    _job: Option<ide_core::process::Job>,
 }
 
 #[derive(Default)]
@@ -180,7 +184,7 @@ impl State {
     fn shut_down(&mut self) {
         self.generation += 1;
         self.pending.clear();
-        if let Some(Running { mut child, stdin }) = self.running.take() {
+        if let Some(Running { mut child, stdin, .. }) = self.running.take() {
             drop(stdin);
             // Off the caller's thread: closing a window must not wait for the grace period.
             std::thread::spawn(move || terminate_tree(&mut child, KILL_GRACE));
@@ -344,7 +348,8 @@ exec "$@""#;
     cmd
 }
 
-// No watcher on Windows, so a crashed IDE leaves the tool; a Job Object would cover it.
+// On Windows the caller puts the spawned process in a Job Object (see `Running::job`);
+// there is no separate watcher process.
 #[cfg(not(unix))]
 fn watched_command(executable: &Path, args: &[&str], _parent: u32) -> Command {
     let mut cmd = Command::new(executable);
@@ -430,7 +435,14 @@ fn run(shared: &Arc<Shared>, generation: u64) {
             terminate_tree(&mut child, KILL_GRACE);
             return;
         }
-        state.running = Some(Running { child, stdin });
+        #[cfg(windows)]
+        let job = ide_core::process::Job::for_child(&child);
+        state.running = Some(Running {
+            child,
+            stdin,
+            #[cfg(windows)]
+            _job: job,
+        });
     }
     let tail = Arc::new(Mutex::new(VecDeque::new()));
     let errors = {

@@ -8,7 +8,7 @@ import { M, T, focusRing } from "./theme";
 import { Icon, IconButton } from "./ui";
 import { Splitter } from "./splitter";
 import { formatDateTime } from "./format";
-import { commitDetailsHeight, commitFilesRatio, saveLayout } from "./layout";
+import { DEFAULT_COMMIT_DETAILS, DEFAULT_COMMIT_FILES, commitDetailsHeight, commitFilesRatio, saveLayout } from "./layout";
 import { CommitDiffPane } from "./commit-diff-pane";
 import { closeCommitDetails, commitDetails, commitFileDiff, openCommitDiff, type CommitFile } from "./git";
 
@@ -25,19 +25,26 @@ function maxDetailsHeight(): number {
 }
 
 type Drag =
-  | { kind: "details"; startY: number; startHeight: number }
-  | { kind: "files"; startX: number; startRatio: number };
+  | { kind: "details"; startX: number; startY: number; active: boolean; startHeight: number }
+  | { kind: "files"; startX: number; startY: number; active: boolean; startRatio: number };
 
 let drag: Drag | null = null;
 
 function begin(kind: "details" | "files", page: { x: number; y: number }): void {
-  if (kind === "details") drag = { kind, startY: page.y, startHeight: commitDetailsHeight() };
-  else drag = { kind, startX: page.x, startRatio: commitFilesRatio() };
-  dragging.set(kind);
+  if (kind === "details") drag = { kind, startX: page.x, startY: page.y, active: false, startHeight: commitDetailsHeight() };
+  else drag = { kind, startX: page.x, startY: page.y, active: false, startRatio: commitFilesRatio() };
 }
 
 function move(page: { x: number; y: number }): void {
   if (!drag) return;
+  // Only become a drag after the pointer moves: a click (or the first click of
+  // a double-click) must not cover the Splitter with the drag overlay, or the
+  // release never reaches its onPress.
+  if (!drag.active) {
+    if (Math.hypot(page.x - drag.startX, page.y - drag.startY) <= 4) return;
+    drag = { ...drag, active: true };
+    dragging.set(drag.kind);
+  }
   if (drag.kind === "details") {
     commitDetailsHeight.set(clamp(drag.startHeight - (page.y - drag.startY), 140, maxDetailsHeight()));
     return;
@@ -46,11 +53,16 @@ function move(page: { x: number; y: number }): void {
   commitFilesRatio.set(Math.max(0.24, Math.min(0.68, drag.startRatio + (page.x - drag.startX) / workspaceWidth())));
 }
 
-function end(): void {
-  if (!drag) return;
+function resetDrag(): void {
   drag = null;
   dragging.set(null);
-  void saveLayout();
+}
+
+function end(): void {
+  if (!drag) return;
+  const active = drag.active;
+  resetDrag();
+  if (active) void saveLayout();
 }
 
 function SectionHeader(props: { title: string; detail?: string }) {
@@ -109,6 +121,13 @@ export function CommitWorkspace(props: { mobile?: boolean } = {}) {
         active={dragging() === "details"}
         label="Resize commit details"
         onPressDown={(event) => begin("details", event.pagePosition)}
+        onPress={(event) => {
+          if (event.clickCount === 2) {
+            resetDrag();
+            commitDetailsHeight.set(DEFAULT_COMMIT_DETAILS);
+            void saveLayout();
+          }
+        }}
       />
 
       <View style={{ height: commitDetailsHeight(), flexShrink: 0, minHeight: 0, flexDirection: "column", borderTopWidth: 1, borderTopColor: T.border, backgroundColor: T.island }}>
@@ -177,6 +196,13 @@ export function CommitWorkspace(props: { mobile?: boolean } = {}) {
             active={dragging() === "files"}
             label="Resize changed files"
             onPressDown={(event) => begin("files", event.pagePosition)}
+            onPress={(event) => {
+              if (event.clickCount === 2) {
+                resetDrag();
+                commitFilesRatio.set(DEFAULT_COMMIT_FILES);
+                void saveLayout();
+              }
+            }}
           />
 
           <View style={{ flexGrow: 1 - commitFilesRatio(), flexBasis: 0, minWidth: 0, minHeight: 0, flexDirection: "column" }}>

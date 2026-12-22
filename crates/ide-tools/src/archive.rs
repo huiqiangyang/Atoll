@@ -85,6 +85,8 @@ pub fn extract(
 fn extract_tar<R: io::Read>(mut archive: tar::Archive<R>, dest: &Path, cancel: &CancellationToken) -> IdeResult<()> {
     archive.set_preserve_permissions(false);
     archive.set_overwrite(true);
+    #[cfg(windows)]
+    let mut links: Vec<(PathBuf, PathBuf)> = Vec::new();
     let result = (|| {
         for entry in archive.entries().map_err(|e| io_err("reading archive", e))? {
             check(cancel)?;
@@ -93,6 +95,13 @@ fn extract_tar<R: io::Read>(mut archive: tar::Archive<R>, dest: &Path, cancel: &
                 let path = entry.path().map_err(|e| io_err("reading archive path", e))?;
                 if let Some(target) = entry.link_name().map_err(|e| io_err("reading archive link", e))? {
                     validate_link(dest, &path, &target)?;
+                    #[cfg(windows)]
+                    {
+                        // Windows symlinks need SeCreateSymbolicLinkPrivilege; materialize
+                        // them as copies after all entries are extracted instead of failing.
+                        links.push((path.into_owned(), target.into_owned()));
+                        continue;
+                    }
                 }
             }
             // `unpack_in` refuses escaping paths and validates link ancestors before writing.
@@ -100,12 +109,16 @@ fn extract_tar<R: io::Read>(mut archive: tar::Archive<R>, dest: &Path, cancel: &
         }
         Ok(())
     })();
+    #[cfg(windows)]
+    let result = result.and_then(|()| materialize_links(dest, links));
     let sanitized = sanitize_tree(dest, dest);
     result.and(sanitized)
 }
 
 fn extract_zip(archive: &Path, dest: &Path, cancel: &CancellationToken) -> IdeResult<()> {
     let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(|e| io_err("reading zip", e))?;
+    #[cfg(windows)]
+    let mut links: Vec<(PathBuf, PathBuf)> = Vec::new();
     for i in 0..zip.len() {
         check(cancel)?;
         let mut file = zip.by_index(i).map_err(|e| io_err("reading zip", e))?;
@@ -126,12 +139,17 @@ fn extract_zip(archive: &Path, dest: &Path, cancel: &CancellationToken) -> IdeRe
             let mut target = String::new();
             io::Read::read_to_string(&mut file, &mut target)?;
             validate_link(dest, &rel, Path::new(&target))?;
-            let _ = fs::remove_file(&out);
+            #[cfg(windows)]
+            {
+                // Windows can't create symlinks without SeCreateSymbolicLinkPrivilege
+                // (os error 1314); copy the target after extraction instead of dropping it.
+                links.push((rel.clone(), PathBuf::from(target)));
+            }
             #[cfg(unix)]
-            std::os::unix::fs::symlink(&target, &out)?;
-            // Windows can't create symlinks without SeCreateSymbolicLinkPrivilege
-            // (os error 1314), so we drop in-archive links there rather than fail
-            // the whole extraction. Validation above still rejects escapes.
+            {
+                let _ = fs::remove_file(&out);
+                std::os::unix::fs::symlink(&target, &out)?;
+            }
             continue;
         }
         let mut w = File::create(&out)?;
@@ -140,6 +158,69 @@ fn extract_zip(archive: &Path, dest: &Path, cancel: &CancellationToken) -> IdeRe
         if let Some(mode) = file.unix_mode() {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&out, fs::Permissions::from_mode(mode & 0o777))?;
+        }
+    }
+    #[cfg(windows)]
+    materialize_links(dest, links)?;
+    Ok(())
+}
+
+/// Windows counterpart for archive symlinks: resolve the link target inside `dest` and copy
+/// the file or directory there. Targets that do not exist are skipped (the archive may have
+/// dropped them), while escaping targets were already rejected by [`validate_link`].
+#[cfg(windows)]
+fn materialize_links(dest: &Path, links: Vec<(PathBuf, PathBuf)>) -> IdeResult<()> {
+    for (rel, target) in links {
+        let Some(source_rel) = resolve_link_path(&rel, &target) else { continue };
+        let source = dest.join(&source_rel);
+        let out = dest.join(&rel);
+        let Ok(meta) = fs::symlink_metadata(&source) else {
+            tracing::debug!("archive symlink {} -> {} has no extracted target", rel.display(), target.display());
+            continue;
+        };
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let _ = fs::remove_file(&out);
+        if meta.is_dir() {
+            copy_directory(&source, &out)?;
+        } else if meta.is_file() {
+            fs::copy(&source, &out)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn resolve_link_path(rel: &Path, target: &Path) -> Option<PathBuf> {
+    let mut resolved = rel.parent().unwrap_or(Path::new("")).to_path_buf();
+    for component in target.components() {
+        match component {
+            Component::Normal(name) => resolved.push(name),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !resolved.pop() {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(resolved)
+}
+
+#[cfg(windows)]
+fn copy_directory(source: &Path, dest: &Path) -> IdeResult<()> {
+    fs::create_dir_all(dest)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = dest.join(entry.file_name());
+        let meta = fs::symlink_metadata(&from)?;
+        if meta.is_dir() {
+            copy_directory(&from, &to)?;
+        } else if meta.is_file() {
+            fs::copy(&from, &to)?;
         }
     }
     Ok(())

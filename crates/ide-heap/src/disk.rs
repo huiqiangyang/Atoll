@@ -33,8 +33,8 @@ pub fn index_need(objects: u64) -> u64 {
     INDEX_BYTES_PER_OBJECT.saturating_mul(objects).saturating_add(DISK_MARGIN)
 }
 
-/// Bytes available to this process on the volume holding `dir`; `None` where it is not checked
-/// (not unix) or cannot be read, so callers go ahead rather than refuse.
+/// Bytes available to this process on the volume holding `dir`; `None` where it cannot be read,
+/// so callers go ahead rather than refuse.
 pub fn free_bytes(dir: &Path) -> Option<u64> {
     #[cfg(unix)]
     {
@@ -53,7 +53,18 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
         #[allow(clippy::unnecessary_cast)]
         Some((stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+        let path: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let (mut available, mut total, mut total_free) = (0u64, 0u64, 0u64);
+        // SAFETY: `path` is NUL-terminated and all three output pointers are writable.
+        let ok = unsafe { GetDiskFreeSpaceExW(path.as_ptr(), &mut available, &mut total, &mut total_free) };
+        (ok != 0).then_some(available)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = dir;
         None
@@ -83,18 +94,10 @@ pub fn create_snapshot_dir(root: &Path) -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// A dump holds whatever was in the JVM's memory, passwords and tokens included, so on unix only
-/// the owner may enter the directory. Windows keeps the ACL inherited from the user's data dir.
+/// A dump holds whatever was in the JVM's memory, passwords and tokens included, so only the
+/// owner may enter the directory: mode `0700` on Unix, an owner-only protected ACL on Windows.
 fn create_private_dir(path: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        fs::DirBuilder::new().mode(0o700).create(path)
-    }
-    #[cfg(not(unix))]
-    {
-        fs::DirBuilder::new().create(path)
-    }
+    ide_vfs::create_private_dir(path).map_err(|e| io::Error::other(e.to_string()))
 }
 
 /// Removes the directories under `root` whose owner file is missing, unreadable or names a pid

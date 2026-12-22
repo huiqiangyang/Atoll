@@ -1,4 +1,4 @@
-import { View } from "nsh";
+import { View, signal } from "nsh";
 import { T } from "./theme";
 import { cancelDockDrag } from "./tools";
 import {
@@ -12,14 +12,17 @@ import {
 /** The 6 px island gap as a divider: a faint 1 px rule that becomes the
  *  accent while dragged. Double-click restores the IDE default. */
 export function ResizeHandle(props: { side: ResizeSide }) {
+  const hovered = signal(false);
   const vertical = () => props.side !== "bottom";
-  const active = () => resizing() === props.side;
+  const active = () => resizing() === props.side || hovered();
   return (
     <View
       onPressDown={(event) => {
         cancelDockDrag();
         beginResize(props.side, event.pagePosition);
       }}
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
       onPress={(event) => {
         if (event.clickCount === 2) {
           endResize();

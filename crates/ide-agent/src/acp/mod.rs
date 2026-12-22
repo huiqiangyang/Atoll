@@ -277,8 +277,12 @@ impl Dialect {
         let mut turns = self.turns.lock();
         let Some(turn) = turns.get_mut(session) else { return };
         let stop = update.get("stopReason").and_then(Value::as_str);
+        // An `error` ends the turn even before it started: an agent that fails before
+        // taking the prompt in (sign-in, a bad model) reports `idle` with only an
+        // `error`, no `stopReason`; waiting for `started` would hang the prompt.
+        let has_error = update.get("error").is_some_and(Value::is_object);
         match update.get("state").and_then(Value::as_str) {
-            Some("idle") if turn.started || stop.is_some() => {}
+            Some("idle") if turn.started || stop.is_some() || has_error => {}
             Some("idle") => return,
             Some(_) => {
                 turn.started = true;

@@ -148,6 +148,29 @@ fn search_dirs(
         dirs.extend(USER_DIRS.iter().map(|d| home.join(d)));
         dirs.extend(nvm_bins(&home.join(".nvm/versions/node")));
     }
+    if cfg!(windows) {
+        // Version managers on Windows install outside the Unix layout above.
+        if let Some(dir) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+            let dir = PathBuf::from(dir);
+            dirs.extend([
+                dir.join("Volta/bin"),
+                dir.join("pnpm"),
+                dir.join("pnpm/bin"),
+                dir.join("Programs/Git/cmd"),
+                dir.join("Programs/Git/bin"),
+            ]);
+        }
+        if let Some(dir) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+            let dir = PathBuf::from(dir);
+            dirs.extend([
+                dir.join("npm"),
+                dir.join("fnm/aliases/default"),
+                dir.join("fnm/aliases/default/bin"),
+            ]);
+            let nvm = dir.join("nvm");
+            dirs.extend(nvm_windows_bins(&nvm));
+        }
+    }
     // Version managers' shims after real tool directories: a shim exists for a command any
     // installed version has, and fails when the selected one lacks it. Before the system's,
     // as the managers' shell setup puts them.
@@ -186,6 +209,19 @@ const SYSTEM_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/go/bin", "/usr/l
 /// whatever `PATH` holds.
 pub fn is_system_dir(dir: &Path) -> bool {
     SYSTEM_DIRS.iter().any(|d| Path::new(d) == dir)
+}
+
+/// nvm-windows keeps `node.exe` directly under `%APPDATA%\nvm\vX`, not under `bin/`.
+fn nvm_windows_bins(dir: &Path) -> Vec<PathBuf> {
+    let mut versions: Vec<(Vec<u64>, PathBuf)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().starts_with('v'))
+        .map(|e| (version_key(&e.file_name().to_string_lossy()), e.path()))
+        .collect();
+    versions.sort();
+    versions.into_iter().rev().map(|(_, dir)| dir).collect()
 }
 
 /// The `bin` directories of nvm's Node versions in `dir`, newest first.
@@ -290,6 +326,19 @@ mod tests {
         // And before this platform's home/system fallbacks.
         let fallback = dirs.iter().position(|d| d == &home.join(USER_DIRS[0])).unwrap();
         assert!(at(usertool) < fallback);
+    }
+
+    #[test]
+    fn windows_nvm_versions_use_the_version_directory() {
+        let dir = std::env::temp_dir().join(format!("atoll-nvm-win-{}", std::process::id()));
+        for v in ["v9.11.2", "v20.9.0", "v22.1.0", "v20.10.0"] {
+            std::fs::create_dir_all(dir.join(v)).unwrap();
+        }
+        std::fs::create_dir_all(dir.join("nodejs")).unwrap();
+        let bins = nvm_windows_bins(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let names: Vec<_> = bins.iter().map(|b| b.file_name().unwrap().to_owned()).collect();
+        assert_eq!(names, ["v22.1.0", "v20.10.0", "v20.9.0", "v9.11.2"]);
     }
 
     #[test]

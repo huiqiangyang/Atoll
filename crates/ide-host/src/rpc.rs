@@ -17,7 +17,7 @@
 use crate::Host;
 use crate::catalogue::TrustClass;
 use crate::ops::{self, Emit};
-use ide_core::{IdeError, IdeEvent, IdeResult};
+use ide_core::{IdeError, IdeEvent, IdeResult, IpcPath};
 use ide_jsonrpc::{Handler, Peer, codes};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -52,7 +52,7 @@ pub struct ServerInfo {
     pub protocol: u32,
     pub os: String,
     pub arch: String,
-    pub home: String,
+    pub home: IpcPath,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_policy: Option<RemoteIdlePolicy>,
 }
@@ -426,7 +426,7 @@ pub(crate) fn server_info(idle_policy: Option<RemoteIdlePolicy>) -> ServerInfo {
         protocol: PROTOCOL_VERSION,
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
-        home: dirs::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
+        home: dirs::home_dir().map(IpcPath::from).unwrap_or_default(),
         idle_policy,
     }
 }

@@ -665,6 +665,19 @@ async fn a_failed_v2_turn_is_an_error_and_a_queued_cancel_is_a_cancelled_turn() 
         "{err:?}"
     );
 
+    // An `idle` carrying only an `error` (no `stopReason`, turn not started) ends the
+    // turn too: an agent that fails before taking the prompt in reports exactly this.
+    let failed_early = state("s", json!({ "state": "idle", "error": { "code": -32000, "message": "Authentication required" } }));
+    let agent = scripted(Ok(json!({ "messageId": "m" })), vec![failed_early]);
+    let (conn, _) = connect(agent).await;
+    let err =
+        conn.request::<_, Value>("session/prompt", json!({ "sessionId": "s", "prompt": [] }), None).await.unwrap_err();
+    assert!(
+        matches!(err, RpcError::Server { code: -32000, ref message, .. } if message == "Authentication required"),
+        "{err:?}"
+    );
+    assert!(conn.dialect.turns.lock().is_empty());
+
     let agent = scripted(Err((codes::REQUEST_CANCELLED, "cancelled".into())), Vec::new());
     let (conn, _) = connect(agent).await;
     let reply: Value = conn.request("session/prompt", json!({ "sessionId": "s", "prompt": [] }), None).await.unwrap();

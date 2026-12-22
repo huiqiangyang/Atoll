@@ -144,7 +144,7 @@ pub struct TerminalSessionInfo {
     pub id: TerminalId,
     pub title: String,
     pub pid: Option<u32>,
-    pub cwd: String,
+    pub cwd: ide_core::IpcPath,
     pub app_title: Option<String>,
     pub command_running: bool,
 }
@@ -622,7 +622,7 @@ impl TerminalManager {
                 id: session.info.id,
                 title: session.info.title.clone(),
                 pid: session.info.pid,
-                cwd,
+                cwd: cwd.into(),
                 app_title,
                 command_running: osc_running || busy,
             },
@@ -871,7 +871,7 @@ fn session_info(session: &Session) -> TerminalSessionInfo {
         id: session.info.id,
         title: session.info.title.clone(),
         pid: session.info.pid,
-        cwd,
+        cwd: cwd.into(),
         app_title,
         command_running: osc_running || busy,
     }
@@ -1041,6 +1041,9 @@ pub fn available_shells() -> Vec<String> {
             if let Some(dir) = std::env::var_os(var) {
                 add(PathBuf::from(dir).join("Git").join("bin").join("bash.exe"));
             }
+        }
+        if let Some(dir) = std::env::var_os("LOCALAPPDATA") {
+            add(PathBuf::from(dir).join("Programs").join("Git").join("bin").join("bash.exe"));
         }
     }
     found.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()

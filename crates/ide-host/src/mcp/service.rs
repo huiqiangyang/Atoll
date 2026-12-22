@@ -180,11 +180,36 @@ fn point_at_current_exe(link: &std::path::Path) -> std::io::Result<()> {
             let _ = std::fs::remove_file(&tmp);
         })
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        // Windows has no portable symlink without privilege. Keep a real copy (or a hard link
+        // when the volumes match) at the stable path, and replace it on every start so it
+        // follows the current build.
+        let exe = std::env::current_exe()?;
+        let dir = link.parent().ok_or_else(|| std::io::Error::other("no parent directory"))?;
+        std::fs::create_dir_all(dir)?;
+        if std::fs::canonicalize(&exe).ok().is_some_and(|e| std::fs::canonicalize(link).is_ok_and(|l| l == e)) {
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(link);
+        let tmp = dir.join(format!(".atoll-server.{}.tmp.exe", std::process::id()));
+        let _ = std::fs::remove_file(&tmp);
+        let copied = std::fs::hard_link(&exe, &tmp).or_else(|_| std::fs::copy(&exe, &tmp).map(|_| ()));
+        copied?;
+        std::fs::rename(&tmp, link).inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = link;
         Err(std::io::ErrorKind::Unsupported.into())
     }
+}
+
+/// The stable executable path advertised to MCP stdio clients.
+pub fn stdio_link_path(base: &std::path::Path) -> std::path::PathBuf {
+    base.join("bin").join(if cfg!(windows) { "atoll-server.exe" } else { "atoll-server" })
 }
 
 /// The port a restart listening on `wanted` waits for after stopping the server that listened
@@ -339,6 +364,12 @@ pub fn mcp_respond_with(
 mod tests {
     use super::*;
     use std::net::Ipv4Addr;
+
+    #[test]
+    fn stdio_link_path_has_the_platform_executable_name() {
+        let name = if cfg!(windows) { "atoll-server.exe" } else { "atoll-server" };
+        assert_eq!(stdio_link_path(std::path::Path::new("base")), std::path::Path::new("base").join("bin").join(name));
+    }
 
     #[test]
     fn a_restart_waits_only_for_the_port_the_stopped_server_held() {

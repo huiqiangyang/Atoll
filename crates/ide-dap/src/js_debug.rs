@@ -68,8 +68,7 @@ impl DebugManager {
         Ok(())
     }
 
-    /// Ends the recording and returns a new directory holding it as `page.cpuprofile`
-    /// (what `ide-profiler` reads a directory of).
+    /// Ends the recording and returns a new directory holding it as `page.cpuprofile`.
     pub async fn js_stop_profile(&self, s: DebugSessionId) -> IdeResult<PathBuf> {
         let session = self.session(s)?;
         // js-debug names the file it records into when the recording starts.

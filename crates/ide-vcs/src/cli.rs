@@ -122,12 +122,28 @@ fn detected_git() -> Option<&'static Path> {
         if let Ok(found) = which::which("git") {
             return Some(found);
         }
-        let candidates: &[&str] = if cfg!(windows) {
-            &[r"C:\Program Files\Git\cmd\git.exe", r"C:\Program Files (x86)\Git\cmd\git.exe"]
+        let candidates: Vec<PathBuf> = if cfg!(windows) {
+            let mut candidates = vec![
+                PathBuf::from(r"C:\Program Files\Git\cmd\git.exe"),
+                PathBuf::from(r"C:\Program Files (x86)\Git\cmd\git.exe"),
+            ];
+            if let Some(dir) = std::env::var_os("LOCALAPPDATA") {
+                candidates.push(PathBuf::from(dir).join("Programs").join("Git").join("cmd").join("git.exe"));
+            }
+            if let Some(dir) = std::env::var_os("USERPROFILE") {
+                candidates.push(PathBuf::from(dir).join("scoop").join("shims").join("git.exe"));
+            }
+            if let Some(dir) = std::env::var_os("ProgramData") {
+                candidates.push(PathBuf::from(dir).join("chocolatey").join("bin").join("git.exe"));
+            }
+            candidates
         } else {
-            &["/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git", "/bin/git"]
+            ["/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git", "/bin/git"]
+                .iter()
+                .map(PathBuf::from)
+                .collect()
         };
-        candidates.iter().map(PathBuf::from).find(|p| p.is_file())
+        candidates.into_iter().find(|p| p.is_file())
     })
     .as_deref()
 }

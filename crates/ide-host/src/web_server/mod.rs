@@ -271,7 +271,7 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         runtime: tokio::runtime::Handle::current(),
         project_environment: true,
     }));
-    host.mcp.set_stdio_link(base.join("bin").join("atoll-server"));
+    host.mcp.set_stdio_link(crate::mcp::service::stdio_link_path(&base));
     host.mcp_background.serve_none();
     host.mcp.apply(&host);
 

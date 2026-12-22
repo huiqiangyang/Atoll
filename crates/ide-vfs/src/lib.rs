@@ -203,7 +203,7 @@ pub(crate) fn read_dir_with(
             Some((
                 is_dir,
                 FileEntry {
-                    hidden: name.starts_with('.'),
+                    hidden: is_hidden(&name, &meta),
                     size,
                     mtime_ms: mtime_ms(&meta),
                     name,
@@ -317,6 +317,25 @@ pub fn set_writable(path: &Path, writable: bool) -> IdeResult<()> {
 pub fn rename(from: &Path, to: &Path) -> IdeResult<()> {
     ops::rename(from, to)
 }
+/// Dot-prefixed names are hidden everywhere; Windows also marks files and folders with
+/// `FILE_ATTRIBUTE_HIDDEN` (for example `$RECYCLE.BIN` and tool-generated folders).
+fn is_hidden(name: &str, meta: &fs::Metadata) -> bool {
+    if name.starts_with('.') {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
+}
+
 /// Checks source existence and destination conflicts without mutation, using
 /// the same filesystem identity rules as [`rename`].
 pub fn validate_rename(from: &Path, to: &Path) -> IdeResult<()> {

@@ -3,13 +3,13 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { M, T } from "./theme";
 import { Splitter } from "./splitter";
-import { diffPaneRatio, saveLayout } from "./layout";
+import { DEFAULT_DIFF_RATIO, diffPaneRatio, saveLayout } from "./layout";
 import { buildDiffModel, type DiffCell, type DiffModel, type DiffRow } from "./diff-model";
 
 const ratio = diffPaneRatio;
 const dragging = signal(false);
 const width = signal(0);
-let drag: { startX: number; startRatio: number } | null = null;
+let drag: { startX: number; startRatio: number; active: boolean } | null = null;
 let cacheOld = "\u0000";
 let cacheNew = "\u0000";
 let cacheModel: DiffModel | null = null;
@@ -23,20 +23,29 @@ function model(oldText: string, newText: string): DiffModel {
 }
 
 function begin(page: { x: number; y: number }): void {
-  drag = { startX: page.x, startRatio: ratio() };
-  dragging.set(true);
+  drag = { startX: page.x, startRatio: ratio(), active: false };
 }
 
 function move(page: { x: number; y: number }): void {
   if (!drag || width() <= 0) return;
+  if (!drag.active) {
+    if (Math.abs(page.x - drag.startX) <= 4) return;
+    drag.active = true;
+    dragging.set(true);
+  }
   ratio.set(Math.max(0.25, Math.min(0.75, drag.startRatio + (page.x - drag.startX) / width())));
+}
+
+function resetDrag(): void {
+  drag = null;
+  dragging.set(false);
 }
 
 function end(): void {
   if (!drag) return;
-  drag = null;
-  dragging.set(false);
-  void saveLayout();
+  const active = drag.active;
+  resetDrag();
+  if (active) void saveLayout();
 }
 
 function Cell(props: { cell: DiffCell | null; side: "left" | "right" }) {
@@ -167,6 +176,13 @@ export function DiffRows(props: {
           absolute
           style={{ top: 24, bottom: 0, left: `${ratio() * 100}%`, marginLeft: -3.5, zIndex: 20 }}
           onPressDown={(event) => begin(event.pagePosition)}
+          onPress={(event) => {
+            if (event.clickCount === 2) {
+              resetDrag();
+              ratio.set(DEFAULT_DIFF_RATIO);
+              void saveLayout();
+            }
+          }}
         />
       </If>
       <If when={dragging()}>

@@ -30,7 +30,7 @@ fn estimates_saturate_instead_of_wrapping() {
     assert_eq!(index_need(u64::MAX), u64::MAX);
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn not_enough_space_for_estimate() {
     let dir = tempfile::tempdir().unwrap();
@@ -39,16 +39,16 @@ fn not_enough_space_for_estimate() {
     assert!(capture_need(u64::MAX / 4, 0) > free);
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn free_bytes_of_a_missing_dir_is_unknown() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(free_bytes(&dir.path().join("missing")), None);
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 #[test]
-fn free_space_is_not_checked_off_unix() {
+fn free_space_is_not_checked_on_unknown_platforms() {
     assert_eq!(free_bytes(Path::new(".")), None);
 }
 

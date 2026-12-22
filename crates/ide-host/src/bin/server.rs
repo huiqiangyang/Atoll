@@ -423,7 +423,7 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
 }
 
 fn start_mcp(host: &Arc<Host>, base: &std::path::Path) {
-    host.mcp.set_stdio_link(base.join("bin").join("atoll-server"));
+    host.mcp.set_stdio_link(ide_host::mcp::service::stdio_link_path(&base));
     host.mcp_background.serve_none();
     host.mcp.apply(host);
 }
