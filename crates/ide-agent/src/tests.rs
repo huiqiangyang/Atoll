@@ -51,6 +51,8 @@ struct FakeAgent {
     empty_config: AtomicBool,
     /// Blocks `session/new` until discovery times out (see `acp::discover` test timeout).
     hold_session_new: AtomicBool,
+    /// Blocks `initialize` until the client closes (a CLI waiting at a sign-in prompt).
+    hold_initialize: AtomicBool,
     /// Sleeps this long at the start of `session/set_config_option`, after noting the time.
     delay_config: Duration,
     config_entered: Mutex<Option<std::time::Instant>>,
@@ -199,6 +201,13 @@ impl Handler for FakeAgent {
         let session = params.get("sessionId").and_then(Value::as_str).unwrap_or("s1").to_owned();
         match method {
             "initialize" => {
+                if self.hold_initialize.load(Ordering::Acquire) {
+                    let peer = self.latest();
+                    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                    while !peer.is_closed() && std::time::Instant::now() < deadline {
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                }
                 if params.pointer("/clientCapabilities/subagents").is_some_and(Value::is_object) {
                     self.calls.lock().push("subagents".into());
                 }
@@ -2358,6 +2367,30 @@ async fn retry_after_warmup_expires_loads_the_saved_session_again() {
     assert!(!agent.calls.lock().iter().any(|call| call == "session/new"));
     let handle = mgr.task(&task.id).unwrap();
     assert_eq!(handle.live.lock().as_ref().unwrap().session, saved);
+    mgr.shutdown();
+}
+
+#[tokio::test]
+async fn a_stalled_initialize_times_out_and_closes_the_connection() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent { hold_initialize: AtomicBool::new(true), ..Default::default() });
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask { prompt: text("hello"), provider: "claude".into(), ..Default::default() })
+        .await
+        .unwrap();
+    wait_for_session_open_attempts(&agent, "initialize", 1).await;
+    tokio::time::pause();
+    tokio::time::advance(INITIALIZE_TIMEOUT).await;
+    tokio::time::resume();
+    wait_for(&mgr, &task.id, AgentStatus::Failed).await;
+    assert!(mgr.entries(&task.id, None).unwrap().iter().any(|entry| matches!(
+        entry,
+        AgentEntry::Error { message } if message.contains("initialize") && message.contains("120s")
+    )));
+    tokio::time::timeout(Duration::from_secs(5), agent.latest().closed())
+        .await
+        .expect("the timed-out connection closes");
     mgr.shutdown();
 }
 

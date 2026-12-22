@@ -194,6 +194,10 @@ pub(crate) const WARNING_NOTIFICATION: &str = "_atoll/warning";
 const MAX_EMBED: u64 = 256 * 1024;
 /// How long a probe waits for the agent to answer `initialize`.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a session waits for the agent's `initialize` handshake before giving up.
+/// Longer than a probe: the first run of an `npx`/`uv` agent may unpack or download
+/// its package, but a CLI stuck at a sign-in prompt must not leave a task starting forever.
+const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long deleting a task waits for its agent to exit before removing the worktree.
 const EXIT_WAIT: Duration = Duration::from_secs(5);
 /// Change lists can each open several Git pipes; leave room for interactive VCS operations.
@@ -5549,10 +5553,21 @@ impl Task {
         })?;
         let peer = acp::Conn::new(raw_peer.clone(), handler);
 
-        let init = peer.initialize(&client_info()).await.map_err(|e| {
-            let is_auth = matches!(&e, RpcError::Server { code, message, .. } if acp::auth_required(*code, message));
-            SessionOpenError { message: self.describe(e), allow_acp_fallback: !is_auth }
-        })?;
+        let init = tokio::time::timeout(INITIALIZE_TIMEOUT, peer.initialize(&client_info()))
+            .await
+            .map_err(|_| SessionOpenError {
+                message: format!(
+                    "{} did not answer ACP initialize within {}s: its CLI may be waiting for sign-in, a download, or \
+                     terminal input.",
+                    spec.name,
+                    INITIALIZE_TIMEOUT.as_secs()
+                ),
+                allow_acp_fallback: false,
+            })?
+            .map_err(|e| {
+                let is_auth = matches!(&e, RpcError::Server { code, message, .. } if acp::auth_required(*code, message));
+                SessionOpenError { message: self.describe(e), allow_acp_fallback: !is_auth }
+            })?;
         if let Some(args) = init.auth_methods.iter().find_map(|method| {
             if method.get("type").and_then(Value::as_str) != Some("terminal") {
                 return None;
