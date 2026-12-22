@@ -3,9 +3,16 @@
 // The host keeps the values; this module mirrors the supported ones into
 // signals that the Editor and Terminal render from.
 import { signal, windowSize } from "nsh";
+import { type FontSettings, DEFAULT_FONT_SETTINGS, fontFamilyName, setFontSettings } from "./fonts";
+import { applyDocumentTheme } from "./theme";
 import { rpc } from "./rpc";
 
 export type WorkbenchPrefs = {
+  /** Appearance › Use custom font: the interface font the whole workbench uses. */
+  useCustomFont: boolean;
+  uiFontFamily: string;
+  uiFontFallback: string;
+  uiFontSize: number;
   editorFontFamily: string;
   editorFontSize: number;
   editorLineHeight: number;
@@ -15,15 +22,21 @@ export type WorkbenchPrefs = {
   editorShowLineNumbers: boolean;
   editorShowBlame: boolean;
   editorInsertSpaces: boolean;
+  editorFontFallback: string;
   terminalUseEditorFont: boolean;
   terminalFontFamily: string;
   terminalFontSize: number;
   terminalLineHeight: number;
+  terminalFontFallback: string;
   theme: string;
 };
 
 export const DEFAULT_PREFS: WorkbenchPrefs = {
-  editorFontFamily: "JetBrains Mono",
+  useCustomFont: DEFAULT_FONT_SETTINGS.useCustomFont,
+  uiFontFamily: DEFAULT_FONT_SETTINGS.uiFontFamily,
+  uiFontFallback: DEFAULT_FONT_SETTINGS.uiFontFallback,
+  uiFontSize: DEFAULT_FONT_SETTINGS.uiFontSize,
+  editorFontFamily: DEFAULT_FONT_SETTINGS.codeFontFamily,
   editorFontSize: 13,
   editorLineHeight: 20,
   editorTabSize: 4,
@@ -32,10 +45,12 @@ export const DEFAULT_PREFS: WorkbenchPrefs = {
   editorShowLineNumbers: true,
   editorShowBlame: false,
   editorInsertSpaces: true,
-  terminalUseEditorFont: false,
-  terminalFontFamily: "JetBrains Mono",
+  editorFontFallback: DEFAULT_FONT_SETTINGS.codeFontFallback,
+  terminalUseEditorFont: DEFAULT_FONT_SETTINGS.terminalUseEditorFont,
+  terminalFontFamily: DEFAULT_FONT_SETTINGS.terminalFontFamily,
   terminalFontSize: 12,
   terminalLineHeight: 17,
+  terminalFontFallback: DEFAULT_FONT_SETTINGS.terminalFontFallback,
   theme: "dark",
 };
 
@@ -58,7 +73,13 @@ export type SettingsConfirm =
 export const settingsConfirm = signal<SettingsConfirm | null>(null);
 
 type BackendSettings = {
-  appearance?: { theme?: string; uiFontSize?: number | null };
+  appearance?: {
+    theme?: string;
+    uiFontSize?: number | null;
+    useCustomFont?: boolean;
+    uiFontFamily?: string;
+    uiFontFallback?: string;
+  };
   editor?: {
     fontFamily?: string;
     fontSize?: number | null;
@@ -69,12 +90,24 @@ type BackendSettings = {
     showLineNumbers?: boolean;
     showBlame?: boolean;
     insertSpaces?: boolean;
+    fallbackFont?: string;
   };
   terminal?: {
     useEditorFont?: boolean;
     fontFamily?: string;
     fontSize?: number | null;
     lineHeight?: number | null;
+    fallbackFontFamily?: string;
+  };
+  agents?: {
+    chatUseUiFont?: boolean;
+    chatFontFamily?: string;
+    chatFontFallback?: string;
+    chatFontSize?: number | null;
+    codeUseDefaultFont?: boolean;
+    codeFontFamily?: string;
+    codeFontFallback?: string;
+    codeFontSize?: number | null;
   };
 };
 
@@ -86,18 +119,52 @@ function textOr(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value : fallback;
 }
 
-/** The host may store a CSS stack; the nsh editor measures one family. */
-export function fontFamilyName(value: string): string {
-  const first = value.split(",")[0]?.trim().replace(/^["']|["']$/g, "") ?? "";
-  return first || "JetBrains Mono";
+/** The font settings every surface reads: the interface font, the code font, the
+ *  chat fonts and the terminal font, each with its fallback. */
+export function extractFontSettings(settings: BackendSettings | null | undefined): FontSettings {
+  const appearance = settings?.appearance ?? {};
+  const editor = settings?.editor ?? {};
+  const terminal = settings?.terminal ?? {};
+  const agents = settings?.agents ?? {};
+  const size = appearance.uiFontSize;
+  return {
+    useCustomFont: appearance.useCustomFont ?? DEFAULT_FONT_SETTINGS.useCustomFont,
+    uiFontFamily: fontFamilyName(textOr(appearance.uiFontFamily, DEFAULT_FONT_SETTINGS.uiFontFamily)),
+    uiFontFallback: fontFamilyName(textOr(appearance.uiFontFallback, "")),
+    uiFontSize: typeof size === "number" && Number.isFinite(size) && size > 0 ? size : DEFAULT_FONT_SETTINGS.uiFontSize,
+    codeFontFamily: fontFamilyName(textOr(editor.fontFamily, DEFAULT_FONT_SETTINGS.codeFontFamily)),
+    codeFontFallback: fontFamilyName(textOr(editor.fallbackFont, "")),
+    chatUseUiFont: agents.chatUseUiFont ?? DEFAULT_FONT_SETTINGS.chatUseUiFont,
+    chatFontFamily: fontFamilyName(textOr(agents.chatFontFamily, DEFAULT_FONT_SETTINGS.chatFontFamily)),
+    chatFontFallback: fontFamilyName(textOr(agents.chatFontFallback, "")),
+    chatFontSize: numberOr(agents.chatFontSize, DEFAULT_FONT_SETTINGS.chatFontSize),
+    codeUseDefaultFont: agents.codeUseDefaultFont ?? DEFAULT_FONT_SETTINGS.codeUseDefaultFont,
+    chatCodeFontFamily: fontFamilyName(textOr(agents.codeFontFamily, DEFAULT_FONT_SETTINGS.chatCodeFontFamily)),
+    chatCodeFontFallback: fontFamilyName(textOr(agents.codeFontFallback, "")),
+    chatCodeFontSize: numberOr(agents.codeFontSize, DEFAULT_FONT_SETTINGS.chatCodeFontSize),
+    terminalUseEditorFont: terminal.useEditorFont ?? DEFAULT_FONT_SETTINGS.terminalUseEditorFont,
+    terminalFontFamily: fontFamilyName(textOr(terminal.fontFamily, DEFAULT_FONT_SETTINGS.terminalFontFamily)),
+    terminalFontFallback: fontFamilyName(textOr(terminal.fallbackFontFamily, "")),
+  };
 }
 
 export function extractPrefs(settings: BackendSettings | null | undefined): WorkbenchPrefs {
   const editor = settings?.editor ?? {};
   const terminal = settings?.terminal ?? {};
+  // The families and sizes come from one place so the prefs the editor and the
+  // terminal render from can never drift from the stacks every other surface
+  // reads.
+  const fonts = extractFontSettings(settings);
   const terminalFontSize = numberOr(terminal.fontSize, DEFAULT_PREFS.terminalFontSize);
+  // The host stores the terminal row height as a multiple of the cell height;
+  // nsh wants points. A missing or unusable multiple keeps the old default.
+  const lineHeight = numberOr(terminal.lineHeight, 0);
   return {
-    editorFontFamily: fontFamilyName(textOr(editor.fontFamily, DEFAULT_PREFS.editorFontFamily)),
+    useCustomFont: fonts.useCustomFont,
+    uiFontFamily: fonts.uiFontFamily,
+    uiFontFallback: fonts.uiFontFallback,
+    uiFontSize: fonts.uiFontSize,
+    editorFontFamily: fonts.codeFontFamily,
     editorFontSize: numberOr(editor.fontSize, DEFAULT_PREFS.editorFontSize),
     editorLineHeight: numberOr(editor.lineHeight, DEFAULT_PREFS.editorLineHeight),
     editorTabSize: numberOr(editor.tabSize, DEFAULT_PREFS.editorTabSize),
@@ -106,17 +173,28 @@ export function extractPrefs(settings: BackendSettings | null | undefined): Work
     editorShowLineNumbers: editor.showLineNumbers ?? DEFAULT_PREFS.editorShowLineNumbers,
     editorShowBlame: editor.showBlame ?? DEFAULT_PREFS.editorShowBlame,
     editorInsertSpaces: editor.insertSpaces ?? DEFAULT_PREFS.editorInsertSpaces,
-    terminalUseEditorFont: terminal.useEditorFont ?? DEFAULT_PREFS.terminalUseEditorFont,
-    terminalFontFamily: fontFamilyName(textOr(terminal.fontFamily, DEFAULT_PREFS.terminalFontFamily)),
+    editorFontFallback: fonts.codeFontFallback,
+    terminalUseEditorFont: fonts.terminalUseEditorFont,
+    terminalFontFamily: fonts.terminalFontFamily,
     terminalFontSize,
-    // The host stores a multiple of the cell height; nsh wants points.
-    terminalLineHeight: Math.round(terminalFontSize * 1.3),
+    terminalLineHeight: Math.round(terminalFontSize * (lineHeight > 0 ? lineHeight : 1.3)),
+    terminalFontFallback: fonts.terminalFontFallback,
     theme: textOr(settings?.appearance?.theme, "dark"),
   };
 }
 
-function applyPrefs(next: WorkbenchPrefs): void {
+/** The host's settings as of the last read or write: the fonts are re-derived
+ *  from these whenever a pref changes on its own. */
+let lastSettings: BackendSettings | null = null;
+
+/** Publishes the host's settings: the workbench prefs and the font signal that
+ *  every surface — including the ones that never read `prefs()` — renders from. */
+function applyPrefs(next: WorkbenchPrefs, settings?: BackendSettings | null): void {
+  if (settings !== undefined) lastSettings = settings;
   prefs.set(next);
+  setFontSettings(extractFontSettings(lastSettings));
+  // The document's own font follows the interface font setting.
+  applyDocumentTheme();
 }
 
 /** Immediate Editor › Soft wrap toggle, persisted in the host settings. */
@@ -128,9 +206,38 @@ export async function setEditorSoftWrap(value: boolean): Promise<void> {
       key: "editor.softWrap",
       value: JSON.stringify(value),
     });
-    applyPrefs(extractPrefs(latest));
+    applyPrefs(extractPrefs(latest), latest);
   } catch {
     // The editor still follows the in-memory choice.
+  }
+}
+
+/** The interface font size the steppers may choose: the range the desktop
+ *  Settings dialog offers, so a phone and a desktop agree on the bounds. */
+export const UI_FONT_SIZE_MIN = 10;
+export const UI_FONT_SIZE_MAX = 24;
+
+/** Clamps a font size into that range. */
+export function clampUiFontSize(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_PREFS.uiFontSize;
+  return Math.min(UI_FONT_SIZE_MAX, Math.max(UI_FONT_SIZE_MIN, Math.round(value)));
+}
+
+/** Immediate Appearance › Interface font size, persisted in the host settings.
+ *  The phone settings screen has no Apply button, so this writes at once. */
+export async function setUiFontSize(value: number): Promise<void> {
+  const size = clampUiFontSize(value);
+  if (size === prefs().uiFontSize) return;
+  applyPrefs({ ...prefs(), uiFontSize: size });
+  try {
+    const latest = await rpc.invoke<BackendSettings>("settings_set", {
+      scope: "global",
+      key: "appearance.uiFontSize",
+      value: JSON.stringify(size),
+    });
+    applyPrefs(extractPrefs(latest), latest);
+  } catch {
+    // The window still follows the in-memory choice.
   }
 }
 
@@ -138,11 +245,12 @@ export async function setEditorSoftWrap(value: boolean): Promise<void> {
 export async function setEditorShowBlame(value: boolean): Promise<void> {
   applyPrefs({ ...prefs(), editorShowBlame: value });
   try {
-    await rpc.invoke("settings_set", {
+    const latest = await rpc.invoke<BackendSettings>("settings_set", {
       scope: "global",
       key: "editor.showBlame",
       value: JSON.stringify(value),
     });
+    applyPrefs(extractPrefs(latest), latest);
   } catch {
     // The editor still follows the in-memory choice.
   }
@@ -154,9 +262,10 @@ function readScope(scope: SettingsScope): Promise<BackendSettings> {
 
 export async function loadWorkbenchSettings(): Promise<void> {
   try {
-    applyPrefs(extractPrefs(await rpc.invoke<BackendSettings>("settings_get")));
+    const settings = await rpc.invoke<BackendSettings>("settings_get");
+    applyPrefs(extractPrefs(settings), settings);
   } catch {
-    // Settings are optional for the workbench to start.
+    // Settings are optional for the workbench to start; the bundled fonts stand in.
   }
 }
 
@@ -269,9 +378,15 @@ function changesFromDraft(): { key: string; value: string }[] {
   add("editor.showLineNumbers", next.editorShowLineNumbers, old.editorShowLineNumbers);
   add("editor.showBlame", next.editorShowBlame, old.editorShowBlame);
   add("editor.insertSpaces", next.editorInsertSpaces, old.editorInsertSpaces);
+  add("editor.fallbackFont", next.editorFontFallback, old.editorFontFallback);
+  add("appearance.useCustomFont", next.useCustomFont, old.useCustomFont);
+  add("appearance.uiFontFamily", next.uiFontFamily, old.uiFontFamily);
+  add("appearance.uiFontFallback", next.uiFontFallback, old.uiFontFallback);
+  add("appearance.uiFontSize", next.uiFontSize, old.uiFontSize);
   add("terminal.useEditorFont", next.terminalUseEditorFont, old.terminalUseEditorFont);
   add("terminal.fontFamily", next.terminalFontFamily, old.terminalFontFamily);
   add("terminal.fontSize", next.terminalFontSize, old.terminalFontSize);
+  add("terminal.fallbackFontFamily", next.terminalFontFallback, old.terminalFontFallback);
   return changes;
 }
 
@@ -296,7 +411,9 @@ export async function applySettings(): Promise<boolean> {
     const next = extractPrefs(latest);
     settingsOriginal.set(next);
     settingsDraft.set({ ...next });
-    applyPrefs(next);
+    // Pass the settings the host returned: the fonts are derived from them, and
+    // without this the interface would keep the family it had before the write.
+    applyPrefs(next, latest);
     settingsStatus.set("Settings applied");
     return true;
   } catch (error) {

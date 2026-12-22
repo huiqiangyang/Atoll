@@ -3,17 +3,9 @@
 // Agents tool window; this page is only an entry point.
 import { Text, View } from "nsh";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon } from "./ui";
-import {
-  agentError,
-  agentGroupLabel,
-  agentLoaded,
-  agentProviderName,
-  agentStatusColor,
-  agentTasks,
-  isAgentBusy,
-} from "./agent";
+import { agentError, agentGroupLabel, agentLoaded, agentProviderName, agentStatusColor, agentTasks, isAgentBusy } from "./agent";
 import { openAgentHomeTab, openPalette, projectName } from "./workbench";
 import { openAgentSession } from "./agent";
 import { actionById, actionShortcutLabel } from "./actions";
@@ -108,7 +100,7 @@ export function AgentWelcome() {
             <Icon name="tw-agents" size={21} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 22, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: T.fgStrong, fontSize: fs(22), fontWeight: "600", fontFamily: T.ui }}>
               Start with an agent
             </Text>
             <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 2 }}>

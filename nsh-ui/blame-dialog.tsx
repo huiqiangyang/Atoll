@@ -1,7 +1,7 @@
 import { Scroll, Text, View } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon } from "./ui";
 import { relativePath } from "./workbench";
 import { blame, closeBlame, type BlameLine } from "./git";
@@ -67,7 +67,7 @@ export function BlameDialog() {
           }}
         >
           <Icon name="tw-vcs" size={15} />
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Git Blame
           </Text>
           <Text

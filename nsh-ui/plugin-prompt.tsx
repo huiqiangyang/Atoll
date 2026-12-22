@@ -1,7 +1,7 @@
 import { Scroll, Text, View, effect, signal } from "nsh";
 import { Dialog, Input } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import { CheckBoxMark } from "./ui-toggle";
 import { answerPluginPrompt, pluginPrompt, type PickItem, type PluginPrompt } from "./plugins";
 import { PathPickerHost, finishPathPicker, openPathPicker, pathPickerRequest } from "./path-picker";
@@ -107,7 +107,7 @@ export function PluginPromptDialog() {
         <If when={request()}>
           {(current) => (
             <View style={{ gap: 10 }}>
-              <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+              <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
                 {promptTitle(current().prompt)}
               </Text>
               <If when={current().prompt.kind === "quickPick"} else={

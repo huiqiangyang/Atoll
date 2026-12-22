@@ -3,7 +3,7 @@
 // taking down the whole window.
 import { ErrorBoundary, Text, View } from "nsh";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 
 export function CrashBoundary(props: { label: string; compact?: boolean; children: any }) {
   return (
@@ -37,7 +37,7 @@ export function CrashBoundary(props: { label: string; compact?: boolean; childre
               maxWidth: 420,
               color: T.muted,
               fontSize: M.tiny,
-              lineHeight: 16,
+              lineHeight: fs(16),
               fontFamily: T.mono,
               textAlign: "center",
               numberOfLines: 4,

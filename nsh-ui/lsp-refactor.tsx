@@ -7,7 +7,7 @@ import { Dialog, Input } from "nsh/base";
 import type { EditorBounds, EditorRange } from "nsh/base";
 import { Button } from "./ui-button";
 import { MenuItem } from "./ui-menu-item";
-import { M, S, T, disabled, focusRing } from "./theme";
+import { M, S, T, disabled, focusRing, fs } from "./theme";
 import { Icon } from "./ui";
 import { fileIcon } from "./file-icons";
 import { errorText, rpc, RpcError } from "./rpc";
@@ -600,7 +600,7 @@ export function RenameDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 11 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Rename Symbol
         </Text>
         <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
@@ -686,7 +686,7 @@ export function RenamePreviewDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 11 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Rename to {preview()?.target}
         </Text>
         <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>

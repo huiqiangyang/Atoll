@@ -3,7 +3,7 @@ import { Scroll, Text, View, signal } from "nsh";
 import { Dialog, Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { MOBILE, MobileEmpty, MobileSectionHeader, mobileInputStyle } from "./mobile-ui";
 import {
   agentAge,
@@ -322,7 +322,7 @@ export function MobileAgentDialogs() {
       >
         <View style={{ padding: 16, gap: 9 }}>
           <Text style={{ color: T.fgStrong, fontSize: MOBILE.title, fontWeight: "600", fontFamily: T.ui }}>Delete Agent Task</Text>
-          <Text style={{ color: T.muted, fontSize: MOBILE.body, lineHeight: 19, fontFamily: T.ui }}>
+          <Text style={{ color: T.muted, fontSize: MOBILE.body, lineHeight: fs(19), fontFamily: T.ui }}>
             {remove()?.isolation === "worktree" ? "Delete this session and its worktree? The branch and files are kept." : "Delete this session? The files it changed are kept."}
           </Text>
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>

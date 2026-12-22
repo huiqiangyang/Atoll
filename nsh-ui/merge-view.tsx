@@ -4,12 +4,13 @@
 import { Text, View, effect, signal } from "nsh";
 import { Dialog, Editor } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import { Icon, IconButton } from "./ui";
 import { errorText, rpc } from "./rpc";
 import { acceptConflict, isBusy, markResolved } from "./git";
 import { prefs } from "./settings";
 import { languageFor, relativePath } from "./workbench";
+import { codeFontStack } from "./fonts";
 type MergeSides = {
   operation: string | null;
   reversed: boolean;
@@ -131,7 +132,7 @@ function MergePane(props: { label: string; detail?: string; text: string | null;
         readOnly
         lineNumbers
         softWrap={false}
-        fontFamily={pref().editorFontFamily || T.mono}
+        fontFamily={codeFontStack()}
         fontSize={pref().editorFontSize}
         lineHeight={Math.max(14, pref().editorLineHeight - 2)}
         scrollBeyondLastLine={2}
@@ -164,7 +165,7 @@ function ResultPane(props: { text: string; path: string }) {
         readOnly
         lineNumbers
         softWrap={false}
-        fontFamily={pref().editorFontFamily || T.mono}
+        fontFamily={codeFontStack()}
         fontSize={pref().editorFontSize}
         lineHeight={Math.max(14, pref().editorLineHeight - 2)}
         scrollBeyondLastLine={2}
@@ -307,7 +308,7 @@ export function MergeDialog() {
               flex: 1,
               minWidth: 0,
               color: T.fgStrong,
-              fontSize: 15,
+              fontSize: fs(15),
               fontWeight: "600",
               fontFamily: T.ui,
               numberOfLines: 1,
@@ -335,7 +336,7 @@ export function MergeDialog() {
         </If>
         <If when={error()}>
           <View style={{ flex: 1, padding: 18 }}>
-            <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+            <Text style={{ color: T.danger, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
               {error()}
             </Text>
           </View>
@@ -357,7 +358,7 @@ export function MergeDialog() {
               <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>
                 {sidesSummary(sides())}
               </Text>
-              <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>
+              <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(16), fontFamily: T.ui }}>
                 Read-only 3-way view. Accept one side or mark the file resolved; manual editing is
                 not available here.
               </Text>

@@ -2,7 +2,7 @@ import { Overlay, Scroll, Text, View, effect, signal, windowSize } from "nsh";
 import { Input, Menu, NumberInput } from "nsh/base";
 import { Button } from "./ui-button";
 import { ToggleSwitch as Toggle } from "./ui-toggle";
-import { M, T, disabled, focusRing, setThemeMode, themeMode } from "./theme";
+import { M, T, disabled, focusRing, fs, setThemeMode, themeMode } from "./theme";
 import { Icon, projectLabel } from "./ui";
 import { MenuItem } from "./ui-menu-item";
 import { boot, connLabel, connection, project } from "./workbench";
@@ -32,6 +32,8 @@ import {
   settingsStatus,
   requestCloseSettings,
   requestScope,
+  UI_FONT_SIZE_MAX,
+  UI_FONT_SIZE_MIN,
   updateDraft,
   type SettingsCategory,
   type WorkbenchPrefs,
@@ -53,7 +55,7 @@ function SectionTitle(props: { children: string }) {
     <Text
       style={{
         color: T.fgStrong,
-        fontSize: 15,
+        fontSize: fs(15),
         fontWeight: "600",
         fontFamily: T.ui,
         marginBottom: 4,
@@ -79,7 +81,7 @@ function Row(props: { label: string; description?: string; children?: any }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ color: T.fg, fontSize: M.ui, fontFamily: T.ui }}>{props.label}</Text>
         <If when={props.description}>
-          <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 15, fontFamily: T.ui }}>
+          <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(15), fontFamily: T.ui }}>
             {props.description ?? ""}
           </Text>
         </If>
@@ -181,6 +183,7 @@ function TextBox(props: { value: string; label: string; onChange: (value: string
     />
   );
 }
+/** The monospaced families the editor and the terminal pickers offer. */
 const FONT_FAMILIES = [
   "JetBrains Mono",
   "SF Mono",
@@ -194,8 +197,30 @@ const FONT_FAMILIES = [
   "monospace",
 ];
 
-function FontPicker(props: { value: string; label: string; onChange: (value: string) => void }) {
-  const values = () => (FONT_FAMILIES.includes(props.value) ? FONT_FAMILIES : [props.value, ...FONT_FAMILIES]);
+/** The interface families the Appearance picker offers. The first is the one the
+ *  client bundles, so it is what a machine without the others falls back to. */
+const UI_FONT_FAMILIES = [
+  "Inter",
+  "system-ui",
+  "-apple-system",
+  "Segoe UI",
+  "PingFang SC",
+  "Helvetica Neue",
+  "Arial",
+  "sans-serif",
+];
+
+function FontPicker(props: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+  families?: readonly string[];
+  /** What an empty choice means; a fallback font picker leaves it unset. */
+  emptyLabel?: string;
+}) {
+  const families = props.families ?? FONT_FAMILIES;
+  const values = () => (families.includes(props.value) ? families : [props.value, ...families]);
+  const empty = props.emptyLabel ?? "None";
   return (
     <Menu
       offset={4}
@@ -229,8 +254,17 @@ function FontPicker(props: { value: string; label: string; onChange: (value: str
           focusVisibleStyle={focusRing}
           accessibilityLabel={props.label}
         >
-          <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.small, fontFamily: props.value, numberOfLines: 1 }}>
-            {props.value}
+          <Text
+            style={{
+              flex: 1,
+              minWidth: 0,
+              color: props.value ? T.fg : T.faint,
+              fontSize: M.small,
+              fontFamily: props.value || T.ui,
+              numberOfLines: 1,
+            }}
+          >
+            {props.value || empty}
           </Text>
           <Icon name="chevron-down" size={12} opacity={0.7} />
         </Button>
@@ -245,13 +279,27 @@ function FontPicker(props: { value: string; label: string; onChange: (value: str
             hoverStyle={{ backgroundColor: T.hover }}
             focusStyle={{ backgroundColor: T.hover }}
           >
-            <Text style={{ flex: 1, color: T.fg, fontSize: 13, fontFamily: font(), numberOfLines: 1 }}>{font()}</Text>
+            <Text style={{ flex: 1, color: T.fg, fontSize: fs(13), fontFamily: font(), numberOfLines: 1 }}>{font()}</Text>
             <If when={props.value === font()}>
               <Icon name="check" size={13} />
             </If>
           </MenuItem>
         )}
       </Each>
+      <If when={props.emptyLabel !== undefined}>
+        <MenuItem
+          onSelect={() => props.onChange("")}
+          checked={props.value === ""}
+          style={{ height: 32, paddingHorizontal: 9, borderRadius: M.controlRadius, cursor: "pointer" }}
+          hoverStyle={{ backgroundColor: T.hover }}
+          focusStyle={{ backgroundColor: T.hover }}
+        >
+          <Text style={{ flex: 1, color: T.muted, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>{empty}</Text>
+          <If when={props.value === ""}>
+            <Icon name="check" size={13} />
+          </If>
+        </MenuItem>
+      </If>
     </Menu>
   );
 }
@@ -320,6 +368,7 @@ function ScopeSwitch() {
   );
 }
 function AppearancePage() {
+  const draft = () => settingsDraft();
   const themes = [
     { value: "dark" as const, label: "Dark" },
     { value: "light" as const, label: "Light" },
@@ -349,6 +398,40 @@ function AppearancePage() {
             )}
           </Each>
         </View>
+      </Row>
+      <Row label="Use custom font" description="Draw the whole interface — panels, dialogs, the agent chat — in a family of your choice.">
+        <Toggle
+          value={() => draft().useCustomFont}
+          label="Use custom font"
+          onChange={(value) => updateDraft({ useCustomFont: value })}
+        />
+      </Row>
+      <Row label="Interface font" description="The family every part of the interface uses.">
+        <FontPicker
+          value={draft().uiFontFamily}
+          label="Interface font family"
+          families={UI_FONT_FAMILIES}
+          onChange={(value) => updateDraft({ uiFontFamily: value })}
+        />
+      </Row>
+      <Row label="Fallback font" description="A family tried when the interface font lacks a character.">
+        <FontPicker
+          value={draft().uiFontFallback}
+          label="Interface fallback font"
+          emptyLabel="None"
+          families={UI_FONT_FAMILIES}
+          onChange={(value) => updateDraft({ uiFontFallback: value })}
+        />
+      </Row>
+      <Row label="Interface font size" description="Scales every text size in the interface.">
+        <NumberBox
+          value={draft().uiFontSize}
+          min={UI_FONT_SIZE_MIN}
+          max={UI_FONT_SIZE_MAX}
+          suffix=" px"
+          label="interface font size"
+          onChange={(value) => updateDraft({ uiFontSize: value })}
+        />
       </Row>
     </View>
   );
@@ -383,6 +466,14 @@ function EditorPage() {
           suffix=" px"
           label="editor line height"
           onChange={(value) => updateDraft({ editorLineHeight: value })}
+        />
+      </Row>
+      <Row label="Fallback font" description="A family tried when the code font lacks a character; also used by diffs and blame.">
+        <FontPicker
+          value={draft().editorFontFallback}
+          label="Editor fallback font"
+          emptyLabel="None"
+          onChange={(value) => updateDraft({ editorFontFallback: value })}
         />
       </Row>
       <Row label="Tab size" description="Columns of a tab and of an indentation level.">
@@ -461,6 +552,14 @@ function TerminalPage() {
           onChange={(value) => updateDraft({ terminalFontSize: value })}
         />
       </Row>
+      <Row label="Fallback font" description="A family tried when the terminal font lacks a character.">
+        <FontPicker
+          value={draft().terminalFontFallback}
+          label="Terminal fallback font"
+          emptyLabel="None"
+          onChange={(value) => updateDraft({ terminalFontFallback: value })}
+        />
+      </Row>
     </View>
   );
 }
@@ -468,7 +567,7 @@ function KeymapPage() {
   return (
     <View>
       <SectionTitle>Keymap</SectionTitle>
-      <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 17, fontFamily: T.ui, marginBottom: 8 }}>
+      <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(17), fontFamily: T.ui, marginBottom: 8 }}>
         IDEA-style shortcuts for the actions in this workbench. Changing the preset updates both the labels shown in the app and the keys that run them.
       </Text>
       <Row label="Keymap preset" description={`${keymapPresetLabel()} · saved per device`}>
@@ -827,7 +926,7 @@ export function SettingsSurface() {
             accessibilityLabel="Drag Settings"
             accessibilityHint="Drag this header to move the Settings window"
           >
-            <Text style={{ color: T.fgStrong, fontSize: 16, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: T.fgStrong, fontSize: fs(16), fontWeight: "600", fontFamily: T.ui }}>
               Settings
             </Text>
           </View>
@@ -950,10 +1049,10 @@ export function SettingsSurface() {
                 boxShadow: T.shadowDialog,
               }}
             >
-              <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+              <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
                 Discard unsaved changes?
               </Text>
-              <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+              <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
                 {discardText()}
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>

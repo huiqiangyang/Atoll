@@ -5,7 +5,7 @@ import { Overlay, Scroll, Text, View, signal, windowSize } from "nsh";
 import { Progress } from "nsh/base";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import {
   cancelProgress,
   clearTaskHistory,
@@ -83,7 +83,7 @@ function TaskRow(props: { task: ProgressTask }) {
         </If>
       </View>
       <If when={!!detail()}>
-        <Text style={{ color: T.muted, fontSize: M.tiny, lineHeight: 15, fontFamily: T.ui, numberOfLines: 2 }}>
+        <Text style={{ color: T.muted, fontSize: M.tiny, lineHeight: fs(15), fontFamily: T.ui, numberOfLines: 2 }}>
           {detail()}
         </Text>
       </If>
@@ -103,7 +103,7 @@ function TaskRow(props: { task: ProgressTask }) {
       </If>
       <If when={task().log.length > 0}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={{ flex: 1, color: T.faint, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>
+          <Text style={{ flex: 1, color: T.faint, fontSize: fs(10), fontFamily: T.ui, numberOfLines: 1 }}>
             {task().log.length} log line{task().log.length === 1 ? "" : "s"}
           </Text>
           <Button
@@ -133,7 +133,7 @@ function TaskRow(props: { task: ProgressTask }) {
           }}
         >
           <Scroll style={{ maxHeight: 138 }} scrollbar={true}>
-            <Text style={{ color: T.faint, fontSize: 10, lineHeight: 14, fontFamily: T.mono }}>
+            <Text style={{ color: T.faint, fontSize: fs(10), lineHeight: fs(14), fontFamily: T.mono }}>
               {task().log.join("\n")}
             </Text>
           </Scroll>
@@ -247,7 +247,7 @@ export function TaskCenterButton() {
     >
       <Icon name="history" size={13} opacity={0.8} />
       <If when={runningCount() > 0}>
-        <Text style={{ color: T.accent, fontSize: 10, fontFamily: T.mono }}>{runningCount()}</Text>
+        <Text style={{ color: T.accent, fontSize: fs(10), fontFamily: T.mono }}>{runningCount()}</Text>
       </If>
     </Button>
   );

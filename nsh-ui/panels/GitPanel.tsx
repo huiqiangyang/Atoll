@@ -1,7 +1,7 @@
 import { Scroll, Text, View, effect, signal } from "nsh";
 import { Dialog, Input } from "nsh/base";
 import { Button } from "../ui-button";
-import { M, T, disabled, focusRing } from "../theme";
+import { M, T, disabled, focusRing, fs } from "../theme";
 import type { FileStatus } from "../types";
 import {
   acceptConflict,
@@ -245,7 +245,7 @@ export function BranchDialogs() {
         }}
       >
         <View style={{ padding: 20, gap: 10 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             New Branch
           </Text>
           <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>
@@ -323,10 +323,10 @@ export function BranchDialogs() {
         }}
       >
         <View style={{ padding: 20, gap: 10 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Merge Branch
           </Text>
-          <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+          <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
             Merge another local branch into the current branch.
           </Text>
           <Input
@@ -437,7 +437,7 @@ export function BranchManager() {
     >
       <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
         <View style={{ height: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: T.border }}>
-          <Text style={{ flex: 1, color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ flex: 1, color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Branches
           </Text>
           <Button
@@ -564,10 +564,10 @@ export function BranchActionDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           {title()}
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           {description()}
         </Text>
         <If when={action()?.kind === "rename"}>

@@ -7,7 +7,7 @@ import { titleBar } from "nsh/desktop";
 import { fileIcon } from "./file-icons";
 import { iconAsset } from "./icons";
 import { rpc } from "./rpc";
-import { M, S, T, disabled, focusRing, loadThemeMode } from "./theme";
+import { M, S, T, disabled, focusRing, fs, loadThemeMode } from "./theme";
 import {
   activeTab,
   boot,
@@ -348,20 +348,20 @@ export function StatusBar() {
         backgroundColor: "transparent",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 22, paddingHorizontal: 4 }}>
-        <Text style={{ color: T.subtle, fontSize: 13, fontFamily: T.ui, numberOfLines: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: fs(22), paddingHorizontal: 4 }}>
+        <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
           {projectLabel()}
         </Text>
         <If when={project()?.isGit}>
           <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>⑂</Text>
-          <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui, numberOfLines: 1 }}>
+          <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
             {branch()?.head ?? "Git"}
           </Text>
           <If when={(branch()?.ahead ?? 0) > 0}>
-            <Text style={{ color: T.faint, fontSize: 12, fontFamily: T.ui }}>↑{branch()?.ahead}</Text>
+            <Text style={{ color: T.faint, fontSize: fs(12), fontFamily: T.ui }}>↑{branch()?.ahead}</Text>
           </If>
           <If when={(branch()?.behind ?? 0) > 0}>
-            <Text style={{ color: T.faint, fontSize: 12, fontFamily: T.ui }}>↓{branch()?.behind}</Text>
+            <Text style={{ color: T.faint, fontSize: fs(12), fontFamily: T.ui }}>↓{branch()?.behind}</Text>
           </If>
         </If>
       </View>
@@ -370,21 +370,21 @@ export function StatusBar() {
       <TaskCenterButton />
       <ProgressIndicator />
       <If when={tab()?.kind === "doc"}>
-        <Text style={{ color: T.subtle, fontSize: 13, fontFamily: T.ui }}>
+        <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui }}>
           Ln {cursor().line}, Col {cursor().column}
         </Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{languageLabel(tab()?.language)}</Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
+        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{languageLabel(tab()?.language)}</Text>
+        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
+        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
       </If>
       <If when={!tab()}>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>UTF-8</Text>
-        <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>LF</Text>
+        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>UTF-8</Text>
+        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>LF</Text>
       </If>
       <If when={connection() !== "ready"}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4 }}>
           <View style={[S.dot, { backgroundColor: connColor() }]} />
-          <Text style={{ color: T.subtle, fontSize: 13, fontFamily: T.ui }}>{connLabel()}</Text>
+          <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui }}>{connLabel()}</Text>
         </View>
       </If>
     </View>
@@ -447,14 +447,14 @@ export function ToastHost() {
                           : noticeValue(entry()).kind === "success"
                             ? T.success
                             : T.warning,
-                      fontSize: 12,
+                      fontSize: fs(12),
                       fontWeight: "800",
                       fontFamily: T.ui,
                     }}
                   >
                     {noticeValue(entry()).kind === "success" ? "✓" : "!"}
                   </Text>
-                  <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: mobile() ? 13 : M.small, fontFamily: T.ui, numberOfLines: 2 }}>
+                  <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: mobile() ? fs(13) : M.small, fontFamily: T.ui, numberOfLines: 2 }}>
                     {noticeValue(entry()).text}
                   </Text>
                   <If when={!!noticeValue(entry()).actionLabel}>
@@ -531,7 +531,7 @@ export function OpenProjectDialog() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Image src={iconAsset("atoll-mark")} style={{ width: 30, height: 30 }} />
           <View style={{ gap: 1 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
               Welcome to Atoll
             </Text>
             <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>
@@ -739,8 +739,8 @@ function PaletteKey(props: { label: string }) {
         borderColor: T.border,
         backgroundColor: T.elev,
         color: T.faint,
-        fontSize: 9,
-        lineHeight: 18,
+        fontSize: fs(9),
+        lineHeight: fs(18),
         fontFamily: T.mono,
         numberOfLines: 1,
       }}
@@ -778,12 +778,12 @@ function HighlightedLabel(props: { text: string }) {
     return { before: props.text.slice(0, index), match: props.text.slice(index, index + needle.length), after: props.text.slice(index + needle.length) };
   };
   return (
-    <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: 13, fontFamily: T.ui, numberOfLines: 1 }}>
+    <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
       <If when={parts()} else={props.text}>
         {(hit) => (
           <>
             {hit().before}
-            <Text style={{ color: T.fgStrong, backgroundColor: T.selected }}>{hit().match}</Text>
+            <Text style={{ color: T.fgStrong, backgroundColor: T.selected, fontFamily: T.ui }}>{hit().match}</Text>
             {hit().after}
           </>
         )}
@@ -941,7 +941,7 @@ export function SearchEverywhereDialog() {
           }}
         >
           <Icon name="tw-find" size={15} opacity={0.75} />
-          <Text style={{ flex: 1, color: T.fgStrong, fontSize: 13, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ flex: 1, color: T.fgStrong, fontSize: fs(13), fontWeight: "600", fontFamily: T.ui }}>
             {heading()}
           </Text>
           <IconButton icon="close" label="Close search" size={13} style={{ width: 26, height: 26 }} onPress={() => { paletteOpen.set(false); cancelPaletteRequest(); }} />
@@ -992,19 +992,19 @@ export function SearchEverywhereDialog() {
             borderWidth: 0,
             backgroundColor: "transparent",
             color: T.fg,
-            fontSize: 15,
+            fontSize: fs(15),
             fontFamily: T.ui,
             placeholderColor: T.faint,
           }}
           listStyle={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingTop: 4 }}
           itemStyle={{ height: 42, padding: 0 }}
           itemClass="rounded-md"
-          groupStyle={{ height: 24, fontSize: 10, fontFamily: T.ui, color: T.subtle, fontWeight: "700" }}
+          groupStyle={{ height: fs(24), fontSize: fs(10), fontFamily: T.ui, color: T.subtle, fontWeight: "700" }}
           renderItem={(entry: CommandEntry) => <PaletteItemRow entry={entry} />}
           renderGroup={(group: CommandGroup) => (
-            <View style={{ height: 26, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 }}>
+            <View style={{ height: fs(26), flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 }}>
               <Icon name={paletteGroupIcon(group.heading)} size={11} opacity={0.55} />
-              <Text style={{ color: T.subtle, fontSize: 10, fontWeight: "700", fontFamily: T.ui }}>
+              <Text style={{ color: T.subtle, fontSize: fs(10), fontWeight: "700", fontFamily: T.ui }}>
                 {group.heading.toUpperCase()}
               </Text>
               <View style={{ flex: 1, height: 1, backgroundColor: T.border }} />
@@ -1012,7 +1012,7 @@ export function SearchEverywhereDialog() {
           )}
           footer={
             <View style={{ height: 34, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: T.border, backgroundColor: T.elev }}>
-              <Text style={{ flex: 1, minWidth: 0, color: T.subtle, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>
+              <Text style={{ flex: 1, minWidth: 0, color: T.subtle, fontSize: fs(10), fontFamily: T.ui, numberOfLines: 1 }}>
                 {paletteSummary() || (paletteLoading() ? "Searching…" : "Type to search")}
               </Text>
               <PaletteKey label="↑↓" />
@@ -1025,8 +1025,8 @@ export function SearchEverywhereDialog() {
               <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: T.elev, borderWidth: 1, borderColor: T.border }}>
                 <Icon name="tw-find" size={20} opacity={0.6} />
               </View>
-              <Text style={{ color: T.fgStrong, fontSize: 13, fontWeight: "600", fontFamily: T.ui }}>{emptyTitle()}</Text>
-              <Text style={{ color: T.faint, fontSize: 11, fontFamily: T.ui }}>{emptyHint()}</Text>
+              <Text style={{ color: T.fgStrong, fontSize: fs(13), fontWeight: "600", fontFamily: T.ui }}>{emptyTitle()}</Text>
+              <Text style={{ color: T.faint, fontSize: fs(11), fontFamily: T.ui }}>{emptyHint()}</Text>
             </View>
           }
         />
@@ -1097,7 +1097,7 @@ export function NewEntryDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           New {kind() === "dir" ? "Folder" : "File"}
         </Text>
         <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
@@ -1250,10 +1250,10 @@ export function UnsavedChangesDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 12 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Unsaved Changes
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 19, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: fs(19), fontFamily: T.ui }}>
           Save changes to {pendingClose()?.name ?? "this file"} before closing it?
         </Text>
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>

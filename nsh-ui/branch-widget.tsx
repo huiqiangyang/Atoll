@@ -4,7 +4,7 @@
 import { Scroll, Text, View, effect, signal } from "nsh";
 import { Input, Popover } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, disabled as disabledStyle, focusRing } from "./theme";
+import { M, T, disabled as disabledStyle, focusRing, fs } from "./theme";
 import { Icon } from "./ui";
 import {
   branchBusy,
@@ -64,7 +64,7 @@ function ActionRow(props: { action: BranchAction; close: () => void }) {
 
 function GroupLabel(props: { label: string }) {
   return (
-    <Text style={{ height: 19, paddingHorizontal: 7, color: T.faint, fontSize: 9, fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
+    <Text style={{ height: fs(19), paddingHorizontal: 7, color: T.faint, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
       {props.label.toUpperCase()}
     </Text>
   );
@@ -181,8 +181,8 @@ function BranchPopup(props: {
         )}
       </Each>
       <View style={{ height: 1, backgroundColor: T.border, marginVertical: 3 }} />
-      <View style={{ height: 19, flexDirection: "row", alignItems: "center", paddingHorizontal: 7 }}>
-        <Text style={{ flex: 1, color: T.faint, fontSize: 9, fontWeight: "700", fontFamily: T.ui }}>
+      <View style={{ height: fs(19), flexDirection: "row", alignItems: "center", paddingHorizontal: 7 }}>
+        <Text style={{ flex: 1, color: T.faint, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui }}>
           {`LOCAL BRANCHES (${rows().length})`}
         </Text>
       </View>

@@ -3,7 +3,7 @@ import { ContextMenu, Dialog, Input, Submenu } from "nsh/base";
 import { isAvailable as desktopAvailable, openPath as openSystemPath, revealPath as revealSystemPath } from "nsh/desktop";
 import { MenuItem } from "./ui-menu-item";
 import { Button } from "./ui-button";
-import { M, S, T, disabled, focusRing } from "./theme";
+import { M, S, T, disabled, focusRing, fs } from "./theme";
 import { Icon } from "./ui";
 import { fileIcon } from "./file-icons";
 import { pluginFolderIcon } from "./plugin-icons";
@@ -233,7 +233,7 @@ export function TreeNode(props: {
                   flex: 1,
                   minWidth: 0,
                   color: selected() ? T.fgStrong : vcsColor(entry().path) ?? T.fg,
-                  fontSize: props.mobile ? 14 : M.ui,
+                  fontSize: props.mobile ? fs(14) : M.ui,
                   fontFamily: T.ui,
                   numberOfLines: 1,
                 }}
@@ -373,7 +373,7 @@ export function FileOperationDialogs() {
         style={{ ...dialogStyle() }}
       >
         <View style={{ padding: 20, gap: 11 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Rename {dialog()?.name ?? ""}
           </Text>
           <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
@@ -447,10 +447,10 @@ export function FileOperationDialogs() {
         style={{ ...dialogStyle() }}
       >
         <View style={{ padding: 20, gap: 12 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Delete {dialog()?.name ?? ""}?
           </Text>
-          <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: 19, fontFamily: T.ui }}>
+          <Text style={{ color: T.muted, fontSize: M.ui, lineHeight: fs(19), fontFamily: T.ui }}>
             {(() => {
               const path = dialog()?.path ?? "";
               const folder = Object.values(tree()).some((entries) => entries.some((entry) => entry.path === path && isDir(entry)));

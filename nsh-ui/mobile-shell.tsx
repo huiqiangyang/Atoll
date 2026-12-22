@@ -6,7 +6,7 @@ import { Menu } from "nsh/base";
 import { BackHandler, Haptics } from "nsh/mobile";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { EditorView } from "./editor";
 import { GitHistoryPanel } from "./panels/GitHistoryPanel";
 import { AgentConversation, AgentHome } from "./agent-view";
@@ -115,7 +115,7 @@ function TabBar() {
                       backgroundColor: T.accent,
                     }}
                   >
-                    <Text style={{ color: T.onAccent, fontSize: 9, fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
+                    <Text style={{ color: T.onAccent, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
                       {badge() > 99 ? "99+" : String(badge())}
                     </Text>
                   </View>

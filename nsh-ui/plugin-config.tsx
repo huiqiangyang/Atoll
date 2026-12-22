@@ -218,7 +218,7 @@ function PluginSecretField(props: { pluginId: string; secret: PluginSecretDecl; 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
         <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.small, fontFamily: T.ui }}>
           {secret().label}
-          <Text style={{ color: isSet() ? T.success : T.warning, fontSize: M.tiny }}>
+          <Text style={{ color: isSet() ? T.success : T.warning, fontSize: M.tiny, fontFamily: T.ui }}>
             {isSet() ? " · set" : " · not set"}
           </Text>
         </Text>

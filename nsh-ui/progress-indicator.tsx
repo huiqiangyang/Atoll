@@ -1,6 +1,6 @@
 import { Text, View, effect, signal } from "nsh";
 import { Progress } from "nsh/base";
-import { M, T } from "./theme";
+import { M, T, fs } from "./theme";
 import { IconButton } from "./ui";
 import { cancelProgress, progressTasks, type ProgressTask } from "./progress";
 
@@ -60,7 +60,7 @@ export function ProgressIndicator() {
                 {current().status === "running" ? current().title : current().detail || current().title}
               </Text>
               <If when={percent(current())}>
-                <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>{percent(current())}</Text>
+                <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{percent(current())}</Text>
               </If>
             </View>
             {(() => {
@@ -94,7 +94,7 @@ export function ProgressIndicator() {
               );
             })()}
             <If when={current().status === "running" && current().detail}>
-              <Text style={{ color: T.faint, fontSize: 9, fontFamily: T.ui, numberOfLines: 1 }}>
+              <Text style={{ color: T.faint, fontSize: fs(9), fontFamily: T.ui, numberOfLines: 1 }}>
                 {current().detail}
               </Text>
             </If>

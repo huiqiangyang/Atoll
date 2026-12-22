@@ -1,7 +1,7 @@
 import { Text, View, effect, signal } from "nsh";
 import { Input, Progress } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon, IconButton } from "./ui";
 import {
   cancelInstall,
@@ -237,7 +237,7 @@ export function LanguageServersSettings() {
     <View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Language Servers
           </Text>
           <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
@@ -282,7 +282,7 @@ export function LanguageServersSettings() {
       <ToolSection title="Installed" items={installedTools()} empty="None installed." />
       <ToolSection title="Not installed" items={missingTools()} empty="Everything is installed." />
       <If when={languages().length > 0}>
-        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, lineHeight: 16 }}>
+        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, lineHeight: fs(16) }}>
           {languages().length} language{languages().length === 1 ? "" : "s"} supported by the host.
         </Text>
       </If>

@@ -5,8 +5,11 @@
 // dialogs, editor panels and web custom editors share this component so page
 // loading, theme changes and reloads on plugin updates happen once.
 import { Text, View, WebView, effect, signal } from "nsh";
+import type { WebViewRef } from "nsh";
 import { errorText } from "./rpc";
-import { M, T } from "./theme";
+import { fontSettings } from "./fonts";
+import { frameThemeScript } from "./plugin-frame-style";
+import { M, T, pluginThemeTokens, themeMode } from "./theme";
 import {
   onPluginViewMessage,
   pluginSnapshot,
@@ -32,7 +35,7 @@ export function PluginWebFrame(props: {
   onFrameMessage?: (message: Record<string, unknown>) => boolean;
 }) {
   const page = signal<PageState>({ status: "loading" });
-  let web: { postMessage(data: string): void } | null = null;
+  let web: WebViewRef | null = null;
 
   effect(() => {
     pluginSnapshot();
@@ -56,6 +59,16 @@ export function PluginWebFrame(props: {
       web?.postMessage(JSON.stringify({ text }));
     }),
   );
+
+  // A page we do not build still has to follow the theme and the fonts. Reading
+  // the tokens and the font settings here subscribes this effect, so pushing the
+  // variables again is what stops a frame from keeping the last theme.
+  effect(() => {
+    pluginThemeTokens();
+    themeMode();
+    fontSettings();
+    web?.injectJavaScript(frameThemeScript());
+  });
 
   const receive = (data: string): void => {
     let text = data;
@@ -100,6 +113,7 @@ export function PluginWebFrame(props: {
             web = ref;
           }}
           src={readyUrl()}
+          injectedJavaScriptBeforeContentLoaded={frameThemeScript()}
           style={{ flex: 1, minWidth: 0, minHeight: 0, backgroundColor: T.island }}
           onMessage={({ data }) => receive(data)}
           onError={({ message }) => page.set({ status: "error", message })}

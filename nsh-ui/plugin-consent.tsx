@@ -2,7 +2,7 @@ import { Text, View, effect, signal } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./ui-button";
 import { CheckBoxMark } from "./ui-toggle";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon, IconButton } from "./ui";
 import { dismissPluginConsent, grantPluginConsent, pluginConsent, pluginSnapshot } from "./plugins";
 
@@ -48,12 +48,12 @@ export function PluginConsentDialog() {
       <View style={{ padding: 20, gap: 11 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Icon name="tw-agents" size={18} />
-          <Text style={{ flex: 1, color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ flex: 1, color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             {name()} needs permissions
           </Text>
           <IconButton icon="close" label="Close" size={13} onPress={dismissPluginConsent} />
         </View>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           Grant only the capabilities you trust. Required permissions are part of enabling the plugin.
         </Text>
         <View style={{ gap: 4 }}>

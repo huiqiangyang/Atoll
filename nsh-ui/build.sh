@@ -28,6 +28,12 @@ fi
 cp -a nsh-ui/dist/Atoll/. nsh-ui/dist/
 rm -rf nsh-ui/dist/Atoll
 # Inter / JetBrains Mono webfonts (icons are imported as nsh image assets).
+#
+# The `html,body` rule below is only the pre-first-frame default: it names the
+# bundled interface font because that is what the settings default to. From the
+# first frame on, every text the workbench draws carries the family the font
+# settings resolve to (`nsh-ui/fonts.ts`), so this never wins over a choice the
+# person made.
 mkdir -p nsh-ui/dist/assets/fonts
 cp nsh-ui/assets/fonts/*.woff2 nsh-ui/dist/assets/fonts/
 python3 - <<'PY'

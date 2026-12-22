@@ -3,7 +3,7 @@ import { Dialog, Input, Menu } from "nsh/base";
 import { Button } from "../ui-button";
 import { MenuItem } from "../ui-menu-item";
 import { CheckBoxMark, ToggleSwitch as OptionToggle } from "../ui-toggle";
-import { M, T, disabled, focusRing } from "../theme";
+import { M, T, disabled, focusRing, fs } from "../theme";
 import { closeDiff, openDiff } from "../diff";
 import type { ChangeKind, FileStatus } from "../types";
 import {
@@ -98,7 +98,7 @@ function GitButton(props: {
       <Text
         style={{
           color: props.primary ? T.onAccent : T.fg,
-          fontSize: props.mobile ? 13 : props.compact ? M.tiny : M.small,
+          fontSize: props.mobile ? fs(13) : props.compact ? M.tiny : M.small,
           fontWeight: props.primary ? "600" : "500",
           fontFamily: T.ui,
           numberOfLines: 1,
@@ -159,7 +159,7 @@ export function CommitOptionsDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 12 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Commit Options
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -359,13 +359,13 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
           maxHeight: 220,
           paddingHorizontal: props.mobile ? 10 : 8,
           paddingVertical: props.mobile ? 8 : 6,
-          lineHeight: props.mobile ? 19 : 17,
+          lineHeight: props.mobile ? fs(19) : fs(17),
           borderRadius: M.controlRadius,
           borderWidth: 1,
           borderColor: T.borderStrong,
           backgroundColor: T.island,
           color: T.fg,
-          fontSize: props.mobile ? 14 : M.ui,
+          fontSize: props.mobile ? fs(14) : M.ui,
           fontFamily: T.ui,
           placeholderColor: T.faint,
         }}
@@ -489,10 +489,10 @@ export function DiscardDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Discard changes?
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           {paths().length === 1
             ? `Revert ${paths()[0].slice(paths()[0].lastIndexOf("/") + 1)} to the index. This cannot be undone.`
             : `Revert ${paths().length} files to the index. This cannot be undone.`}

@@ -3,11 +3,11 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "./ui-button";
-import { Icon } from "./ui";
+import { Icon, IconButton } from "./ui";
 import { MOBILE, MobileSectionHeader, MobileTopBar } from "./mobile-ui";
-import { M, T, disabled, focusRing, setThemeMode, themeMode, type ThemeMode } from "./theme";
+import { M, T, disabled, focusRing, fs, setThemeMode, themeMode, type ThemeMode } from "./theme";
 import { ToggleSwitch } from "./ui-toggle";
-import { prefs, setEditorSoftWrap } from "./settings";
+import { clampUiFontSize, prefs, setEditorSoftWrap, setUiFontSize, UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN } from "./settings";
 import { saveServerAddress, serverDisplayAddress } from "./server-settings";
 import { boot, connLabel, connection, projectName } from "./workbench";
 import { rpc } from "./rpc";
@@ -35,7 +35,7 @@ function MobileRow(props: { label: string; description?: string; children?: any 
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text style={{ color: T.fg, fontSize: MOBILE.row, fontFamily: T.ui }}>{props.label}</Text>
         <If when={props.description}>
-          <Text style={{ color: T.faint, fontSize: MOBILE.meta, lineHeight: 16, fontFamily: T.ui }}>
+          <Text style={{ color: T.faint, fontSize: MOBILE.meta, lineHeight: fs(16), fontFamily: T.ui }}>
             {props.description ?? ""}
           </Text>
         </If>
@@ -112,7 +112,7 @@ function ServerSection() {
           </Button>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={{ flex: 1, color: T.faint, fontSize: MOBILE.meta, lineHeight: 16, fontFamily: T.ui }}>
+          <Text style={{ flex: 1, color: T.faint, fontSize: MOBILE.meta, lineHeight: fs(16), fontFamily: T.ui }}>
             local uses the bundled or loopback server. Enter host:8090, http://host:8090 or ws://host:8090/api/ws for a remote server.
           </Text>
           <Button
@@ -150,11 +150,36 @@ function ServerSection() {
         </Text>
       </MobileRow>
       <View style={{ padding: 12 }}>
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, lineHeight: 17, fontFamily: T.ui }}>
+        <Text style={{ color: T.faint, fontSize: MOBILE.meta, lineHeight: fs(17), fontFamily: T.ui }}>
           Changing the server reconnects this window. Unsaved tabs are lost.
         </Text>
       </View>
     </View>
+  );
+}
+
+/** The phone's text size. The interface font size scales every text size in the
+ *  workbench, including this screen's own, so the readout grows as you raise it. */
+function TextSizeRow() {
+  const size = () => clampUiFontSize(prefs().uiFontSize);
+  return (
+    <MobileRow label="Text size" description="Scales every text size in the workbench, on this window and on your other devices.">
+      <Text style={{ width: 46, textAlign: "center", color: T.fgStrong, fontSize: MOBILE.body, fontFamily: T.mono }}>
+        {`${size()} px`}
+      </Text>
+      <IconButton
+        icon="remove"
+        label="Smaller text"
+        disabled={size() <= UI_FONT_SIZE_MIN}
+        onPress={() => void setUiFontSize(size() - 1)}
+      />
+      <IconButton
+        icon="add"
+        label="Larger text"
+        disabled={size() >= UI_FONT_SIZE_MAX}
+        onPress={() => void setUiFontSize(size() + 1)}
+      />
+    </MobileRow>
   );
 }
 
@@ -202,6 +227,7 @@ function AppearanceSection() {
           </Each>
         </View>
       </MobileRow>
+      <TextSizeRow />
     </View>
   );
 }

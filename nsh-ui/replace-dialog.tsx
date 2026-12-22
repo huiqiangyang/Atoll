@@ -2,7 +2,7 @@
 import { Text, View } from "nsh";
 import { Dialog, Input } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import {
   closeReplaceInFiles,
   replaceAllInFiles,
@@ -88,7 +88,7 @@ export function ReplaceDialog() {
       }}
     >
       <View style={{ padding: 18, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>Replace in Files</Text>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>Replace in Files</Text>
         <Input
           value={replaceSearch()}
           onChange={({ value }) => replaceSearch.set(value)}
@@ -135,10 +135,10 @@ export function ReplaceDialog() {
           <Option label="Preserve case" value={replacePreserveCase()} onChange={replacePreserveCase.set} disabled={replaceBusy()} />
         </View>
         <If when={!!replaceError()}>
-          <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>{replaceError()}</Text>
+          <Text style={{ color: T.danger, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>{replaceError()}</Text>
         </If>
         <If when={!!replaceStatus() || !!replaceSummary()}>
-          <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: 17, fontFamily: T.ui }}>
+          <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(17), fontFamily: T.ui }}>
             {replaceSummary() || replaceStatus()}
           </Text>
         </If>

@@ -4,7 +4,7 @@ import { Scroll, Text, View, signal } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import { errorText, rpc } from "./rpc";
 import { compareEntries, isDir, pathInput, recentProjects } from "./workbench";
 import type { FileEntry } from "./types";
@@ -111,7 +111,7 @@ export function ProjectFolderPicker() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Icon name="folder" size={18} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+            <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
               Open Project
             </Text>
             <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>

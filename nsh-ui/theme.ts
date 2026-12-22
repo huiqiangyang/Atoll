@@ -2,7 +2,10 @@
 // `T` is a proxy over the active theme, so a component that reads a token
 // during render follows the theme switch.
 import { Storage, setColorScheme, signal } from "nsh";
-import { MONO_FONT, UI_FONT } from "./fonts";
+import { codeFontStack, fs, MONO_FONT, MONO_GENERIC, uiFontStack, UI_FONT, UI_GENERIC } from "./fonts";
+
+// The text-size scaler, re-exported so a surface can import it with the tokens.
+export { fs };
 
 export type ThemeMode = "dark" | "light";
 export type Theme = {
@@ -388,8 +391,10 @@ const DARK: Theme = {
   scrollbarThumbHover: "#ffffff59",
   linkHover: "#92b7ff",
   diffConflictStripe: "#8f5247",
-  ui: `${UI_FONT}, system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif`,
-  mono: `${MONO_FONT}, ui-monospace, Menlo, Consolas, monospace`,
+  // The bundled defaults. `T` answers `ui` and `mono` from the font settings,
+  // so these are only what a surface sees before the settings arrive.
+  ui: `${UI_FONT}, ${UI_GENERIC}`,
+  mono: `${MONO_FONT}, ${MONO_GENERIC}`,
 };
 
 const LIGHT: Theme = {
@@ -580,8 +585,8 @@ const LIGHT: Theme = {
   scrollbarThumbHover: "#00000080",
   linkHover: "#2e4d89",
   diffConflictStripe: "#ffc8bd",
-  ui: `${UI_FONT}, system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif`,
-  mono: `${MONO_FONT}, ui-monospace, Menlo, Consolas, monospace`,
+  ui: `${UI_FONT}, ${UI_GENERIC}`,
+  mono: `${MONO_FONT}, ${MONO_GENERIC}`,
 };
 
 const THEME_KEY = "atoll.nsh.theme.v1";
@@ -895,11 +900,16 @@ function effectiveMode(): ThemeMode {
   return pluginThemeKind() ?? themeMode();
 }
 
+/** Whether the workbench is showing a dark surface right now. */
+export function isDark(): boolean {
+  return effectiveMode() === "dark";
+}
+
 function baseTheme(): Theme {
   return effectiveMode() === "light" ? LIGHT : DARK;
 }
 
-function applyDocumentTheme(): void {
+export function applyDocumentTheme(): void {
   const mode = effectiveMode();
   setColorScheme(mode);
   const doc = (globalThis as { document?: { documentElement?: { style: Record<string, string> }; body?: { style: Record<string, string> } } }).document;
@@ -907,7 +917,14 @@ function applyDocumentTheme(): void {
   const color = currentTheme().frame;
   doc.documentElement.style.backgroundColor = color;
   doc.documentElement.style.colorScheme = mode;
-  if (doc.body) doc.body.style.backgroundColor = color;
+  // Anything the workbench does not style itself — a browser's own scrollbars,
+  // a dialog the platform draws — still gets the interface font.
+  const font = uiFontStack();
+  doc.documentElement.style.fontFamily = font;
+  if (doc.body) {
+    doc.body.style.backgroundColor = color;
+    doc.body.style.fontFamily = font;
+  }
 }
 
 function themeFields(field: keyof Theme | readonly (keyof Theme)[]): readonly (keyof Theme)[] {
@@ -968,9 +985,16 @@ export function applyPluginTheme(tokens: Record<string, string> | null, kind?: s
 
 applyDocumentTheme();
 
-/** Token reads subscribe to `themeMode`; every styled surface follows. */
+/** Token reads subscribe to `themeMode` and to the font settings; every styled
+ *  surface follows.
+ *
+ *  The two fonts are answered here rather than merged into the theme: a plugin
+ *  theme carries colours only, and merging on every read would allocate a fresh
+ *  palette for each of the hundreds of token reads a render makes. */
 export const T = new Proxy(DARK, {
   get(_target, key: string | symbol) {
+    if (key === "ui") return uiFontStack();
+    if (key === "mono") return codeFontStack();
     return currentTheme()[key as keyof Theme];
   },
 }) as Theme;
@@ -1001,7 +1025,9 @@ export async function loadThemeMode(): Promise<void> {
   }
 }
 
-// Metrics from tokens.css (Islands, 100% zoom).
+// Metrics from tokens.css (Islands, 100% zoom). The three text sizes follow the
+// interface font size setting; the layout metrics stay put so a larger font does
+// not resize the frame.
 export const M = {
   titlebar: 40,
   toolbarWidget: 30,
@@ -1021,10 +1047,16 @@ export const M = {
   rowRadius: 5,
   controlRadius: 4,
   widgetRadius: 6,
-  ui: 13,
-  small: 12,
-  tiny: 11,
-} as const;
+  get ui() {
+    return fs(13);
+  },
+  get small() {
+    return fs(12);
+  },
+  get tiny() {
+    return fs(11);
+  },
+};
 
 export const S = {
   get fill() {
@@ -1054,10 +1086,10 @@ export const S = {
     return { backgroundColor: T.hover, borderColor: T.borderStrong } as const;
   },
   get buttonLabel() {
-    return { color: T.fg, fontSize: M.small, fontWeight: "500" } as const;
+    return { color: T.fg, fontSize: M.small, fontWeight: "500", fontFamily: T.ui } as const;
   },
   get ghostLabel() {
-    return { color: T.muted, fontSize: M.small, fontWeight: "500" } as const;
+    return { color: T.muted, fontSize: M.small, fontWeight: "500", fontFamily: T.ui } as const;
   },
   get chip() {
     return {
@@ -1071,7 +1103,7 @@ export const S = {
     } as const;
   },
   get chipText() {
-    return { color: T.subtle, fontSize: M.tiny, fontWeight: "500" } as const;
+    return { color: T.subtle, fontSize: M.tiny, fontWeight: "500", fontFamily: T.ui } as const;
   },
   get dot() {
     return { width: 6, height: 6, borderRadius: 3 } as const;

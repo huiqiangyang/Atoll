@@ -1,7 +1,7 @@
 import { Text, View, effect } from "nsh";
 import { Dialog, Progress } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon, IconButton } from "./ui";
 import { cancelInstall, installTool, installJobs, missingServerPrompt, dismissMissingServer, checkMissingServer, ensureLspToolsLoaded, toolsLoaded, languagesLoaded } from "./lsp-tools";
 import { openSettings, settingsOpen } from "./settings";
@@ -51,12 +51,12 @@ export function LanguageServerPrompt() {
       <View style={{ padding: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Icon name="intention-bulb" size={17} />
-          <Text style={{ flex: 1, color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ flex: 1, color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
             Language support for {prompt()?.language ?? ""}
           </Text>
           <IconButton icon="close" label="Close" size={13} onPress={close} />
         </View>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           {tool()?.displayName ?? tool()?.name} is not installed on the server. Install it to get
           diagnostics, completion, code actions, Rename and Find Usages for this language.
         </Text>
@@ -95,7 +95,7 @@ export function LanguageServerPrompt() {
             </Text>
           </If>
           <If when={tool()?.installHint}>
-            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, lineHeight: 16 }}>
+            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, lineHeight: fs(16) }}>
               {tool()?.installHint}
             </Text>
           </If>

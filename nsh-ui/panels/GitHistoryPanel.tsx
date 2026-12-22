@@ -2,7 +2,7 @@ import { Scroll, Text, View, effect, safeArea, signal, windowSize } from "nsh";
 import { ContextMenu, Dialog, Input, Menu, MenuSeparator, Sheet } from "nsh/base";
 import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
-import { M, T, disabled, focusRing } from "../theme";
+import { M, T, disabled, focusRing, fs } from "../theme";
 import { Icon, IconButton } from "../ui";
 import { MOBILE, MobileEmpty } from "../mobile-ui";
 import { MobileHistoryControls } from "../mobile-history-controls";
@@ -163,7 +163,7 @@ function LogActionDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           {title()}
         </Text>
         <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>

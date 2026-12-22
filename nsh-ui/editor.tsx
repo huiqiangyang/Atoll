@@ -2,7 +2,7 @@ import { Overlay, Scroll, Text, View, effect, keymap, signal } from "nsh";
 import { ContextMenu, Editor, MenuItem } from "nsh/base";
 import type { EditorRef } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon, IconButton, projectLabel } from "./ui";
 import { fileIcon } from "./file-icons";
 import { activeIndex, activePane, activeTab, closeTabAt, cursor, editorRuntime, focusPane, languageFor, moveTabToPane, onEditorChange, openInOppositePane, paneIndex, paneKeys, project, relativePath, selectPaneTab, splitEditor, splitMode, tabKey, tabs, unsplitEditor, type PaneId, type Tab } from "./workbench";
@@ -26,6 +26,7 @@ import { codeActionsAt } from "./lsp-refactor";
 import { actionById, actionShortcutLabel, runAction } from "./actions";
 import { setPluginActiveEditor, type PluginEditorContext } from "./plugin-events";
 import { focusEditor } from "./focus-region";
+import { codeFontStack } from "./fonts";
 
 let editorModHeld = false;
 const lineNumbersOverrides = signal<Record<string, boolean>>({});
@@ -219,7 +220,7 @@ export function TabItem(props: { tab: () => Tab; index: () => number; active: ()
           {tab().name}
         </Text>
         <If when={tab().dirty}>
-          <Text style={{ color: T.accent, fontSize: 11 }}>●</Text>
+          <Text style={{ color: T.accent, fontSize: 11, fontFamily: T.ui }}>●</Text>
         </If>
       </Button>
       <If when={selected() || tab().dirty || tab().kind !== "doc"}>
@@ -406,7 +407,7 @@ function HoverBody(props: { card: () => HoverCardState }) {
         <View style={{ gap: 0 }}>
           <Each of={lines()} key="index">
             {(line) => (
-              <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+              <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.mono }}>
                 {line() || " "}
               </Text>
             )}
@@ -427,7 +428,7 @@ function HoverBody(props: { card: () => HoverCardState }) {
                     style={{
                       color: diagnosticColor(diagnostic().severity),
                       fontSize: M.tiny,
-                      lineHeight: 16,
+                      lineHeight: fs(16),
                       fontFamily: T.ui,
                     }}
                   >
@@ -769,7 +770,7 @@ export function EditorView(props: { tab: () => Tab; pane?: PaneId; autoFocus?: b
             autoFocus={props.autoFocus ?? true}
             completion
             completionTriggerCharacters={completionTriggers}
-            fontFamily={pref().editorFontFamily || T.mono}
+            fontFamily={codeFontStack()}
             fontSize={pref().editorFontSize}
             lineHeight={pref().editorLineHeight}
             scrollBeyondLastLine={4}
@@ -870,8 +871,8 @@ export function EmptyEditor() {
               <Text
                 style={{
                   color: hint().subtle ? T.subtle : T.muted,
-                  fontSize: 16,
-                  lineHeight: 29,
+                  fontSize: fs(16),
+                  lineHeight: fs(29),
                   fontFamily: T.ui,
                 }}
               >
@@ -881,8 +882,8 @@ export function EmptyEditor() {
                 <Text
                   style={{
                     color: T.fgStrong,
-                    fontSize: 14,
-                    lineHeight: 29,
+                    fontSize: fs(14),
+                    lineHeight: fs(29),
                     fontFamily: T.mono,
                   }}
                 >

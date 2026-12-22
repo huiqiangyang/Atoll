@@ -2,7 +2,7 @@ import { Image, Text, View, platform } from "nsh";
 import { Tooltip } from "nsh/base";
 import { Button } from "./ui-button";
 import { iconAsset } from "./icons";
-import { M, T, disabled as disabledStyle, focusRing } from "./theme";
+import { M, T, disabled as disabledStyle, focusRing, fs } from "./theme";
 import { project } from "./workbench";
 export function Icon(props: { name: string; size?: number; opacity?: number; unfiltered?: boolean }) {
   const size = props.size ?? 16;

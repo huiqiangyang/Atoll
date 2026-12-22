@@ -2,7 +2,7 @@ import { Scroll, Text, View, effect, signal } from "nsh";
 import { Dialog, Input } from "nsh/base";
 import { Button } from "./ui-button";
 import { CheckBoxMark, ToggleSwitch as Toggle } from "./ui-toggle";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { PluginConfiguration, activeIconTheme, applyPluginIconTheme, pluginIconThemes } from "./plugin-config";
 import { Icon, IconButton } from "./ui";
 import {
@@ -93,7 +93,7 @@ function PluginListItem(props: { plugin: PluginInfo; selected: boolean; onSelect
           borderColor: T.border,
         }}
       >
-        <Text style={{ color: T.fgStrong, fontSize: 12, fontWeight: "700", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(12), fontWeight: "700", fontFamily: T.ui }}>
           {plugin().name.slice(0, 1).toUpperCase()}
         </Text>
       </View>
@@ -117,7 +117,7 @@ function PluginDetails(props: { plugin: PluginInfo }) {
     <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 17, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(17), fontWeight: "600", fontFamily: T.ui }}>
             {plugin().name}
           </Text>
           <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 2 }}>
@@ -132,7 +132,7 @@ function PluginDetails(props: { plugin: PluginInfo }) {
           onChange={(enabled) => void setPluginEnabled(plugin().id, enabled)}
         />
       </View>
-      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
         {plugin().description || "No description."}
       </Text>
       <If when={plugin().error}>
@@ -345,8 +345,8 @@ function MarketRow(props: { plugin: MarketPlugin; onOpen: () => void }) {
         focusVisibleStyle={focusRing}
         accessibilityLabel={`View details of ${plugin().name}`}
       >
-        <View style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: T.elev, borderWidth: 1, borderColor: T.border, flexShrink: 0 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 12, fontWeight: "700", fontFamily: T.ui }}>{plugin().name.slice(0, 1).toUpperCase()}</Text>
+        <View style={{ width: fs(28), height: fs(28), borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: T.elev, borderWidth: 1, borderColor: T.border, flexShrink: 0 }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(12), fontWeight: "700", fontFamily: T.ui }}>{plugin().name.slice(0, 1).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -394,7 +394,7 @@ function CatalogRow(props: { plugin: CatalogPlugin; onOpen: () => void }) {
         <Icon name="folder" size={14} opacity={0.7} />
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
-            {plugin().name} <Text style={{ color: T.faint, fontSize: M.tiny }}>{plugin().version}</Text>
+            {plugin().name} <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{plugin().version}</Text>
           </Text>
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{plugin().description}</Text>
         </View>
@@ -456,10 +456,10 @@ function PluginDetailDialog() {
       <View style={{ padding: 18, gap: 10, maxHeight: "80%" }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
           <View style={{ width: 36, height: 36, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: T.elev, borderWidth: 1, borderColor: T.border }}>
-            <Text style={{ color: T.fgStrong, fontSize: 16, fontWeight: "700", fontFamily: T.ui }}>{name().slice(0, 1).toUpperCase()}</Text>
+            <Text style={{ color: T.fgStrong, fontSize: fs(16), fontWeight: "700", fontFamily: T.ui }}>{name().slice(0, 1).toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 17, fontWeight: "600", fontFamily: T.ui }}>{name()}</Text>
+            <Text style={{ color: T.fgStrong, fontSize: fs(17), fontWeight: "600", fontFamily: T.ui }}>{name()}</Text>
             <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
               {market()?.id ?? catalog()?.id ?? ""} · {market()?.version ?? catalog()?.version ?? ""}
               {market()?.publisherName || market()?.publisher ? ` · ${market()?.publisherName || market()?.publisher}` : ""}
@@ -469,7 +469,7 @@ function PluginDetailDialog() {
         </View>
         <Scroll style={{ maxHeight: 420 }} scrollbar={true}>
           <View style={{ gap: 9 }}>
-            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 19, fontFamily: T.ui }}>
+            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(19), fontFamily: T.ui }}>
               {market()?.description ?? catalog()?.description ?? "No description."}
             </Text>
             <View style={{ gap: 4 }}>
@@ -616,7 +616,7 @@ function InstallReviewPage(props: { review: InstallReview }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <IconButton icon="chevron-left" label="Back" size={14} onPress={cancelInstallReview} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: T.fgStrong, fontSize: 16, fontWeight: "600", fontFamily: T.ui }}>
+          <Text style={{ color: T.fgStrong, fontSize: fs(16), fontWeight: "600", fontFamily: T.ui }}>
             {review().preview.name} {review().preview.version}
           </Text>
           <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
@@ -624,7 +624,7 @@ function InstallReviewPage(props: { review: InstallReview }) {
           </Text>
         </View>
       </View>
-      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
         {review().preview.description}
       </Text>
       <If when={review().preview.replaces}>
@@ -735,7 +735,7 @@ export function PluginsSettings() {
         <View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>Plugins</Text>
+            <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>Plugins</Text>
             <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
               {pluginSnapshot()?.plugins.length ?? 0} installed
               {activeThemeName() ? ` · theme ${activeThemeName()}` : ""}

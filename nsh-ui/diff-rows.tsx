@@ -1,7 +1,7 @@
 // Side-by-side/unified diff rendered as aligned rows, with line numbers,
 // added/deleted line backgrounds and intra-line highlights.
 import { Scroll, Text, View, signal } from "nsh";
-import { M, T } from "./theme";
+import { M, T, fs } from "./theme";
 import { Splitter } from "./splitter";
 import { DEFAULT_DIFF_RATIO, diffPaneRatio, saveLayout } from "./layout";
 import { buildDiffModel, type DiffCell, type DiffModel, type DiffRow } from "./diff-model";
@@ -56,19 +56,19 @@ function Cell(props: { cell: DiffCell | null; side: "left" | "right" }) {
   };
   const strong = () => (props.side === "left" ? T.diffDelStrong : T.diffAddStrong);
   return (
-    <View style={{ flex: 1, minWidth: 0, height: 18, flexDirection: "row", alignItems: "center", backgroundColor: background(), overflow: "hidden" }}>
-      <Text style={{ width: 36, flexShrink: 0, color: T.faint, fontSize: 10, fontFamily: T.mono, textAlign: "right", numberOfLines: 1 }}>
+    <View style={{ flex: 1, minWidth: 0, height: fs(18), flexDirection: "row", alignItems: "center", backgroundColor: background(), overflow: "hidden" }}>
+      <Text style={{ width: fs(36), flexShrink: 0, color: T.faint, fontSize: fs(10), fontFamily: T.mono, textAlign: "right", numberOfLines: 1 }}>
         {cell()?.no ?? ""}
       </Text>
-      <Text style={{ width: 14, flexShrink: 0, color: cell()?.kind === "del" ? T.diffDelSign : cell()?.kind === "ins" ? T.diffAddSign : T.faint, fontSize: 11, fontFamily: T.mono, textAlign: "center" }}>
+      <Text style={{ width: fs(14), flexShrink: 0, color: cell()?.kind === "del" ? T.diffDelSign : cell()?.kind === "ins" ? T.diffAddSign : T.faint, fontSize: fs(11), fontFamily: T.mono, textAlign: "center" }}>
         {cell()?.sign ?? " "}
       </Text>
-      <Text style={{ flex: 1, minWidth: 0, color: cell()?.kind === "del" ? T.diffDelText : cell()?.kind === "ins" ? T.diffAddText : T.fg, fontSize: 11, lineHeight: 18, fontFamily: T.mono, numberOfLines: 1 }}>
+      <Text style={{ flex: 1, minWidth: 0, color: cell()?.kind === "del" ? T.diffDelText : cell()?.kind === "ins" ? T.diffAddText : T.fg, fontSize: fs(11), lineHeight: fs(18), fontFamily: T.mono, numberOfLines: 1 }}>
         <If when={cell()?.changed} else={cell()?.text ?? ""}>
           {(range) => (
             <>
               {cell()!.text.slice(0, range()[0])}
-              <Text style={{ backgroundColor: strong() }}>{cell()!.text.slice(range()[0], range()[1])}</Text>
+              <Text style={{ backgroundColor: strong(), fontFamily: T.mono }}>{cell()!.text.slice(range()[0], range()[1])}</Text>
               {cell()!.text.slice(range()[1])}
             </>
           )}
@@ -100,15 +100,15 @@ function Row(props: { row: DiffRow; mode: "split" | "unified" }) {
           <View style={{ flexGrow: ratio(), flexBasis: 0, minWidth: 0 }}>
             <Cell cell={line()?.left ?? null} side="left" />
           </View>
-          <View style={{ width: 7, flexShrink: 0 }} />
+          <View style={{ width: fs(7), flexShrink: 0 }} />
           <View style={{ flexGrow: 1 - ratio(), flexBasis: 0, minWidth: 0 }}>
             <Cell cell={line()?.right ?? null} side="right" />
           </View>
         </View>
       )
     }>
-      <View style={{ height: 20, justifyContent: "center", paddingHorizontal: 8, backgroundColor: T.diffHunkBg, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.diffHunkBorder }}>
-        <Text style={{ color: T.link, fontSize: 10, fontFamily: T.mono, numberOfLines: 1 }}>
+      <View style={{ height: fs(20), justifyContent: "center", paddingHorizontal: 8, backgroundColor: T.diffHunkBg, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.diffHunkBorder }}>
+        <Text style={{ color: T.link, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
           {headerOf(row())}
         </Text>
       </View>

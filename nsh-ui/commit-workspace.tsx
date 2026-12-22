@@ -4,7 +4,7 @@
 // the right. Both the strip height and the left/right split are draggable.
 import { Scroll, Text, View, signal } from "nsh";
 import { Button } from "./ui-button";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { Icon, IconButton } from "./ui";
 import { Splitter } from "./splitter";
 import { formatDateTime } from "./format";
@@ -208,17 +208,17 @@ export function CommitWorkspace(props: { mobile?: boolean } = {}) {
           <View style={{ flexGrow: 1 - commitFilesRatio(), flexBasis: 0, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
             <SectionHeader title="Commit info" />
             <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ padding: 10, gap: 6 }} scrollbar={true}>
-              <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono, numberOfLines: 1 }}>
+              <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
                 {commit()?.id ?? ""}
               </Text>
-              <Text style={{ color: T.fgStrong, fontSize: 13, lineHeight: 18, fontWeight: "600", fontFamily: T.ui }}>
+              <Text style={{ color: T.fgStrong, fontSize: fs(13), lineHeight: fs(18), fontWeight: "600", fontFamily: T.ui }}>
                 {commit()?.summary ?? ""}
               </Text>
               <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
                 {`${commit()?.author ?? ""} · ${formatDateTime(commit()?.timeMs ?? null)}`}
               </Text>
               <If when={details()?.branches?.length}>
-                <Text style={{ color: T.accent, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>
+                <Text style={{ color: T.accent, fontSize: M.tiny, lineHeight: fs(16), fontFamily: T.ui }}>
                   {`Branches: ${details()?.branches.join(", ")}`}
                 </Text>
               </If>
@@ -228,7 +228,7 @@ export function CommitWorkspace(props: { mobile?: boolean } = {}) {
                 </Text>
               </If>
               <View style={{ height: 1, backgroundColor: T.border, marginVertical: 2 }} />
-              <Text style={{ color: T.fg, fontSize: M.small, lineHeight: 18, fontFamily: T.mono }}>
+              <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.mono }}>
                 {details()?.message ?? ""}
               </Text>
             </Scroll>

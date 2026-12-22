@@ -2,6 +2,7 @@ import { Scroll, Text, View, WebView, effect, signal } from "nsh";
 import { ContextMenu, Input, Menu } from "nsh/base";
 import { Button } from "../ui-button";
 import { MenuItem } from "../ui-menu-item";
+import { frameStyleTag, frameThemeScript } from "../plugin-frame-style";
 import { M, T, focusRing } from "../theme";
 import { Icon, IconButton } from "../ui";
 import {
@@ -444,34 +445,16 @@ function messageText(body: PluginViewBody): string {
 }
 
 function htmlDocument(html: string): string {
-  const style = [
-    "--atoll-fg:" + T.fg,
-    "--atoll-fg-strong:" + T.fgStrong,
-    "--atoll-fg-muted:" + T.muted,
-    "--atoll-fg-on-accent:" + T.onAccent,
-    "--atoll-bg:" + T.island,
-    "--atoll-bg-elevated:" + T.elev,
-    "--atoll-bg-input:" + T.island,
-    "--atoll-bg-hover:" + T.hover,
-    "--atoll-bg-selected:" + T.selected,
-    "--atoll-border:" + T.borderStrong,
-    "--atoll-accent:" + T.accent,
-    "--atoll-link:" + T.link,
-    "--atoll-danger:" + T.danger,
-    "--atoll-info:" + T.link,
-    "font-family:" + T.ui,
-    "color:" + T.fg,
-    "background:" + T.island,
-  ].join(";");
+  // `frameThemeScript()` runs first and creates `window.atoll`, so this only
+  // adds to it: overwriting the object here would drop the theme, and reading
+  // `window.atoll.theme` before it exists throws and takes the bridge with it.
   const bridge = `<script>
   (() => {
     const handlers = [];
     const post = (text) => window.nsh && window.nsh.postMessage(JSON.stringify({ atoll: String(text) }));
-    window.atoll = {
-      postMessage: post,
-      onMessage: (fn) => { handlers.push(fn); return () => { const i = handlers.indexOf(fn); if (i >= 0) handlers.splice(i, 1); }; },
-      theme: {},
-    };
+    window.atoll = window.atoll || {};
+    window.atoll.postMessage = post;
+    window.atoll.onMessage = (fn) => { handlers.push(fn); return () => { const i = handlers.indexOf(fn); if (i >= 0) handlers.splice(i, 1); }; };
     window.addEventListener("message", (event) => {
       let data = event.data;
       try { data = typeof data === "string" ? JSON.parse(data) : data; } catch {}
@@ -479,7 +462,7 @@ function htmlDocument(html: string): string {
     });
   })();
   </script>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;${style}}*{box-sizing:border-box}</style>${bridge}</head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8">${frameStyleTag()}<script>${frameThemeScript()}</script>${bridge}</head><body>${html}</body></html>`;
 }
 
 function HtmlBody(props: { body: Extract<PluginViewBody, { kind: "html" }> }) {

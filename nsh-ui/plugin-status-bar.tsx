@@ -2,7 +2,7 @@ import { Text, View, effect } from "nsh";
 import { Menu } from "nsh/base";
 import { Button } from "./ui-button";
 import { MenuItem } from "./ui-menu-item";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 import { pluginStatusItems, refreshPluginStatus, runPluginCommand, type PluginStatusItem, type PluginStatusMenuEntry } from "./plugins";
 
 const menuStyle = {
@@ -47,7 +47,7 @@ function ItemButton(props: { entry: PluginStatusItem }) {
         focusVisibleStyle={focusRing}
         accessibilityLabel={entry().item.tooltip || label()}
       >
-        <Text style={{ color: T.subtle, fontSize: 12, fontFamily: T.ui, numberOfLines: 1 }}>{label()}</Text>
+        <Text style={{ color: T.subtle, fontSize: fs(12), fontFamily: T.ui, numberOfLines: 1 }}>{label()}</Text>
       </Button>
     );
   }
@@ -67,12 +67,12 @@ function ItemButton(props: { entry: PluginStatusItem }) {
       }}
       trigger={
         <Button
-          style={{ height: 22, paddingHorizontal: 6, borderRadius: M.controlRadius, cursor: "pointer" }}
+          style={{ height: fs(22), paddingHorizontal: 6, borderRadius: M.controlRadius, cursor: "pointer" }}
           hoverStyle={{ backgroundColor: T.hover }}
           focusVisibleStyle={focusRing}
           accessibilityLabel={entry().item.tooltip || label()}
         >
-          <Text style={{ color: T.subtle, fontSize: 12, fontFamily: T.ui, numberOfLines: 1 }}>{label()}</Text>
+          <Text style={{ color: T.subtle, fontSize: fs(12), fontFamily: T.ui, numberOfLines: 1 }}>{label()}</Text>
         </Button>
       }
     >

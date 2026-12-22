@@ -3,10 +3,11 @@
 import { Text, View } from "nsh";
 import { Button } from "./ui-button";
 import { Icon, IconButton } from "./ui";
-import { M, T, focusRing } from "./theme";
+import { M, T, focusRing, fs } from "./theme";
 
 /** One type scale for the phone shell: 15 title, 14 row, 13 body, 12 label,
- *  11 meta, 10 only for uppercase section marks and badges. */
+ *  11 meta, 10 only for uppercase section marks and badges. The text sizes
+ *  follow the interface font size setting; the touch metrics stay put. */
 export const MOBILE = {
   topBar: 44,
   tabBar: 52,
@@ -18,15 +19,31 @@ export const MOBILE = {
   iconButton: 40,
   page: 10,
   radius: 10,
-  title: 15,
-  row: 14,
-  body: 13,
-  label: 12,
-  meta: 11,
-  section: 10,
-  micro: 10,
-  tab: 11,
-} as const;
+  get title() {
+    return fs(15);
+  },
+  get row() {
+    return fs(14);
+  },
+  get body() {
+    return fs(13);
+  },
+  get label() {
+    return fs(12);
+  },
+  get meta() {
+    return fs(11);
+  },
+  get section() {
+    return fs(10);
+  },
+  get micro() {
+    return fs(10);
+  },
+  get tab() {
+    return fs(11);
+  },
+};
 
 export function MobileTopBar(props: {
   title: string;
@@ -160,7 +177,7 @@ export function MobileEmpty(props: { icon: string; title: string; body: string; 
       <Text style={{ color: T.fgStrong, fontSize: MOBILE.title, fontWeight: "600", fontFamily: T.ui, textAlign: "center" }}>
         {props.title}
       </Text>
-      <Text style={{ color: T.muted, fontSize: MOBILE.body, lineHeight: 19, fontFamily: T.ui, textAlign: "center" }}>
+      <Text style={{ color: T.muted, fontSize: MOBILE.body, lineHeight: fs(19), fontFamily: T.ui, textAlign: "center" }}>
         {props.body}
       </Text>
       {props.children}

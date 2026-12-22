@@ -3,7 +3,7 @@
 import { Text, View } from "nsh";
 import { Dialog } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, disabled, focusRing } from "./theme";
+import { M, T, disabled, focusRing, fs } from "./theme";
 import { cancelDropStash, confirmDropStash, stashDropTarget, stashWorking } from "./git";
 
 export function StashDropDialog() {
@@ -34,10 +34,10 @@ export function StashDropDialog() {
       }}
     >
       <View style={{ padding: 20, gap: 10 }}>
-        <Text style={{ color: T.fgStrong, fontSize: 15, fontWeight: "600", fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>
           Drop Stash
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           {`Drop stash #${target()?.index} ${target()?.message || "(no message)"}? This cannot be undone.`}
         </Text>
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 2 }}>

@@ -1,17 +1,18 @@
 import { Text, View, effect } from "nsh";
 import { Terminal } from "nsh/base";
 import { Button } from "./ui-button";
-import { M, T, focusRing, S } from "./theme";
+import { M, S, T, focusRing, fs } from "./theme";
 import { rpc } from "./rpc";
 import { ensureTerminal, project, terminalError, terminalId, terminalRuntime, terminalStarted, terminalTitle } from "./workbench";
 import { toolActive } from "./tools";
 import { prefs } from "./settings";
+import { terminalFontStack } from "./fonts";
 
 export function TerminalStartPanel() {
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
       <Text style={{ color: T.fgStrong, fontSize: M.ui, fontWeight: "600", fontFamily: T.ui }}>Terminal</Text>
-      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+      <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
         A shell in the project root on the machine running the ide-host server.
       </Text>
       <Button
@@ -90,7 +91,7 @@ export function TerminalPanel() {
             if (toolActive("terminal")) ref.focus();
           }}
           scrollback={5000}
-          fontFamily={pref().terminalUseEditorFont ? pref().editorFontFamily : pref().terminalFontFamily}
+          fontFamily={terminalFontStack()}
           fontSize={pref().terminalFontSize}
           lineHeight={pref().terminalLineHeight}
           onData={({ data }) => {

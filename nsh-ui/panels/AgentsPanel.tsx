@@ -6,7 +6,7 @@ import { Dialog, Input, Menu, MenuSeparator } from "nsh/base";
 import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
 import { Icon, IconButton, TooltipHint } from "../ui";
-import { M, T, disabled, focusRing } from "../theme";
+import { M, T, disabled, focusRing, fs } from "../theme";
 import type { AgentTask } from "../types";
 import {
   agentAge,
@@ -229,7 +229,7 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
             <If when={unread() && !selected()}>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent, flexShrink: 0 }} />
             </If>
-            <Text style={{ flexShrink: 0, color: T.faint, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>
+            <Text style={{ flexShrink: 0, color: T.faint, fontSize: fs(10), fontFamily: T.ui, numberOfLines: 1 }}>
               {agentAge(task().updatedMs ?? task().createdMs)}
             </Text>
           </View>
@@ -239,7 +239,7 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
                 flexShrink: 1,
                 minWidth: 0,
                 color: T.faint,
-                fontSize: 10,
+                fontSize: fs(10),
                 fontFamily: T.ui,
                 numberOfLines: 1,
               }}
@@ -258,7 +258,7 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
                   flexShrink: 0,
                 }}
               >
-                <Text style={{ color: detailColor(), fontSize: 9, fontWeight: "700", fontFamily: T.ui }}>{detail()}</Text>
+                <Text style={{ color: detailColor(), fontSize: fs(9), fontWeight: "700", fontFamily: T.ui }}>{detail()}</Text>
               </View>
             </If>
           </View>
@@ -295,7 +295,7 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
           flex: 1,
           minWidth: 0,
           color: T.subtle,
-          fontSize: 10,
+          fontSize: fs(10),
           fontWeight: "700",
           fontFamily: T.ui,
           numberOfLines: 1,
@@ -314,7 +314,7 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
           justifyContent: "center",
         }}
       >
-        <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>{props.count()}</Text>
+        <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{props.count()}</Text>
       </View>
     </Button>
   );
@@ -392,7 +392,7 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
             <Text style={{ color: T.danger, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
               Cannot load sessions
             </Text>
-            <Text style={{ color: T.muted, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>{agentError()}</Text>
+            <Text style={{ color: T.muted, fontSize: M.tiny, lineHeight: fs(16), fontFamily: T.ui }}>{agentError()}</Text>
           </View>
         </If>
         <If when={!agentError()}>
@@ -431,7 +431,7 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
                   style={{
                     color: T.muted,
                     fontSize: M.tiny,
-                    lineHeight: 17,
+                    lineHeight: fs(17),
                     fontFamily: T.ui,
                     textAlign: "center",
                   }}
@@ -601,7 +601,7 @@ function DeleteDialog() {
         <Text style={{ color: T.fgStrong, fontSize: M.ui, fontWeight: "600", fontFamily: T.ui }}>
           Delete Agent Task
         </Text>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
           {target()?.isolation === "worktree"
             ? `Delete “${target()?.title ?? ""}” and its worktree? The branch and the files it changed outside the worktree are kept.`
             : `Delete “${target()?.title ?? ""}”? The files it changed are kept.`}
