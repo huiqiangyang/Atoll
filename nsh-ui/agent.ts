@@ -415,6 +415,20 @@ export async function stopAgentTask(task: string): Promise<void> {
   });
 }
 
+/** Resumes an interrupted task's turn, or wakes a task waiting on a network retry now. */
+export async function resumeAgentTask(task: string): Promise<void> {
+  await rpc.invoke("agent_resume_task", { task }).catch((error: unknown) => {
+    showNotice(`Cannot resume the task: ${errorText(error)}`);
+  });
+}
+
+/** Clears a task's interrupted state without sending a continuation prompt. */
+export async function dismissAgentInterrupted(task: string): Promise<void> {
+  await rpc.invoke("agent_dismiss_interrupted", { task }).catch((error: unknown) => {
+    showNotice(`Cannot dismiss the interruption: ${errorText(error)}`);
+  });
+}
+
 /** Changes a session option (model, reasoning effort, mode…) for this task. */
 export async function setAgentConfig(task: string, option: string, value: string): Promise<void> {
   await rpc.invoke("agent_set_config", { task, option, value }).catch((error: unknown) => {

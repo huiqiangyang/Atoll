@@ -136,6 +136,10 @@ export interface AgentConfigValue {
   value: string;
   name: string;
   description?: string | null;
+  /** Relative cost tier from ACP `_meta` (`low`, `medium`, `high`…). */
+  costCategory?: string | null;
+  /** Usage multiplier from ACP `_meta` (`1x`, `0x`, `3x`…). */
+  usageMultiplier?: string | null;
 }
 
 export interface AgentCommand {
@@ -149,8 +153,10 @@ export interface AgentCommand {
 export interface AgentConfigOption {
   id: string;
   name: string;
+  description?: string | null;
   category: string | null;
   current: string | null;
+  defaultValue?: string | null;
   values: AgentConfigValue[];
 }
 
@@ -161,12 +167,31 @@ export interface AgentQueued {
 
 export interface AgentInterrupted {
   reason: string;
+  atMs?: number | null;
   wasWaitingForInput?: boolean;
+  autoResumeOnce?: boolean;
+}
+
+export interface AgentCost {
+  amount: number;
+  /** ISO 4217 code (e.g. `USD`), or `credits` for AI-credit billing. */
+  currency: string;
 }
 
 export interface AgentUsage {
   used: number;
   size: number;
+  cost?: AgentCost | null;
+}
+
+/** An API request the agent is about to retry (ACP `atoll_retry` update), or Atoll holding
+ *  a turn while the network is down (`deadlineMs` set). */
+export interface AgentRetry {
+  attempt: number;
+  maxRetries?: number | null;
+  retryAtMs: number;
+  error?: string | null;
+  deadlineMs?: number | null;
 }
 
 export interface AgentTask {
@@ -186,6 +211,10 @@ export interface AgentTask {
   commands?: AgentCommand[];
   queue?: AgentQueued[];
   usage: AgentUsage | null;
+  /** When a `limited` task's usage limit resets (ms since the epoch), if the agent said. */
+  resetsMs?: number | null;
+  /** Pending network or API retry. */
+  retry?: AgentRetry | null;
   interrupted?: AgentInterrupted | null;
   unread?: boolean;
   automation?: { automationName: string; runNumber: number } | null;

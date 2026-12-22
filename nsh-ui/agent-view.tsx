@@ -9,7 +9,7 @@ import { Choice, Icon, IconButton } from "./ui";
 import { MenuItem } from "./ui-menu-item";
 import { M, T, disabled, focusRing } from "./theme";
 import { errorText, rpc } from "./rpc";
-import type { AgentEntry, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
+import type { AgentConfigValue, AgentCost, AgentEntry, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
 import {
   PI_AGENT_ID,
   addAgentAttachments,
@@ -31,6 +31,7 @@ import {
   agentTasks,
   agentUnread,
   answerAgentQuestion,
+  dismissAgentInterrupted,
   installAgent,
   installCliAgent,
   isAgentBusy,
@@ -39,6 +40,7 @@ import {
   markAgentRead,
   respondAgentPermission,
   removeAgentAttachment,
+  resumeAgentTask,
   sendAgentPrompt,
   setAgentConfig,
   setAgentDraft,
@@ -49,7 +51,7 @@ import {
 } from "./agent";
 import { openPath, project, projectName, relativePath, showNotice } from "./workbench";
 import { PathPickerHost, openPathPicker } from "./path-picker";
-import { formatClock } from "./format";
+import { formatClock, formatDateTime } from "./format";
 import { firstLine, parseMarkdown, type Block } from "./markdown";
 
 /** Tool output and reasoning open per entry; both stay closed so a long run of
@@ -821,6 +823,144 @@ function formatTokens(tokens: number): string {
   return String(tokens);
 }
 
+function costLabel(cost: AgentCost): string {
+  const amount = cost.amount.toFixed(cost.amount === 0 || cost.amount >= 0.01 ? 2 : 4);
+  return cost.currency.toUpperCase() === "USD" ? `$${amount}` : `${amount} ${cost.currency}`;
+}
+
+function interruptionMessage(reason: string): string {
+  switch (reason) {
+    case "windowClose":
+      return "The window was closed before the turn finished.";
+    case "quit":
+      return "Atoll quit before the turn finished.";
+    case "restart":
+      return "Atoll restarted before the turn finished.";
+    case "backendUpgrade":
+      return "The host server restarted before the turn finished.";
+    case "backendStop":
+      return "The host server stopped before the turn finished.";
+    case "unexpectedExit":
+      return "The agent process exited before the turn finished.";
+    case "networkTimeout":
+      return "The network did not come back before the retry window ended.";
+    case "cursorCapacity":
+      return "Cursor was at capacity when the turn ran.";
+    default:
+      return "The turn was interrupted.";
+  }
+}
+
+function durationLeft(ms: number): string {
+  const left = Math.max(0, ms);
+  if (left < 60_000) return `${Math.max(1, Math.ceil(left / 1000))}s`;
+  if (left < 3_600_000) return `${Math.ceil(left / 60_000)}m`;
+  const hours = Math.floor(left / 3_600_000);
+  const mins = Math.round((left % 3_600_000) / 60_000);
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
+/** The session's live state above the conversation: a retry in progress, an
+ *  interrupted turn to resume, or a usage limit with its reset time. */
+function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => string }) {
+  const task = () => props.task();
+  const now = signal(Date.now());
+  effect(() => {
+    const current = task();
+    const retry = current?.retry;
+    const resets = current?.status === "limited" ? current.resetsMs : null;
+    if (!retry && resets == null) return;
+    now.set(Date.now());
+    const timer = setInterval(() => now.set(Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const retry = () => task()?.retry ?? null;
+  const interrupted = () => task()?.interrupted ?? null;
+  const limited = () => task()?.status === "limited";
+  const retryLine = () => {
+    const r = retry();
+    if (!r) return "";
+    const attempts = r.maxRetries ? `${r.attempt}/${r.maxRetries}` : `${r.attempt}`;
+    const wait = durationLeft(r.retryAtMs - now());
+    return `${r.deadlineMs != null ? "Waiting for network" : "Retrying"} · attempt ${attempts} · next try in ${wait}`;
+  };
+  return (
+    <If when={!!retry() || !!interrupted() || limited()}>
+      <View
+        style={{
+          flexShrink: 0,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          borderBottomWidth: 1,
+          borderBottomColor: T.border,
+          backgroundColor: T.elev,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <If when={!!retry()}>
+            <Text style={{ color: T.warning, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+              {retryLine()}
+            </Text>
+            <If when={!!retry()?.error}>
+              <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 2 }}>
+                {retry()?.error ?? ""}
+              </Text>
+            </If>
+          </If>
+          <If when={!!interrupted()}>
+            <Text style={{ color: T.warning, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+              Turn interrupted
+            </Text>
+            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
+              {`${interruptionMessage(interrupted()?.reason ?? "")}${
+                interrupted()?.wasWaitingForInput ? " It was waiting for your answer." : ""
+              }`}
+            </Text>
+          </If>
+          <If when={limited()}>
+            <Text style={{ color: T.danger, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+              Usage limit reached
+            </Text>
+            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
+              {task()?.resetsMs != null
+                ? `Resets at ${formatDateTime(task()?.resetsMs ?? null)} · in ${durationLeft((task()?.resetsMs ?? 0) - now())}`
+                : "The account's usage limit was reached; try again later or switch model."}
+            </Text>
+          </If>
+        </View>
+        <If when={!!retry() && retry()?.deadlineMs != null}>
+          <IconButton
+            icon="refresh"
+            label="Retry now"
+            size={13}
+            style={{ width: 26, height: 26 }}
+            onPress={() => void resumeAgentTask(props.taskId())}
+          />
+        </If>
+        <If when={!!interrupted()}>
+          <IconButton
+            icon="refresh"
+            label="Resume the turn"
+            size={13}
+            style={{ width: 26, height: 26 }}
+            onPress={() => void resumeAgentTask(props.taskId())}
+          />
+          <IconButton
+            icon="close"
+            label="Dismiss interruption"
+            size={13}
+            style={{ width: 26, height: 26 }}
+            onPress={() => void dismissAgentInterrupted(props.taskId())}
+          />
+        </If>
+      </View>
+    </If>
+  );
+}
+
 /** Above the conversation: what the session is doing, on which agent and model. */
 function TaskHeader(props: { task: () => AgentTask | undefined }) {
   const task = () => props.task();
@@ -871,7 +1011,9 @@ function TaskHeader(props: { task: () => AgentTask | undefined }) {
       <View style={{ flex: 1 }} />
       <If when={!!task()?.usage}>
         <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
-          {`${formatTokens(task()!.usage!.used)} / ${formatTokens(task()!.usage!.size)} tokens`}
+          {`${formatTokens(task()!.usage!.used)} / ${formatTokens(task()!.usage!.size)} tokens${
+            task()!.usage!.cost ? ` · ${costLabel(task()!.usage!.cost!)}` : ""
+          }`}
         </Text>
       </If>
     </View>
@@ -898,6 +1040,10 @@ function configIcon(option: AgentTask["config"][number]): string {
   if (option.category === "model") return "tw-agents";
   if (option.category === "thought_level") return "intention-bulb";
   return "settings";
+}
+
+function configValueDetail(value: AgentConfigValue): string {
+  return [value.costCategory, value.usageMultiplier, value.description].filter(Boolean).join(" · ");
 }
 
 function ConfigChip(props: { task: string; option: () => AgentTask["config"][number] }) {
@@ -938,21 +1084,39 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
       }
     >
       <Each of={option().values} key={(value) => value.value}>
-        {(value) => (
-          <MenuItem
-            onSelect={() => void setAgentConfig(props.task, option().id, value().value)}
-            checked={value().value === option().current}
-            style={{ height: 30, paddingHorizontal: 8, borderRadius: M.controlRadius, cursor: "pointer" }}
-            hoverStyle={{ backgroundColor: T.hover }}
-            focusStyle={{ backgroundColor: T.hover }}
-          >
-            <Text style={{ flex: 1, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{value().name}</Text>
-            <If when={value().value === option().current}>
-              <Text style={{ color: T.accent, fontSize: M.tiny, fontFamily: T.ui }}>✓</Text>
-            </If>
-          </MenuItem>
-        )}
+        {(value) => {
+          const detail = () => configValueDetail(value());
+          return (
+            <MenuItem
+              onSelect={() => void setAgentConfig(props.task, option().id, value().value)}
+              checked={value().value === option().current}
+              style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: M.controlRadius, cursor: "pointer" }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              focusStyle={{ backgroundColor: T.hover }}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{value().name}</Text>
+                <If when={!!detail()}>
+                  <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>{detail()}</Text>
+                </If>
+              </View>
+              <If when={value().value === option().current}>
+                <Text style={{ color: T.accent, fontSize: M.tiny, fontFamily: T.ui }}>✓</Text>
+              </If>
+            </MenuItem>
+          );
+        }}
       </Each>
+      <If when={!!option().defaultValue && option().current !== option().defaultValue}>
+        <MenuItem
+          onSelect={() => void setAgentConfig(props.task, option().id, option().defaultValue ?? "")}
+          style={{ height: 28, paddingHorizontal: 8, borderRadius: M.controlRadius, cursor: "pointer" }}
+          hoverStyle={{ backgroundColor: T.hover }}
+          focusStyle={{ backgroundColor: T.hover }}
+        >
+          <Text style={{ flex: 1, color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>Reset to default</Text>
+        </MenuItem>
+      </If>
     </Menu>
   );
 }
@@ -986,12 +1150,26 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
   const commands = () => props.task()?.commands ?? [];
   const slashQuery = () => {
     const text = draft();
-    return text.startsWith("/") && !text.includes("\n") ? text.slice(1).toLowerCase() : null;
+    if (!text.startsWith("/") || text.includes("\n") || text.includes(" ")) return null;
+    return text.slice(1).toLowerCase();
   };
   const slashItems = () => {
     const query = slashQuery();
     if (query === null) return [];
     return commands().filter((command) => command.name.toLowerCase().includes(query)).slice(0, 7);
+  };
+  /** Choices (ACP `input.choices`) of the command being given its argument. */
+  const slashChoices = () => {
+    const text = draft();
+    if (!text.startsWith("/") || text.includes("\n")) return null;
+    const space = text.indexOf(" ");
+    if (space < 0) return null;
+    const command = commands().find((item) => item.name === text.slice(1, space));
+    if (!command || !command.choices?.length) return null;
+    const query = text.slice(space + 1).toLowerCase();
+    if (query.includes(" ")) return null;
+    const matches = command.choices.filter((choice) => choice.name.toLowerCase().startsWith(query)).slice(0, 7);
+    return matches.length ? { command, matches } : null;
   };
   const onChange = (value: string) => {
     const task = id();
@@ -1049,7 +1227,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
               >
                 <Icon name={command().source === "command" ? "tw-terminal" : "intention-bulb"} size={13} opacity={0.75} />
                 <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
-                  {command().name}
+                  {`/${command().name}${command().hint ? ` ${command().hint}` : ""}`}
                 </Text>
                 <Text
                   style={{
@@ -1062,6 +1240,62 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                   }}
                 >
                   {command().description}
+                </Text>
+              </Button>
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={!!slashChoices()}>
+        <View
+          style={{
+            width: "100%",
+            maxWidth: "100%",
+            padding: 4,
+            gap: 2,
+            borderRadius: M.controlRadius,
+            borderWidth: 1,
+            borderColor: T.borderStrong,
+            backgroundColor: T.popup,
+            boxShadow: T.shadowMenu,
+            overflow: "hidden",
+          }}
+        >
+          <Each of={slashChoices()?.matches ?? []} key={(choice) => choice.name}>
+            {(choice) => (
+              <Button
+                onPress={() => {
+                  const active = slashChoices();
+                  if (active) setAgentDraft(id(), `/${active.command.name} ${choice().name} `);
+                }}
+                style={{
+                  minHeight: 30,
+                  paddingHorizontal: 7,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                  borderRadius: M.controlRadius,
+                  cursor: "pointer",
+                }}
+                hoverStyle={{ backgroundColor: T.hover }}
+                focusVisibleStyle={focusRing}
+                accessibilityLabel={`Use ${choice().name}`}
+              >
+                <Icon name="chevron-right" size={12} opacity={0.6} />
+                <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                  {choice().name}
+                </Text>
+                <Text
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    color: T.faint,
+                    fontSize: M.tiny,
+                    fontFamily: T.ui,
+                    numberOfLines: 1,
+                  }}
+                >
+                  {choice().description}
                 </Text>
               </Button>
             )}
@@ -1293,6 +1527,7 @@ export function AgentConversation(props: { task: () => string }) {
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: T.island }}>
       <TaskHeader task={task} />
+      <TaskNotice task={task} taskId={() => props.task()} />
       <View style={{ flex: 1, minHeight: 0 }}>
         <List
           each={rows()}
