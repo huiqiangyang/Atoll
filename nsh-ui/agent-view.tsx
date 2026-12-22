@@ -1,7 +1,7 @@
 // A session's conversation, shown in the editor island. The Agents tool window
 // keeps the list (what needs the user); this is where a session is read and
 // answered, with the editor's width for long replies, tool output and diffs.
-import { Clipboard, List, Scroll, Text, View, effect, signal } from "nsh";
+import { Clipboard, List, Scroll, Text, View, effect, signal, windowSize } from "nsh";
 import type { ListRef } from "nsh";
 import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
@@ -66,9 +66,9 @@ const answering = signal<string | null>(null);
 
 function cardStyle() {
   return {
-  padding: 10,
-  gap: 6,
-  borderRadius: M.islandRadius,
+  padding: 12,
+  gap: 8,
+  borderRadius: 10,
   borderWidth: 1,
   get borderColor() {
     return T.borderStrong;
@@ -595,17 +595,39 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
   const open = () => isOpen(key());
   const active = () => props.entries().some((entry) => entry.type === "tool" && entry.status === "running");
   return (
-    <View style={{ maxWidth: 940 }}>
+    <View style={{ width: "100%", maxWidth: 940 }}>
       <Button
         onPress={() => toggle(key())}
-        style={{ minHeight: 24, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 6, borderRadius: M.rowRadius, cursor: "pointer" }}
-        hoverStyle={{ backgroundColor: T.hover }}
+        style={{
+          alignSelf: "flex-start",
+          minHeight: 28,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 7,
+          paddingHorizontal: 9,
+          borderRadius: 7,
+          borderWidth: 1,
+          borderColor: T.border,
+          backgroundColor: T.elev,
+          cursor: "pointer",
+        }}
+        hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
         focusVisibleStyle={focusRing}
         accessibilityLabel={`${runLabel(run())}${run().failed > 0 ? `, ${run().failed} failed` : ""}`}
         accessibilityHint={open() ? "Hides the steps" : "Shows the steps"}
       >
-        <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
-        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
+        <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} opacity={0.6} />
+        <If when={active()}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
+        </If>
+        <Text
+          style={{
+            color: active() ? T.fg : T.muted,
+            fontSize: M.tiny,
+            fontWeight: active() ? "600" : "400",
+            fontFamily: T.ui,
+          }}
+        >
           {active() ? "Working…" : runLabel(run())}
         </Text>
         <If when={run().failed > 0}>
@@ -615,7 +637,7 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
         </If>
       </Button>
       <If when={open()}>
-        <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.border, gap: 2 }}>
+        <View style={{ marginTop: 5, paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 2, borderLeftColor: T.border, gap: 3 }}>
           <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
             {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
           </Each>
@@ -625,60 +647,91 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
   );
 }
 
+function subagentStatusLabel(status: string): string {
+  switch (status) {
+    case "needsInput":
+      return "Needs input";
+    case "running":
+      return "Running";
+    case "done":
+      return "Done";
+    case "cancelled":
+      return "Cancelled";
+    case "failed":
+      return "Failed";
+    default:
+      return status;
+  }
+}
+
 function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
   return (
-    <View style={{ maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 6 : 0 }}>
+    <View style={{ width: "100%", maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 4 : 0 }}>
       <If when={entry().type === "user"}>
-        <View style={{ ...cardStyle() }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={{ flex: 1, color: T.subtle, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
-              {(entry() as Extract<AgentEntry, { type: "user" }>).steered ? "YOU · SENT INTO THE TURN" : "YOU"}
-            </Text>
-            <If when={!!(entry() as Extract<AgentEntry, { type: "user" }>).sentMs}>
-              <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
-                {formatClock((entry() as Extract<AgentEntry, { type: "user" }>).sentMs ?? 0)}
+        <View style={{ width: "100%", alignItems: "flex-end" }}>
+          <View
+            style={{
+              maxWidth: "86%",
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              gap: 6,
+              borderRadius: 10,
+              borderTopRightRadius: 3,
+              borderWidth: 1,
+              borderColor: T.borderStrong,
+              backgroundColor: T.elev,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text style={{ flex: 1, color: T.subtle, fontSize: 10, fontWeight: "700", fontFamily: T.ui }}>
+                {(entry() as Extract<AgentEntry, { type: "user" }>).steered ? "YOU · SENT INTO THE TURN" : "YOU"}
               </Text>
+              <If when={!!(entry() as Extract<AgentEntry, { type: "user" }>).sentMs}>
+                <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.ui }}>
+                  {formatClock((entry() as Extract<AgentEntry, { type: "user" }>).sentMs ?? 0)}
+                </Text>
+              </If>
+            </View>
+            <Lines text={() => (entry() as Extract<AgentEntry, { type: "user" }>).text} />
+            <If when={((entry() as Extract<AgentEntry, { type: "user" }>).attachments ?? []).length > 0}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+                <Each of={(entry() as Extract<AgentEntry, { type: "user" }>).attachments} key={(path) => path}>
+                  {(path) => (
+                    <Button
+                      onPress={() => void openPath(path())}
+                      accessibilityLabel={`Open ${relativePath(path())}`}
+                      style={{
+                        maxWidth: "100%",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                        paddingHorizontal: 7,
+                        height: 22,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: T.border,
+                        backgroundColor: T.island,
+                        cursor: "pointer",
+                      }}
+                      hoverStyle={{ backgroundColor: T.hover }}
+                      focusVisibleStyle={focusRing}
+                    >
+                      <Icon name="file-text" size={11} opacity={0.7} />
+                      <Text style={{ maxWidth: 240, color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                        {relativePath(path())}
+                      </Text>
+                    </Button>
+                  )}
+                </Each>
+              </View>
             </If>
           </View>
-          <Lines text={() => (entry() as Extract<AgentEntry, { type: "user" }>).text} />
-          <If when={((entry() as Extract<AgentEntry, { type: "user" }>).attachments ?? []).length > 0}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-              <Each of={(entry() as Extract<AgentEntry, { type: "user" }>).attachments} key={(path) => path}>
-                {(path) => (
-                  <Button
-                    onPress={() => void openPath(path())}
-                    accessibilityLabel={`Open ${relativePath(path())}`}
-                    style={{
-                      maxWidth: "100%",
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingHorizontal: 6,
-                      height: 20,
-                      borderRadius: M.controlRadius,
-                      borderWidth: 1,
-                      borderColor: T.border,
-                      backgroundColor: T.island,
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ backgroundColor: T.hover }}
-                    focusVisibleStyle={focusRing}
-                  >
-                    <Icon name="file-text" size={11} opacity={0.7} />
-                    <Text style={{ maxWidth: 240, color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
-                      {relativePath(path())}
-                    </Text>
-                  </Button>
-                )}
-              </Each>
-            </View>
-          </If>
         </View>
       </If>
       <If when={entry().type === "agent"}>
-        <View style={{ paddingVertical: 3, gap: 2 }}>
+        <View style={{ paddingVertical: 2, gap: 2 }}>
           <If when={isSessionContext((entry() as Extract<AgentEntry, { type: "agent" }>).text)}>
             <Button
               onPress={() => toggle(`${key()}:context`)}
@@ -761,19 +814,46 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
         <PermissionCard task={props.task} entry={() => entry() as Extract<AgentEntry, { type: "permission" }>} />
       </If>
       <If when={entry().type === "plan"}>
-        <View style={{ paddingVertical: 4, gap: 2 }}>
+        <View
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            gap: 7,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+          }}
+        >
+          <Text style={{ color: T.subtle, fontSize: 10, fontWeight: "700", fontFamily: T.ui }}>PLAN</Text>
           <Each of={(entry() as Extract<AgentEntry, { type: "plan" }>).items} key="index">
             {(item) => (
-              <Text
-                style={{
-                  color: item().status === "completed" ? T.subtle : T.fg,
-                  fontSize: M.small,
-                  lineHeight: 18,
-                  fontFamily: T.ui,
-                }}
-              >
-                {`${item().status === "completed" ? "✓" : item().status === "in_progress" ? "•" : "○"} ${item().content}`}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                <Text
+                  style={{
+                    width: 12,
+                    color:
+                      item().status === "completed" ? T.success : item().status === "in_progress" ? T.accent : T.faint,
+                    fontSize: M.small,
+                    lineHeight: 19,
+                    fontFamily: T.mono,
+                  }}
+                >
+                  {item().status === "completed" ? "✓" : item().status === "in_progress" ? "•" : "○"}
+                </Text>
+                <Text
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    color: item().status === "completed" ? T.subtle : T.fg,
+                    fontSize: M.small,
+                    lineHeight: 19,
+                    fontFamily: T.ui,
+                  }}
+                >
+                  {item().content}
+                </Text>
+              </View>
             )}
           </Each>
         </View>
@@ -781,37 +861,84 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
       <If when={entry().type === "subagent"}>
         <View
           style={{
-            minHeight: 24,
+            minHeight: 34,
             flexDirection: "row",
             alignItems: "center",
-            gap: 6,
-            paddingHorizontal: 6,
-            borderRadius: M.rowRadius,
+            gap: 8,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
           }}
         >
           <Text style={{ color: T.accent, fontSize: M.small, fontFamily: T.mono }}>◆</Text>
-          <Text style={{ flex: 1, minWidth: 0, color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
+          <Text
+            style={{ flexShrink: 1, minWidth: 0, color: T.fg, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, numberOfLines: 1 }}
+          >
             {(entry() as Extract<AgentEntry, { type: "subagent" }>).title ?? "Subagent"}
           </Text>
           <If when={!!(entry() as Extract<AgentEntry, { type: "subagent" }>).activity}>
-            <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+            <Text
+              style={{ flex: 1, minWidth: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}
+            >
               {(entry() as Extract<AgentEntry, { type: "subagent" }>).activity ?? ""}
             </Text>
           </If>
+          <View style={{ flex: 1 }} />
           <If when={(entry() as Extract<AgentEntry, { type: "subagent" }>).tools > 0}>
             <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
               {`${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools} tool${(entry() as Extract<AgentEntry, { type: "subagent" }>).tools === 1 ? "" : "s"}`}
             </Text>
           </If>
-          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
-            {(entry() as Extract<AgentEntry, { type: "subagent" }>).status}
-          </Text>
+          <View
+            style={{
+              height: 18,
+              paddingHorizontal: 6,
+              borderRadius: 5,
+              backgroundColor: T.island,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                color:
+                  (entry() as Extract<AgentEntry, { type: "subagent" }>).status === "failed"
+                    ? T.danger
+                    : (entry() as Extract<AgentEntry, { type: "subagent" }>).status === "running"
+                      ? T.accent
+                      : (entry() as Extract<AgentEntry, { type: "subagent" }>).status === "needsInput"
+                        ? T.warning
+                        : (entry() as Extract<AgentEntry, { type: "subagent" }>).status === "done"
+                          ? T.success
+                          : T.faint,
+                fontSize: 10,
+                fontWeight: "600",
+                fontFamily: T.ui,
+              }}
+            >
+              {subagentStatusLabel((entry() as Extract<AgentEntry, { type: "subagent" }>).status)}
+            </Text>
+          </View>
         </View>
       </If>
       <If when={entry().type === "error"}>
-        <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
-          {(entry() as Extract<AgentEntry, { type: "error" }>).message}
-        </Text>
+        <View
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: T.dangerBorder,
+            backgroundColor: T.dangerSurface,
+          }}
+        >
+          <Text style={{ color: T.danger, fontSize: M.small, lineHeight: 19, fontFamily: T.ui }}>
+            {(entry() as Extract<AgentEntry, { type: "error" }>).message}
+          </Text>
+        </View>
       </If>
     </View>
   );
@@ -884,21 +1011,26 @@ function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => st
     const wait = durationLeft(r.retryAtMs - now());
     return `${r.deadlineMs != null ? "Waiting for network" : "Retrying"} · attempt ${attempts} · next try in ${wait}`;
   };
+  const tone = () => (limited() ? T.danger : T.warning);
   return (
     <If when={!!retry() || !!interrupted() || limited()}>
       <View
         style={{
           flexShrink: 0,
+          marginHorizontal: 12,
+          marginTop: 10,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
           flexDirection: "row",
           alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 12,
-          paddingVertical: 6,
-          borderBottomWidth: 1,
-          borderBottomColor: T.border,
+          gap: 10,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: T.borderStrong,
           backgroundColor: T.elev,
         }}
       >
+        <View style={{ width: 3, alignSelf: "stretch", borderRadius: 2, backgroundColor: tone() }} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <If when={!!retry()}>
             <Text style={{ color: T.warning, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
@@ -931,90 +1063,165 @@ function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => st
             </Text>
           </If>
         </View>
-        <If when={!!retry() && retry()?.deadlineMs != null}>
-          <IconButton
-            icon="refresh"
-            label="Retry now"
-            size={13}
-            style={{ width: 26, height: 26 }}
-            onPress={() => void resumeAgentTask(props.taskId())}
-          />
-        </If>
-        <If when={!!interrupted()}>
-          <IconButton
-            icon="refresh"
-            label="Resume the turn"
-            size={13}
-            style={{ width: 26, height: 26 }}
-            onPress={() => void resumeAgentTask(props.taskId())}
-          />
-          <IconButton
-            icon="close"
-            label="Dismiss interruption"
-            size={13}
-            style={{ width: 26, height: 26 }}
-            onPress={() => void dismissAgentInterrupted(props.taskId())}
-          />
+        <If when={!!retry() || !!interrupted()}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <If when={!!retry() && retry()?.deadlineMs != null}>
+              <IconButton
+                icon="refresh"
+                label="Retry now"
+                size={13}
+                style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 1, borderColor: T.border, backgroundColor: T.island }}
+                onPress={() => void resumeAgentTask(props.taskId())}
+              />
+            </If>
+            <If when={!!interrupted()}>
+              <IconButton
+                icon="refresh"
+                label="Resume the turn"
+                size={13}
+                style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 1, borderColor: T.border, backgroundColor: T.island }}
+                onPress={() => void resumeAgentTask(props.taskId())}
+              />
+              <IconButton
+                icon="close"
+                label="Dismiss interruption"
+                size={13}
+                style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 1, borderColor: T.border, backgroundColor: T.island }}
+                onPress={() => void dismissAgentInterrupted(props.taskId())}
+              />
+            </If>
+          </View>
         </If>
       </View>
     </If>
   );
 }
 
-/** Above the conversation: what the session is doing, on which agent and model. */
-function TaskHeader(props: { task: () => AgentTask | undefined }) {
-  const task = () => props.task();
+function HeaderChip(props: { label: () => string; icon?: string }) {
   return (
     <View
       style={{
-        height: M.navigationbar,
+        flexShrink: 1,
+        minWidth: 0,
+        height: 20,
+        paddingHorizontal: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        borderRadius: 5,
+        borderWidth: 1,
+        borderColor: T.border,
+        backgroundColor: T.elev,
+      }}
+    >
+      <If when={!!props.icon}>
+        <Icon name={props.icon ?? "info"} size={10} opacity={0.65} />
+      </If>
+      <Text
+        style={{
+          flexShrink: 1,
+          minWidth: 0,
+          color: T.muted,
+          fontSize: M.tiny,
+          fontFamily: T.ui,
+          numberOfLines: 1,
+        }}
+      >
+        {props.label()}
+      </Text>
+    </View>
+  );
+}
+
+/** Above the conversation: what the session is doing, on which agent and model. */
+function TaskHeader(props: { task: () => AgentTask | undefined }) {
+  const task = () => props.task();
+  const narrow = () => windowSize().width < 560;
+  const pct = () => {
+    const usage = task()?.usage;
+    if (!usage || !usage.size) return 0;
+    return Math.max(0, Math.min(100, Math.round((usage.used / usage.size) * 100)));
+  };
+  const usageColor = () => (pct() >= 95 ? T.danger : pct() >= 80 ? T.warning : T.accent);
+  return (
+    <View
+      style={{
+        height: 36,
         flexShrink: 0,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
-        paddingHorizontal: 10,
+        paddingHorizontal: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: T.border,
         backgroundColor: T.island,
       }}
     >
-      <View
-        style={{
-          width: 7,
-          height: 7,
-          borderRadius: 4,
-          backgroundColor: task() ? agentStatusColor(task()!) : T.faint,
-          flexShrink: 0,
-        }}
-      />
-      <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
-        {task() ? agentGroupLabel(task()!) : "Agent"}
-      </Text>
-      <If when={task()}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
-        <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
-        <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
-          {agentProviderName(task()!.provider)}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1, minWidth: 0 }}>
+        <View
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: task() ? agentStatusColor(task()!) : T.faint,
+            flexShrink: 0,
+          }}
+        />
+        <Text
+          style={{
+            flexShrink: 0,
+            color: T.fgStrong,
+            fontSize: M.small,
+            fontWeight: "600",
+            fontFamily: T.ui,
+            numberOfLines: 1,
+          }}
+        >
+          {task() ? agentGroupLabel(task()!) : "Agent"}
         </Text>
-        <If when={!!agentModel(task()!)}>
-          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
-          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
-            {agentModel(task()!) ?? ""}
-          </Text>
+        <If when={!!task()}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1, minWidth: 0 }}>
+            <HeaderChip label={() => agentProviderName(task()!.provider)} />
+            <If when={!!agentModel(task()!)}>
+              <HeaderChip label={() => agentModel(task()!) ?? ""} />
+            </If>
+            <If when={!!task()!.branch && !narrow()}>
+              <HeaderChip icon="branch" label={() => task()!.branch ?? ""} />
+            </If>
+          </View>
         </If>
-        <If when={!!task()!.branch}>
-          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.ui }}>·</Text>
-          <Text style={{ color: T.faint, fontSize: M.small, fontFamily: T.mono, numberOfLines: 1 }}>
-            {task()!.branch ?? ""}
-          </Text>
-        </If>
-        </View>
-      </If>
-      <View style={{ flex: 1 }} />
+      </View>
+      <View style={{ flex: 1, minWidth: 4 }} />
       <If when={!!task()?.usage}>
-        <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
-          {`${formatTokens(task()!.usage!.used)} / ${formatTokens(task()!.usage!.size)} tokens${
-            task()!.usage!.cost ? ` · ${costLabel(task()!.usage!.cost!)}` : ""
-          }`}
-        </Text>
+        <View
+          accessibilityLabel={`Context: ${formatTokens(task()!.usage!.used)} of ${formatTokens(task()!.usage!.size)} tokens`}
+          style={{
+            flexShrink: 0,
+            height: 22,
+            paddingHorizontal: 7,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            borderRadius: 6,
+            borderWidth: 1,
+            borderColor: T.border,
+            backgroundColor: T.elev,
+          }}
+        >
+          <If when={!narrow()}>
+            <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: T.border, overflow: "hidden" }}>
+              <View style={{ width: `${pct()}%`, height: 4, borderRadius: 2, backgroundColor: usageColor() }} />
+            </View>
+          </If>
+          <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono }}>
+            {`${formatTokens(task()!.usage!.used)}/${formatTokens(task()!.usage!.size)}`}
+          </Text>
+          <If when={!!task()!.usage!.cost}>
+            <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+              {costLabel(task()!.usage!.cost!)}
+            </Text>
+          </If>
+        </View>
       </If>
     </View>
   );
@@ -1065,20 +1272,20 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
           style={{
             height: 24,
             paddingHorizontal: 8,
-            borderRadius: M.controlRadius,
+            borderRadius: 6,
             borderWidth: 1,
             borderColor: T.border,
-            backgroundColor: T.elev,
+            backgroundColor: T.island,
             flexDirection: "row",
             alignItems: "center",
-            gap: 4,
+            gap: 5,
             cursor: "pointer",
           }}
           hoverStyle={{ backgroundColor: T.hover }}
           focusVisibleStyle={focusRing}
           accessibilityLabel={`${option().name}: ${shown()}`}
         >
-          <Icon name={configIcon(option())} size={12} opacity={0.75} />
+          <Icon name={configIcon(option())} size={12} opacity={0.7} />
           <Text style={{ maxWidth: 150, color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{shown()}</Text>
         </Button>
       }
@@ -1186,7 +1393,9 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
     <View
       style={{
         flexShrink: 0,
-        padding: 10,
+        alignItems: "center",
+        paddingHorizontal: 14,
+        paddingVertical: 10,
         gap: 8,
         borderTopWidth: 1,
         borderTopColor: T.border,
@@ -1405,9 +1614,9 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
       <View
         style={{
           borderWidth: 1,
-          borderColor: T.borderStrong,
-          borderRadius: M.islandRadius,
-          backgroundColor: T.island,
+          borderColor: T.border,
+          borderRadius: 12,
+          backgroundColor: T.elev,
           overflow: "hidden",
         }}
       >
@@ -1421,27 +1630,28 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           placeholder={busy() ? "Queue a follow-up… · @ context · / skills" : "Message the agent · @ context · / skills"}
           autoComplete="off"
           style={{
-            minHeight: 64,
+            minHeight: 68,
             maxHeight: 220,
-            padding: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
             borderWidth: 0,
             backgroundColor: "transparent",
             color: T.fg,
             fontSize: M.ui,
-            lineHeight: 19,
+            lineHeight: 20,
             fontFamily: T.ui,
             placeholderColor: T.faint,
           }}
         />
         <View
           style={{
-            minHeight: 36,
-            paddingHorizontal: 7,
-            paddingVertical: 5,
+            minHeight: 40,
+            paddingHorizontal: 8,
+            paddingVertical: 6,
             flexDirection: "row",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: 4,
+            gap: 6,
             borderTopWidth: 1,
             borderTopColor: T.border,
           }}
@@ -1457,11 +1667,12 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 label="Stop the agent"
                 size={14}
                 style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: M.controlRadius,
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
                   borderWidth: 1,
                   borderColor: T.borderStrong,
+                  backgroundColor: T.island,
                   cursor: "pointer",
                 }}
                 onPress={() => void stopAgentTask(id())}
@@ -1473,7 +1684,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 label="Steer the running turn"
                 size={15}
                 disabled={!canSend()}
-                style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+                style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: T.accent, cursor: "pointer" }}
                 unfiltered
                 onPress={() => send(true)}
               />
@@ -1482,7 +1693,15 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 label="Queue follow-up"
                 size={15}
                 disabled={!canSend()}
-                style={{ width: 28, height: 28, borderRadius: M.controlRadius, borderWidth: 1, borderColor: T.borderStrong, cursor: "pointer" }}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: T.borderStrong,
+                  backgroundColor: T.island,
+                  cursor: "pointer",
+                }}
                 onPress={() => send(false)}
               />
             </If>
@@ -1492,7 +1711,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
                 label="Send the message"
                 size={15}
                 disabled={!canSend()}
-                style={{ width: 28, height: 28, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
+                style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: T.accent, cursor: "pointer" }}
                 unfiltered
                 onPress={() => send(false)}
               />
@@ -1536,7 +1755,7 @@ export function AgentConversation(props: { task: () => string }) {
           initialScrollAtEnd
           alignment="bottom"
           maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
-          contentStyle={{ padding: 16, gap: 12 }}
+          contentStyle={{ paddingHorizontal: 16, paddingVertical: 16, gap: 14, alignItems: "center" }}
           style={{ flex: 1, minHeight: 0 }}
           ref={(ref) => {
             list = ref;
@@ -1547,9 +1766,23 @@ export function AgentConversation(props: { task: () => string }) {
           }}
           footer={
             <If when={working()}>
-              <View style={{ paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
-                <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.ui }}>Working…</Text>
+              <View style={{ width: "100%", maxWidth: 940, paddingTop: 2, paddingBottom: 4, flexDirection: "row" }}>
+                <View
+                  style={{
+                    height: 26,
+                    paddingHorizontal: 10,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    borderRadius: 13,
+                    borderWidth: 1,
+                    borderColor: T.border,
+                    backgroundColor: T.elev,
+                  }}
+                >
+                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent }} />
+                  <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>Working…</Text>
+                </View>
               </View>
             </If>
           }
@@ -1567,11 +1800,12 @@ export function AgentConversation(props: { task: () => string }) {
             <Button
               onPress={() => list?.scrollToEnd({ animated: true })}
               style={{
-                height: 26,
+                height: 28,
                 paddingHorizontal: 10,
                 flexDirection: "row",
                 alignItems: "center",
-                borderRadius: 13,
+                gap: 5,
+                borderRadius: 14,
                 borderWidth: 1,
                 borderColor: T.borderStrong,
                 backgroundColor: T.popup,
@@ -1582,7 +1816,8 @@ export function AgentConversation(props: { task: () => string }) {
               focusVisibleStyle={focusRing}
               accessibilityLabel="Jump to the latest message"
             >
-              <Text style={{ color: T.fg, fontSize: M.tiny, fontWeight: "500", fontFamily: T.ui }}>
+              <Icon name="chevron-down" size={11} opacity={0.7} />
+              <Text style={{ color: T.fg, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
                 Jump to latest
               </Text>
             </Button>
@@ -1602,24 +1837,53 @@ function ConversationEmpty(props: {
   onRetry: () => void;
 }) {
   return (
-    <View style={{ paddingVertical: 8, gap: 8 }}>
+    <View
+      style={{
+        width: "100%",
+        maxWidth: 460,
+        paddingVertical: 40,
+        paddingHorizontal: 16,
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <View
+        style={{
+          width: 46,
+          height: 46,
+          borderRadius: 23,
+          backgroundColor: T.elev,
+          borderWidth: 1,
+          borderColor: T.border,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name="tw-agents" size={20} opacity={0.65} />
+      </View>
       <If when={!props.task()}>
-        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
+        <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, textAlign: "center" }}>
+          Session unavailable
+        </Text>
+        <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui, textAlign: "center" }}>
           This session is not in the project's list any more.
         </Text>
       </If>
       <If when={!!props.task() && props.state() === "failed"}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ color: T.danger, fontSize: M.small, fontFamily: T.ui }}>
-            Cannot load this conversation.
-          </Text>
-          <Choice label="Retry" onPress={props.onRetry} />
-        </View>
+        <Text style={{ color: T.danger, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, textAlign: "center" }}>
+          Cannot load this conversation
+        </Text>
+        <Choice label="Retry" onPress={props.onRetry} />
       </If>
       <If when={!!props.task() && props.state() !== "failed"}>
-        <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>
-          {props.state() === "ready" ? "No messages yet — say what you want done." : "Loading conversation…"}
+        <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, textAlign: "center" }}>
+          {props.state() === "ready" ? "No messages yet" : "Loading conversation…"}
         </Text>
+        <If when={props.state() === "ready"}>
+          <Text style={{ color: T.muted, fontSize: M.small, lineHeight: 18, fontFamily: T.ui, textAlign: "center" }}>
+            Say what you want done in the box below.
+          </Text>
+        </If>
       </If>
     </View>
   );

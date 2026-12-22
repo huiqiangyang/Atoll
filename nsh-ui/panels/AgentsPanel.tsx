@@ -5,7 +5,7 @@ import { Scroll, Text, View, signal } from "nsh";
 import { Dialog, Input, Menu, MenuSeparator } from "nsh/base";
 import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
-import { Icon, TooltipHint } from "../ui";
+import { Icon, IconButton, TooltipHint } from "../ui";
 import { M, T, disabled, focusRing } from "../theme";
 import type { AgentTask } from "../types";
 import {
@@ -14,6 +14,7 @@ import {
   agentGroupLabel,
   agentLoaded,
   agentModel,
+  agentProviderName,
   agentStatusColor,
   agentTasks,
   filterAgentTimeGroups,
@@ -47,7 +48,7 @@ const rowStyle = {
 } as const;
 
 const menuItemStyle = {
-  height: 26,
+  height: 30,
   flexDirection: "row",
   alignItems: "center",
   gap: 6,
@@ -85,19 +86,19 @@ function SessionMenu(props: { task: () => AgentTask; onOpen: () => void }) {
         <Button
           onPress={() => undefined}
           style={{
-            width: 20,
-            height: 20,
-            marginRight: 2,
-            borderRadius: M.controlRadius,
+            width: 24,
+            height: 24,
+            marginRight: 4,
+            borderRadius: 6,
             alignItems: "center",
             justifyContent: "center",
             cursor: "pointer",
           }}
-          hoverStyle={{ backgroundColor: T.stripeHover }}
+          hoverStyle={{ backgroundColor: T.hover }}
           focusVisibleStyle={focusRing}
           accessibilityLabel={`Options for ${task().title}`}
         >
-          <Icon name="more" size={12} />
+          <Icon name="more" size={13} opacity={0.75} />
         </Button>
       }
     >
@@ -162,9 +163,13 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
   const task = () => props.task();
   const selected = () => activeAgentTask() === task().id;
   const unread = () => !!agentUnread()[task().id];
-  // The group already says what most rows need; only a state that differs from
-  // it (an interrupted session among the ready ones) is spelled out.
   const detail = () => (isAgentInterrupted(task()) ? "Interrupted" : task().status === "limited" ? "Usage limit" : "");
+  const detailColor = () => (isAgentInterrupted(task()) ? T.warning : T.danger);
+  const meta = () => {
+    const model = agentModel(task());
+    const provider = agentProviderName(task().provider);
+    return model ? `${provider} · ${model}` : provider;
+  };
   const tooltip = () => {
     const parts = [task().title];
     const model = agentModel(task());
@@ -175,10 +180,10 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
   return (
     <View
       style={{
-        height: M.row,
+        minHeight: 46,
         flexDirection: "row",
         alignItems: "center",
-        borderRadius: M.rowRadius,
+        borderRadius: 7,
         backgroundColor: selected() ? T.selected : "transparent",
       }}
     >
@@ -187,13 +192,14 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
         style={{
           flex: 1,
           minWidth: 0,
-          height: M.row,
+          minHeight: 46,
           flexDirection: "row",
           alignItems: "center",
-          gap: 6,
-          paddingLeft: 6,
+          gap: 8,
+          paddingLeft: 8,
           paddingRight: 2,
-          borderRadius: M.rowRadius,
+          paddingVertical: 5,
+          borderRadius: 7,
           cursor: "pointer",
         }}
         hoverStyle={{ backgroundColor: selected() ? T.selectedStrong : T.hover }}
@@ -201,38 +207,62 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
         accessibilityLabel={`${task().title}, ${agentGroupLabel(task())}`}
         accessibilityHint="Opens the conversation in the editor"
       >
-        <View style={{ width: 10, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: agentStatusColor(task()) }} />
+        <View style={{ width: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: agentStatusColor(task()) }} />
         </View>
-        <Text
-          style={{
-            flex: 1,
-            minWidth: 0,
-            color: unread() || selected() ? T.fgStrong : T.fg,
-            fontSize: M.ui,
-            fontWeight: unread() ? "600" : "400",
-            fontFamily: T.ui,
-            numberOfLines: 1,
-          }}
-          tooltip={<TooltipHint text={tooltip()} />}
-        >
-          {task().title}
-        </Text>
-        <If when={!!detail()}>
-          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{detail()}</Text>
-        </If>
-        <Text
-          style={{
-            minWidth: 26,
-            color: T.faint,
-            fontSize: M.tiny,
-            fontFamily: T.ui,
-            numberOfLines: 1,
-            textAlign: "right",
-          }}
-        >
-          {agentAge(task().updatedMs ?? task().createdMs)}
-        </Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                color: unread() || selected() ? T.fgStrong : T.fg,
+                fontSize: M.ui,
+                fontWeight: unread() || selected() ? "600" : "400",
+                fontFamily: T.ui,
+                numberOfLines: 1,
+              }}
+              tooltip={<TooltipHint text={tooltip()} />}
+            >
+              {task().title}
+            </Text>
+            <If when={unread() && !selected()}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent, flexShrink: 0 }} />
+            </If>
+            <Text style={{ flexShrink: 0, color: T.faint, fontSize: 10, fontFamily: T.ui, numberOfLines: 1 }}>
+              {agentAge(task().updatedMs ?? task().createdMs)}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Text
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                color: T.faint,
+                fontSize: 10,
+                fontFamily: T.ui,
+                numberOfLines: 1,
+              }}
+            >
+              {meta()}
+            </Text>
+            <If when={!!detail()}>
+              <View
+                style={{
+                  height: 15,
+                  paddingHorizontal: 5,
+                  borderRadius: 4,
+                  backgroundColor: T.elev,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Text style={{ color: detailColor(), fontSize: 9, fontWeight: "700", fontFamily: T.ui }}>{detail()}</Text>
+              </View>
+            </If>
+          </View>
+        </View>
       </Button>
       <SessionMenu task={task} onOpen={props.onOpen} />
     </View>
@@ -245,14 +275,13 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
     <Button
       onPress={() => toggleAgentGroup(props.group())}
       style={{
-        height: 22,
+        height: 28,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        marginTop: 4,
-        paddingLeft: 6,
-        paddingRight: 6,
-        borderRadius: M.rowRadius,
+        marginTop: 6,
+        paddingHorizontal: 8,
+        borderRadius: 6,
         cursor: "pointer",
       }}
       hoverStyle={{ backgroundColor: T.hover }}
@@ -260,22 +289,33 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
       accessibilityLabel={`${props.label()}, ${props.count()} session${props.count() === 1 ? "" : "s"}`}
       accessibilityHint={collapsed() ? "Shows the group" : "Hides the group"}
     >
-      <View style={{ width: 10, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={10} />
-      </View>
+      <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={10} opacity={0.6} />
       <Text
         style={{
           flex: 1,
           minWidth: 0,
           color: T.subtle,
-          fontSize: M.tiny,
+          fontSize: 10,
           fontWeight: "700",
           fontFamily: T.ui,
           numberOfLines: 1,
         }}
       >
-        {`${props.label().toUpperCase()} (${props.count()})`}
+        {props.label().toUpperCase()}
       </Text>
+      <View
+        style={{
+          minWidth: 18,
+          height: 16,
+          paddingHorizontal: 5,
+          borderRadius: 8,
+          backgroundColor: T.elev,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: T.faint, fontSize: 10, fontFamily: T.mono }}>{props.count()}</Text>
+      </View>
     </Button>
   );
 }
@@ -286,66 +326,124 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
       <If when={anySessions()}>
-        <View style={{ paddingHorizontal: 6, paddingBottom: 4 }}>
-          <Input
-            value={query()}
-            onChange={({ value }) => query.set(value)}
-            accessibilityLabel="Search sessions"
-            placeholder="Search sessions"
-            autoComplete="off"
+        <View style={{ paddingHorizontal: 8, paddingTop: 0, paddingBottom: 6 }}>
+          <View
             style={{
-              height: 24,
+              height: 30,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
               paddingHorizontal: 8,
-              borderRadius: M.controlRadius,
+              borderRadius: 6,
               borderWidth: 1,
-              borderColor: T.borderStrong,
-              backgroundColor: T.island,
-              color: T.fg,
-              fontSize: M.small,
-              fontFamily: T.ui,
-              placeholderColor: T.faint,
+              borderColor: T.border,
+              backgroundColor: T.elev,
             }}
-            focusStyle={{ borderColor: T.accent }}
-          />
+          >
+            <Icon name="tw-find" size={13} opacity={0.6} />
+            <Input
+              value={query()}
+              onChange={({ value }) => query.set(value)}
+              accessibilityLabel="Search sessions"
+              placeholder="Search sessions"
+              autoComplete="off"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: 26,
+                paddingHorizontal: 0,
+                borderWidth: 0,
+                backgroundColor: "transparent",
+                color: T.fg,
+                fontSize: M.small,
+                fontFamily: T.ui,
+                placeholderColor: T.faint,
+              }}
+              focusStyle={{ borderColor: "transparent" }}
+            />
+            <If when={!!query()}>
+              <IconButton
+                icon="close"
+                label="Clear search"
+                size={11}
+                style={{ width: 20, height: 20 }}
+                onPress={() => query.set("")}
+              />
+            </If>
+          </View>
         </View>
       </If>
       <Scroll
         style={{ flex: 1, minHeight: 0 }}
-        contentStyle={{ paddingHorizontal: 6, paddingBottom: 8, paddingTop: anySessions() ? 0 : 6 }}
+        contentStyle={{ paddingHorizontal: 6, paddingBottom: 10, paddingTop: anySessions() ? 0 : 8 }}
       >
         <If when={!!agentError()}>
-          <Text style={{ padding: 8, color: T.danger, fontSize: M.small, lineHeight: 18, fontFamily: T.ui }}>
-            {agentError()}
-          </Text>
+          <View
+            style={{
+              margin: 6,
+              padding: 10,
+              gap: 3,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: T.dangerBorder,
+              backgroundColor: T.dangerSurface,
+            }}
+          >
+            <Text style={{ color: T.danger, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+              Cannot load sessions
+            </Text>
+            <Text style={{ color: T.muted, fontSize: M.tiny, lineHeight: 16, fontFamily: T.ui }}>{agentError()}</Text>
+          </View>
         </If>
         <If when={!agentError()}>
           <If when={!agentLoaded()}>
-            <Text style={{ padding: 8, color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Loading sessions…</Text>
+            <Text style={{ padding: 10, color: T.muted, fontSize: M.small, fontFamily: T.ui }}>Loading sessions…</Text>
           </If>
           <If when={agentLoaded() && groups().length === 0}>
-            <View style={{ paddingTop: 24, paddingHorizontal: 8, alignItems: "center", gap: 10 }}>
+            <View style={{ paddingTop: 36, paddingHorizontal: 12, alignItems: "center", gap: 10 }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: T.elev,
+                  borderWidth: 1,
+                  borderColor: T.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name={query().trim() ? "tw-find" : "tw-agents"} size={20} opacity={0.65} />
+              </View>
               <If when={query().trim()}>
-                <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>No matching sessions</Text>
+                <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+                  No matching sessions
+                </Text>
+                <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, textAlign: "center" }}>
+                  Try a different title or agent.
+                </Text>
               </If>
               <If when={!query().trim()}>
-                <Icon name="tw-agents" size={28} opacity={0.55} />
+                <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+                  No agent sessions yet
+                </Text>
                 <Text
                   style={{
                     color: T.muted,
-                    fontSize: M.small,
-                    lineHeight: 18,
+                    fontSize: M.tiny,
+                    lineHeight: 17,
                     fontFamily: T.ui,
                     textAlign: "center",
                   }}
                 >
-                  No agent sessions yet. Ask an agent to make a change, and its session shows up here.
+                  Start a task with a coding agent and its session appears here.
                 </Text>
                 <Button
                   onPress={() => (props.onNewTask ? props.onNewTask() : openAgentHomeTab())}
                   style={{
-                    height: 26,
+                    height: 28,
                     paddingHorizontal: 12,
-                    borderRadius: M.controlRadius,
+                    borderRadius: 6,
                     backgroundColor: T.accent,
                     cursor: "pointer",
                   }}

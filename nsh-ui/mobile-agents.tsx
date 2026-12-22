@@ -50,12 +50,12 @@ function SessionCard(props: { task: () => AgentTask; onOpen: () => void }) {
   return (
     <View
       style={{
-        minHeight: 60,
-        marginHorizontal: 8,
-        marginBottom: 4,
+        minHeight: 64,
+        marginHorizontal: 10,
+        marginBottom: 6,
         flexDirection: "row",
         alignItems: "center",
-        borderRadius: 10,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: selected() ? T.selectedStrong : T.border,
         backgroundColor: selected() ? T.selected : T.elev,
@@ -67,8 +67,9 @@ function SessionCard(props: { task: () => AgentTask; onOpen: () => void }) {
         style={{
           flex: 1,
           minWidth: 0,
-          minHeight: 60,
-          padding: 8,
+          minHeight: 64,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
           flexDirection: "row",
           alignItems: "center",
           gap: 10,
@@ -78,7 +79,7 @@ function SessionCard(props: { task: () => AgentTask; onOpen: () => void }) {
         focusVisibleStyle={focusRing}
         accessibilityLabel={`${task().title}, ${agentGroupLabel(task())}`}
       >
-        <View style={{ width: 10, flexShrink: 0, alignItems: "center" }}>
+        <View style={{ width: 16, flexShrink: 0, alignItems: "center", justifyContent: "center" }}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: agentStatusColor(task()) }} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -89,30 +90,39 @@ function SessionCard(props: { task: () => AgentTask; onOpen: () => void }) {
                 minWidth: 0,
                 color: unread() || selected() ? T.fgStrong : T.fg,
                 fontSize: MOBILE.row,
-                fontWeight: unread() ? "600" : "500",
+                fontWeight: unread() || selected() ? "600" : "500",
                 fontFamily: T.ui,
                 numberOfLines: 1,
               }}
             >
               {task().title}
             </Text>
-            <If when={unread()}>
+            <If when={unread() && !selected()}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: T.accent }} />
             </If>
-            <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>{agentAge(task().updatedMs ?? task().createdMs)}</Text>
+            <Text style={{ flexShrink: 0, color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>
+              {agentAge(task().updatedMs ?? task().createdMs)}
+            </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <Text style={{ color: T.muted, fontSize: MOBILE.meta, fontFamily: T.ui, numberOfLines: 1 }}>
+            <Text style={{ flexShrink: 1, minWidth: 0, color: T.muted, fontSize: MOBILE.meta, fontFamily: T.ui, numberOfLines: 1 }}>
               {agentProviderName(task().provider)}
             </Text>
             <If when={!!agentModel(task())}>
-              <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>·</Text>
-              <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui, numberOfLines: 1 }}>{agentModel(task())}</Text>
+              <Text style={{ flexShrink: 0, color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>·</Text>
+              <Text style={{ flexShrink: 1, minWidth: 0, color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui, numberOfLines: 1 }}>
+                {agentModel(task())}
+              </Text>
             </If>
-            <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>·</Text>
+            <Text style={{ flexShrink: 0, color: T.faint, fontSize: MOBILE.meta, fontFamily: T.ui }}>·</Text>
             <Text
               style={{
-                color: task().status === "needsInput" || task().status === "failed" ? T.warning : T.faint,
+                color:
+                  task().status === "needsInput"
+                    ? T.warning
+                    : task().status === "failed" || task().status === "limited"
+                      ? T.danger
+                      : T.faint,
                 fontSize: MOBILE.meta,
                 fontFamily: T.ui,
               }}
@@ -193,7 +203,19 @@ function MobileGroupHeader(props: { group: () => { key: string; label: string; t
       <Text style={{ flex: 1, color: T.subtle, fontSize: MOBILE.section, fontWeight: "700", fontFamily: T.ui }}>
         {props.group().label.toUpperCase()}
       </Text>
-      <Text style={{ color: T.faint, fontSize: MOBILE.micro, fontFamily: T.mono }}>{props.group().tasks.length}</Text>
+      <View
+        style={{
+          minWidth: 20,
+          height: 18,
+          paddingHorizontal: 6,
+          borderRadius: 9,
+          backgroundColor: T.elev,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: T.faint, fontSize: MOBILE.micro, fontFamily: T.mono }}>{props.group().tasks.length}</Text>
+      </View>
     </Button>
   );
 }
