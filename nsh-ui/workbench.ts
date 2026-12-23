@@ -371,6 +371,14 @@ effect(() => {
 
 const SESSION_KEY = "atoll.nsh.session.v1";
 
+/** Per-project session storage: the key names the project the snapshot belongs
+ *  to, so opening another project no longer overwrites this one's tab pool. */
+function sessionKey(root: string): string {
+  let hash = 5381;
+  for (let index = 0; index < root.length; index++) hash = ((hash << 5) + hash + root.charCodeAt(index)) | 0;
+  return `${SESSION_KEY}.${(hash >>> 0).toString(36)}`;
+}
+
 type SessionEntry =
   | { type: "file"; path: string }
   | { type: "agent"; task: string; name: string }
@@ -433,7 +441,7 @@ function scheduleSessionSave(): void {
       activeIndex: activeIndex(),
       groups: { primary: sessionGroupFrom("primary"), secondary: sessionGroupFrom("secondary") },
     };
-    void Storage.setItem(SESSION_KEY, JSON.stringify(data)).catch(() => undefined);
+    void Storage.setItem(sessionKey(current.root), JSON.stringify(data)).catch(() => undefined);
   }, 250);
 }
 
@@ -469,7 +477,7 @@ function validSessionEntry(value: unknown): SessionEntry | null {
 
 async function loadSession(root: string): Promise<SessionData | null> {
   try {
-    const raw = await Storage.getItem(SESSION_KEY);
+    const raw = await Storage.getItem(sessionKey(root));
     if (!raw) return null;
     const data = JSON.parse(raw) as SessionData;
     if (!data || data.root !== root || !Array.isArray(data.entries) || data.entries.length === 0) return null;
