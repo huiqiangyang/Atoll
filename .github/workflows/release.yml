@@ -39,7 +39,8 @@ jobs:
   desktop:
     name: Package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The Windows package can take over an hour with NSH 0.11.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
