@@ -1739,7 +1739,7 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
           overflow: "hidden",
         }}
       >
-        <Input
+        <Input autoCorrect={false}
           multiline
           submitBehavior="submit"
           value={draft()}
@@ -2269,7 +2269,7 @@ export function AgentHome(props: { hideHeader?: boolean; mobile?: boolean } = {}
             <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
               FIRST MESSAGE
             </Text>
-            <Input
+            <Input autoCorrect={false}
               multiline
               value={agentHomeText()}
               onChange={({ value }) => agentHomeText.set(value)}

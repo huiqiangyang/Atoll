@@ -130,7 +130,7 @@ export function PluginPromptDialog() {
                     </Text>
                   </If>
                 }>
-                  <Input
+                  <Input autoCorrect={false}
                     value={text()}
                     onChange={({ value }) => text.set(value)}
                     onSubmit={() => answer([text()])}

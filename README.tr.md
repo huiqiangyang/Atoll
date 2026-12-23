@@ -91,7 +91,7 @@ portunda başlatabilir; yalnızca istemci paketi veya web sürümü yapılandır
 Gereksinimler:
 
 - Rust 1.100+ (sabit sürüm `rust-toolchain.toml` içinde)
-- İstemci için [nsh](https://nsh.dev) CLI 0.10+ (`export PATH="$PATH:$HOME/.nsh/bin"`)
+- İstemci için [nsh](https://nsh.dev) CLI 0.11+ (`export PATH="$PATH:$HOME/.nsh/bin"`)
 - Bun yalnızca mock arka uç için; pnpm yalnızca bir eklentinin `web-src/` klasörünü yeniden
   derlemek için
 

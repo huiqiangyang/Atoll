@@ -59,7 +59,7 @@ atoll-server --web  ──►  ide-host (Rust)
 # 1. Backend (once; Rust 1.100+)
 cargo build -p ide-host --bin atoll-server
 
-# 2. nsh build (nsh CLI 0.10+ on PATH)
+# 2. nsh build (nsh CLI 0.11+ on PATH)
 bash nsh-ui/build.sh
 
 # 3. Serve the frontend and the RPC from the same origin
@@ -214,8 +214,8 @@ python3 scripts/fetch-updates.py --platform android   # Android + OTA package + 
 It resolves the GitHub release, downloads `Atoll-<version>-update-feed.tar.gz`
 (the signed `latest.json` + `latest.json.sig` written by `nsh update-manifest`
 without `--base-url`, so every URL in the manifest is relative to the manifest and
-resolves on the server), reads the manifest and downloads every file it names into
-`updates/`. Files are verified against the manifest's size/SHA-256 — or GitHub's
+resolves on the server; patches named by `package.deltas` are included too), reads
+the manifest and downloads every file it names into `updates/`. Files are verified against the manifest's size/SHA-256 — or GitHub's
 release asset digest/size where the manifest has none, such as the
 `platforms.android` link — staged under a temporary name, and renamed into place.
 `latest.json.sig` and `latest.json` are written last, so a client never reads a
@@ -231,6 +231,9 @@ The files in `updates/`:
   `https://github.com/.../releases/download/<tag>/...`)
 - `Atoll-<version>.nshpkg` — signed OTA package of the workbench code (used on
   every platform; applies from the next start, iOS/Android included)
+- `Atoll-<version>.from-<build>-<id>.nshpatch` — patch from an earlier OTA
+  package (`nsh update-manifest --previous-package`), so apps already running
+  one download only what changed and rebuild the new package locally
 - `Atoll-<version>-android.apk` — the Android app build the manifest's
   `platforms.android` link opens in the browser when a new app build is needed
 - `Atoll-<version>-linux-x86_64.tar.gz`,

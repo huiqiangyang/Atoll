@@ -379,7 +379,7 @@ export function FileOperationDialogs() {
           <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
             In {relativePath(parentPath(dialog()?.path ?? "")) || "project"}
           </Text>
-          <Input
+          <Input autoCorrect={false}
             value={renameDraft()}
             onChange={({ value }) => renameDraft.set(value)}
             onSubmit={() => void submitRename()}

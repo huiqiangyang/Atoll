@@ -89,7 +89,7 @@ export function ReplaceDialog() {
     >
       <View style={{ padding: 18, gap: 10 }}>
         <Text style={{ color: T.fgStrong, fontSize: fs(15), fontWeight: "600", fontFamily: T.ui }}>Replace in Files</Text>
-        <Input
+        <Input autoCorrect={false}
           value={replaceSearch()}
           onChange={({ value }) => replaceSearch.set(value)}
           placeholder="Find"
@@ -99,7 +99,7 @@ export function ReplaceDialog() {
           focusStyle={{ borderColor: T.accent }}
           accessibilityLabel="Find text"
         />
-        <Input
+        <Input autoCorrect={false}
           value={replaceWith()}
           onChange={({ value }) => replaceWith.set(value)}
           placeholder="Replace with"
@@ -109,7 +109,7 @@ export function ReplaceDialog() {
           accessibilityLabel="Replacement text"
         />
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Input
+          <Input autoCorrect={false}
             value={replaceInclude()}
             onChange={({ value }) => replaceInclude.set(value)}
             placeholder="File mask, e.g. *.ts, src/**"
@@ -118,7 +118,7 @@ export function ReplaceDialog() {
             focusStyle={{ borderColor: T.accent }}
             accessibilityLabel="Include files"
           />
-          <Input
+          <Input autoCorrect={false}
             value={replaceExclude()}
             onChange={({ value }) => replaceExclude.set(value)}
             placeholder="Exclude"

@@ -139,7 +139,7 @@ function PluginSettingField(props: { pluginId: string; field: PluginSetting }) {
         </Text>
         <If when={field().type === "boolean"} else={
           <If when={field().type === "string" && !!field().options?.length} else={
-            <Input
+            <Input autoCorrect={false}
               value={draft()}
               onChange={({ value: next }) => draft.set(next)}
               onSubmit={() => {
@@ -222,7 +222,7 @@ function PluginSecretField(props: { pluginId: string; secret: PluginSecretDecl; 
             {isSet() ? " · set" : " · not set"}
           </Text>
         </Text>
-        <Input
+        <Input autoCorrect={false}
           value={draft()}
           onChange={({ value }) => draft.set(value)}
           onSubmit={() => {

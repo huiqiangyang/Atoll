@@ -341,7 +341,7 @@ export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTa
             }}
           >
             <Icon name="tw-find" size={13} opacity={0.6} />
-            <Input
+            <Input autoCorrect={false}
               value={query()}
               onChange={({ value }) => query.set(value)}
               accessibilityLabel="Search sessions"
@@ -523,7 +523,7 @@ function RenameDialog() {
         <Text style={{ color: T.fgStrong, fontSize: M.ui, fontWeight: "600", fontFamily: T.ui }}>
           Rename Agent Task
         </Text>
-        <Input
+        <Input autoCorrect={false}
           value={renameDraft()}
           onChange={({ value }) => renameDraft.set(value)}
           onSubmit={apply}

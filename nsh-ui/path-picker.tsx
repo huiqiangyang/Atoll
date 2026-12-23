@@ -560,7 +560,7 @@ export function PathPickerDialog() {
         <If when={mode() === "file" && save()}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>File name</Text>
-            <Input
+            <Input autoCorrect={false}
               value={filename()}
               onChange={({ value }) => filename.set(value)}
               onSubmit={() => confirm()}

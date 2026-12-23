@@ -146,7 +146,7 @@ function BranchPopup(props: {
         }}
       >
         <Icon name="tw-find" size={13} opacity={0.65} />
-        <Input
+        <Input autoCorrect={false}
           value={query()}
           onChange={({ value }) => query.set(value)}
           accessibilityLabel="Search branches and actions"

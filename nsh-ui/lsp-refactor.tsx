@@ -606,7 +606,7 @@ export function RenameDialog() {
         <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
           {state() ? relativePath(state()!.path) : ""}
         </Text>
-        <Input
+        <Input autoCorrect={false}
           value={state()?.draft ?? ""}
           onChange={({ value }) => {
             const current = renameState();

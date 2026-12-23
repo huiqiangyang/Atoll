@@ -211,6 +211,8 @@ def manifest_files(manifest: dict[str, Any], platforms: list[str] | None) -> lis
     package = manifest.get("package")
     if package:
         add_raw(package.get("url"), package.get("sha256"), package.get("size"))
+        for delta in package.get("deltas") or []:
+            add_raw(delta.get("url"), delta.get("sha256"), delta.get("size"))
 
     for notes in (manifest.get("localizedNotes") or {}).values():
         add_raw(notes.get("url"), notes.get("sha256"), notes.get("size"))

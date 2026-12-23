@@ -158,6 +158,35 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
+      - name: Fetch previous OTA packages
+        # Passed to `nsh update-manifest --previous-package` so apps running a
+        # recent package download a patch instead of the whole `.nshpkg`.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="$RUNNER_TEMP/previous"
+          mkdir -p "$previous"
+          mapfile -t tags < <(
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 20 \
+              --json tagName,isDraft,isPrerelease \
+              --jq '.[] | select((.isDraft or .isPrerelease) | not) | .tagName' |
+              grep -vxF "$GITHUB_REF_NAME" || true
+          )
+          fetched=0
+          for tag in "${tags[@]}"; do
+            [ -n "$tag" ] || continue
+            before=$(find "$previous" -maxdepth 1 -name '*.nshpkg' | wc -l)
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+              --pattern '*.nshpkg' --dir "$previous" || true
+            after=$(find "$previous" -maxdepth 1 -name '*.nshpkg' | wc -l)
+            if [ "$after" -gt "$before" ]; then
+              fetched=$((fetched + 1))
+            fi
+            [ "$fetched" -ge 3 ] && break
+          done
+          echo "Previous OTA packages:"
+          ls -l "$previous"
       - name: Build and sign OTA package
         # .nshpkg: the TSX-only update apps run from their next start.
         # Signed with the release key (NSH_RELEASE_KEY secret) under the
@@ -179,11 +208,17 @@ jobs:
         run: |
           export PATH="$PATH:$HOME/.nsh/bin"
           printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
-          nsh update-manifest artifacts/atoll-linux/Atoll-*.tar.gz artifacts/atoll-macos/Atoll-*.zip artifacts/atoll-windows/Atoll-*.zip --package artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg \
+          previous=()
+          while IFS= read -r -d '' pkg; do
+            previous+=(--previous-package "$pkg")
+          done < <(find "$RUNNER_TEMP/previous" -maxdepth 1 -name '*.nshpkg' -print0 | sort -z)
+          nsh update-manifest artifacts/atoll-linux/Atoll-*.tar.gz artifacts/atoll-macos/Atoll-*.zip artifacts/atoll-windows/Atoll-*.zip \
+            --package "artifacts/Atoll-${GITHUB_REF_NAME#v}.nshpkg" \
             --key "$RUNNER_TEMP/update.secret" \
             --entry nsh-ui \
             --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
-            --out artifacts
+            --out artifacts \
+            "${previous[@]}"
           rm -f "$RUNNER_TEMP/update.secret"
       - name: Write self-hosted update feed
         # The feed atoll-server serves from its `updates/` directory
@@ -198,13 +233,23 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           printf '%s' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
           mkdir -p artifacts/selfhost
+          previous=()
+          while IFS= read -r -d '' pkg; do
+            previous+=(--previous-package "$pkg")
+          done < <(find "$RUNNER_TEMP/previous" -maxdepth 1 -name '*.nshpkg' -print0 | sort -z)
           nsh update-manifest artifacts/atoll-linux/Atoll-*.tar.gz artifacts/atoll-macos/Atoll-*.zip artifacts/atoll-windows/Atoll-*.zip \
             --link "android=Atoll-${VERSION}-android.apk" \
             --package "artifacts/Atoll-${VERSION}.nshpkg" \
             --key "$RUNNER_TEMP/update.secret" \
             --entry nsh-ui \
-            --out artifacts/selfhost
-          tar -C artifacts/selfhost -czf "$PWD/artifacts/Atoll-${VERSION}-update-feed.tar.gz" latest.json latest.json.sig
+            --out artifacts/selfhost \
+            "${previous[@]}"
+          shopt -s nullglob
+          patches=(artifacts/selfhost/*.nshpatch)
+          if [ "${#patches[@]}" -gt 0 ]; then
+            cp "${patches[@]}" artifacts/
+          fi
+          tar -C artifacts/selfhost -czf "$PWD/artifacts/Atoll-${VERSION}-update-feed.tar.gz" latest.json latest.json.sig "${patches[@]#artifacts/selfhost/}"
           rm -rf artifacts/selfhost "$RUNNER_TEMP/update.secret"
       - name: Checksums
         run: |

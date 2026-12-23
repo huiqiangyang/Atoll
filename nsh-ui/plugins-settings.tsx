@@ -741,7 +741,7 @@ export function PluginsSettings() {
               {activeThemeName() ? ` · theme ${activeThemeName()}` : ""}
             </Text>
           </View>
-          <Input
+          <Input autoCorrect={false}
             value={queryText()}
             onChange={({ value }) => pluginQuery.set(value)}
             placeholder="Search plugins"

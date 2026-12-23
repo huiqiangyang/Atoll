@@ -225,7 +225,7 @@ export function MobileAgents(props: { onOpen: (task: AgentTask) => void; onNewTa
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
       <View style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
-        <Input
+        <Input autoCorrect={false}
           value={query()}
           onChange={({ value }) => query.set(value)}
           placeholder="Search sessions"
@@ -283,7 +283,7 @@ export function MobileAgentDialogs() {
       >
         <View style={{ padding: 16, gap: 9 }}>
           <Text style={{ color: T.fgStrong, fontSize: MOBILE.title, fontWeight: "600", fontFamily: T.ui }}>Rename Agent Task</Text>
-          <Input
+          <Input autoCorrect={false}
             value={renameDraft()}
             onChange={({ value }) => renameDraft.set(value)}
             onSubmit={() => {

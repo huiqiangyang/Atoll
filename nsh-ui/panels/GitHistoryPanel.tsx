@@ -170,7 +170,7 @@ function LogActionDialog() {
           {`At ${action()?.commit.shortId ?? ""} · ${action()?.commit.summary ?? ""}`}
         </Text>
         <If when={needsDraft()}>
-          <Input
+          <Input autoCorrect={false}
             value={logDraft()}
             onChange={({ value }) => logDraft.set(value)}
             onSubmit={() => void submit()}
@@ -301,7 +301,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
         <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
           {historySummary()}
         </Text>
-        <Input
+        <Input autoCorrect={false}
           value={historyText()}
           onChange={({ value }) => setHistoryText(value)}
           onSubmit={() => void loadHistory()}
@@ -311,7 +311,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
           focusStyle={{ borderColor: T.accent }}
           accessibilityLabel="Filter history by text"
         />
-        <Input
+        <Input autoCorrect={false}
           value={historyAuthor()}
           onChange={({ value }) => setHistoryAuthor(value)}
           onSubmit={() => void loadHistory()}
@@ -461,7 +461,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
             )}
           </Each>
         </Menu>
-        <Input
+        <Input autoCorrect={false}
           value={historyPath() ? relativePath(historyPath()!) : ""}
           onChange={({ value }) => setHistoryPathInput(value)}
           placeholder="Path"

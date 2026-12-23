@@ -189,7 +189,7 @@ export function CommitOptionsDialog() {
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>
             Optional `Name &lt;mail@example.com&gt;`; empty uses Git's configured author.
           </Text>
-          <Input
+          <Input autoCorrect={false}
             value={author()}
             onChange={({ value }) => author.set(value)}
             accessibilityLabel="Commit author"
@@ -344,7 +344,7 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
         accessibilityLabel="Resize commit message"
         accessibilityHint="Drag up or down to resize the commit message"
       />
-      <Input
+      <Input autoCorrect={false}
         value={commitMessage()}
         onChange={({ value }) => commitMessage.set(value)}
         multiline

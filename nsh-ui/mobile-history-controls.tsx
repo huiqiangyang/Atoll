@@ -95,9 +95,9 @@ export function MobileHistoryControls() {
               <Text style={{ color: T.muted, fontSize: MOBILE.meta, fontFamily: T.ui }}>Clear</Text>
             </Button>
           </View>
-          <Input value={historyText()} onChange={({ value }) => setHistoryText(value)} placeholder="Message or hash" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by text" />
-          <Input value={historyAuthor()} onChange={({ value }) => setHistoryAuthor(value)} placeholder="Author" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by author" />
-          <Input value={historyPath() ? relativePath(historyPath()!) : ""} onChange={({ value }) => setHistoryPathInput(value)} placeholder="Path" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by path" />
+          <Input autoCorrect={false} value={historyText()} onChange={({ value }) => setHistoryText(value)} placeholder="Message or hash" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by text" />
+          <Input autoCorrect={false} value={historyAuthor()} onChange={({ value }) => setHistoryAuthor(value)} placeholder="Author" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by author" />
+          <Input autoCorrect={false} value={historyPath() ? relativePath(historyPath()!) : ""} onChange={({ value }) => setHistoryPathInput(value)} placeholder="Path" autoComplete="off" style={{ ...filterInput() }} focusStyle={{ borderColor: T.accent }} accessibilityLabel="Filter history by path" />
           <Text style={{ color: T.subtle, fontSize: MOBILE.section, fontWeight: "700", fontFamily: T.ui }}>BRANCH</Text>
           <Menu
             offset={4}

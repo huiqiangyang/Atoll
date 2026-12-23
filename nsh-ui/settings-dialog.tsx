@@ -160,7 +160,7 @@ function NumberBox(props: {
 }
 function TextBox(props: { value: string; label: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
-    <Input
+    <Input autoCorrect={false}
       value={props.value}
       onChange={({ value }) => props.onChange(value)}
       disabled={props.disabled}
@@ -724,7 +724,7 @@ function ServerPage() {
       <SectionTitle>Server</SectionTitle>
       <Row label="Address" description="local uses the bundled or loopback server. Enter host:8090, http://host:8090 or ws://host:8090/api/ws for a remote server.">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Input
+          <Input autoCorrect={false}
             value={draft()}
             onChange={({ value }) => draft.set(value)}
             onSubmit={() => void save()}

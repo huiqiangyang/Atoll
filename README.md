@@ -91,7 +91,7 @@ loopback port; a client-only package or the web build connects to a configured
 Requirements:
 
 - Rust 1.100+ (the pinned toolchain is in `rust-toolchain.toml`)
-- [nsh](https://nsh.dev) CLI 0.10+ for the client (`export PATH="$PATH:$HOME/.nsh/bin"`)
+- [nsh](https://nsh.dev) CLI 0.11+ for the client (`export PATH="$PATH:$HOME/.nsh/bin"`)
 - Bun only for the mock backend; pnpm only when rebuilding a plugin's `web-src/`
 
 ```sh
@@ -180,6 +180,8 @@ What ends up in the server's `updates/` folder:
   the manifest, the OTA package and the archives are served from the same server
   origin
 - `Atoll-<version>.nshpkg` — OTA update of the workbench code (all platforms)
+- `Atoll-<version>.from-<build>-<id>.nshpatch` — patch from a recent OTA package,
+  so an app already running that build downloads only the diff
 - `Atoll-<version>-android.apk` — Android app build (opened in the browser when a
   new app build is needed)
 - `Atoll-<version>-linux-x86_64.tar.gz`, `Atoll-<version>-macos-aarch64.zip`,

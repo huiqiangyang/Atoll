@@ -81,7 +81,7 @@ atoll-server --web  ──►  ide-host（Rust，crates/）
 依赖：
 
 - Rust 1.100+（版本固定在 `rust-toolchain.toml`）
-- 构建客户端需要 [nsh](https://nsh.dev) CLI 0.10+（`export PATH="$PATH:$HOME/.nsh/bin"`）
+- 构建客户端需要 [nsh](https://nsh.dev) CLI 0.11+（`export PATH="$PATH:$HOME/.nsh/bin"`）
 - 仅在运行 mock 后端时需要 Bun；仅重建插件 `web-src/` 时需要 pnpm
 
 ```sh
@@ -164,6 +164,8 @@ Python 3。需要更高 API 配额或私有仓库时设 `GITHUB_TOKEN` / `GH_TOK
 - `latest.json`、`latest.json.sig` —— 使用**相对 URL** 的签名 manifest，使 manifest、
   OTA 包和归档共用同一服务器源
 - `Atoll-<version>.nshpkg` —— 工作台代码的 OTA 更新（所有平台）
+- `Atoll-<version>.from-<build>-<id>.nshpatch` —— 从近期 OTA 包生成的补丁，
+  已运行该构建的客户端只下载差异部分
 - `Atoll-<version>-android.apk` —— Android 应用包（需要新应用构建时在浏览器打开下载）
 - `Atoll-<version>-linux-x86_64.tar.gz`、`Atoll-<version>-macos-aarch64.zip`、
   `Atoll-<version>-windows-x86_64.zip` —— 桌面应用包

@@ -251,7 +251,7 @@ export function BranchDialogs() {
           <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>
             Create from the current HEAD and check it out.
           </Text>
-          <Input
+          <Input autoCorrect={false}
             value={branchDraft()}
             onChange={({ value }) => branchDraft.set(value)}
             onSubmit={() => void submitNew()}
@@ -329,7 +329,7 @@ export function BranchDialogs() {
           <Text style={{ color: T.muted, fontSize: M.small, lineHeight: fs(18), fontFamily: T.ui }}>
             Merge another local branch into the current branch.
           </Text>
-          <Input
+          <Input autoCorrect={false}
             value={branchDraft()}
             onChange={({ value }) => branchDraft.set(value)}
             onSubmit={() => void submitMerge()}
@@ -571,7 +571,7 @@ export function BranchActionDialog() {
           {description()}
         </Text>
         <If when={action()?.kind === "rename"}>
-          <Input
+          <Input autoCorrect={false}
             value={branchActionDraft()}
             onChange={({ value }) => branchActionDraft.set(value)}
             onSubmit={() => void submit()}

@@ -263,7 +263,7 @@ function FormField(props: { field: PluginViewField }) {
         <If when={field().value.kind === "label" || field().value.kind === "readonlyText"} else={
           <If when={field().value.kind === "checkbox"} else={
             <If when={field().value.kind === "choice"} else={
-              <Input
+              <Input autoCorrect={false}
                 value={
                   field().value.kind === "text" || field().value.kind === "multiline"
                     ? (field().value.value as string)
@@ -400,7 +400,7 @@ function TableBody(props: { body: Extract<PluginViewBody, { kind: "table" }> }) 
                             <Text style={{ color: T.fg, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{cell()}</Text>
                           </Button>
                         }>
-                          <Input
+                          <Input autoCorrect={false}
                             value={cellDraft()}
                             onChange={({ value }) => cellDraft.set(value)}
                             onSubmit={() => {

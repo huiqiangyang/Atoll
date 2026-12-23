@@ -245,7 +245,7 @@ export function LanguageServersSettings() {
             {missing() > 0 ? ` · ${missing()} missing` : ""}
           </Text>
         </View>
-        <Input
+        <Input autoCorrect={false}
           value={query()}
           onChange={({ value }) => query.set(value)}
           placeholder="Search servers or languages"

@@ -66,7 +66,7 @@ function ServerSection() {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Input
+          <Input autoCorrect={false}
             value={draft()}
             onChange={({ value }) => draft.set(value)}
             onSubmit={() => void save()}

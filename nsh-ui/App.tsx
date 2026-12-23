@@ -540,7 +540,7 @@ export function OpenProjectDialog() {
           </View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <Input
+          <Input autoCorrect={false}
             value={pathInput()}
             onChange={({ value }) => pathInput.set(value)}
             onSubmit={() => void open()}
@@ -1164,7 +1164,7 @@ export function NewEntryDialog() {
             </Scroll>
           </View>
         </If>
-        <Input
+        <Input autoCorrect={false}
           value={newEntryName()}
           onChange={({ value }) => {
             newEntryName.set(value);
