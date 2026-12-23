@@ -237,12 +237,20 @@ function applyEntryEvent(event: Extract<AgentEvent, { type: "entry" }>): void {
   const previous = entries[event.index];
   const entry = event.entry;
   if (entry.type === "agent" || entry.type === "thought") {
-    const before =
+    const previousText =
       previous && (previous.type === "agent" || previous.type === "thought") && previous.type === entry.type
         ? previous.text
-        : "";
-    const added = entry.text.startsWith(before) ? entry.text.slice(before.length) : entry.text;
-    if (added) recordTokenOutput(event.task, added);
+        : null;
+    if (previousText === null) {
+      // The entry is new here: all of its text is new output.
+      if (entry.text) recordTokenOutput(event.task, entry.text);
+    } else {
+      // The entry already existed. Only text beyond what was shown counts; a
+      // replacement that is not an extension was counted chunk by chunk before,
+      // so counting the whole text again would double it.
+      const added = entry.text.startsWith(previousText) ? entry.text.slice(previousText.length) : "";
+      if (added) recordTokenOutput(event.task, added);
+    }
   }
   const next = entries.slice();
   next[event.index] = entry;
