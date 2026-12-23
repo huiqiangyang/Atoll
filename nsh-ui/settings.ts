@@ -23,6 +23,16 @@ export type WorkbenchPrefs = {
   editorShowBlame: boolean;
   editorInsertSpaces: boolean;
   editorFontFallback: string;
+  /** Agents › Chat font: the conversation's prose family, size and fallback. */
+  chatUseUiFont: boolean;
+  chatFontFamily: string;
+  chatFontFallback: string;
+  chatFontSize: number;
+  /** Agents › Code font: code inside the conversation. */
+  codeUseDefaultFont: boolean;
+  chatCodeFontFamily: string;
+  chatCodeFontFallback: string;
+  chatCodeFontSize: number;
   terminalUseEditorFont: boolean;
   terminalFontFamily: string;
   terminalFontSize: number;
@@ -46,6 +56,14 @@ export const DEFAULT_PREFS: WorkbenchPrefs = {
   editorShowBlame: false,
   editorInsertSpaces: true,
   editorFontFallback: DEFAULT_FONT_SETTINGS.codeFontFallback,
+  chatUseUiFont: DEFAULT_FONT_SETTINGS.chatUseUiFont,
+  chatFontFamily: DEFAULT_FONT_SETTINGS.chatFontFamily,
+  chatFontFallback: DEFAULT_FONT_SETTINGS.chatFontFallback,
+  chatFontSize: DEFAULT_FONT_SETTINGS.chatFontSize,
+  codeUseDefaultFont: DEFAULT_FONT_SETTINGS.codeUseDefaultFont,
+  chatCodeFontFamily: DEFAULT_FONT_SETTINGS.chatCodeFontFamily,
+  chatCodeFontFallback: DEFAULT_FONT_SETTINGS.chatCodeFontFallback,
+  chatCodeFontSize: DEFAULT_FONT_SETTINGS.chatCodeFontSize,
   terminalUseEditorFont: DEFAULT_FONT_SETTINGS.terminalUseEditorFont,
   terminalFontFamily: DEFAULT_FONT_SETTINGS.terminalFontFamily,
   terminalFontSize: 12,
@@ -55,7 +73,7 @@ export const DEFAULT_PREFS: WorkbenchPrefs = {
 };
 
 export type SettingsScope = "global" | "project";
-export type SettingsCategory = "appearance" | "editor" | "languages" | "plugins" | "terminal" | "keymap" | "server" | "about";
+export type SettingsCategory = "appearance" | "editor" | "agents" | "languages" | "plugins" | "terminal" | "keymap" | "server" | "about";
 
 export const prefs = signal<WorkbenchPrefs>({ ...DEFAULT_PREFS });
 export const settingsOpen = signal(false);
@@ -174,6 +192,14 @@ export function extractPrefs(settings: BackendSettings | null | undefined): Work
     editorShowBlame: editor.showBlame ?? DEFAULT_PREFS.editorShowBlame,
     editorInsertSpaces: editor.insertSpaces ?? DEFAULT_PREFS.editorInsertSpaces,
     editorFontFallback: fonts.codeFontFallback,
+    chatUseUiFont: fonts.chatUseUiFont,
+    chatFontFamily: fonts.chatFontFamily,
+    chatFontFallback: fonts.chatFontFallback,
+    chatFontSize: fonts.chatFontSize,
+    codeUseDefaultFont: fonts.codeUseDefaultFont,
+    chatCodeFontFamily: fonts.chatCodeFontFamily,
+    chatCodeFontFallback: fonts.chatCodeFontFallback,
+    chatCodeFontSize: fonts.chatCodeFontSize,
     terminalUseEditorFont: fonts.terminalUseEditorFont,
     terminalFontFamily: fonts.terminalFontFamily,
     terminalFontSize,
@@ -379,6 +405,14 @@ function changesFromDraft(): { key: string; value: string }[] {
   add("editor.showBlame", next.editorShowBlame, old.editorShowBlame);
   add("editor.insertSpaces", next.editorInsertSpaces, old.editorInsertSpaces);
   add("editor.fallbackFont", next.editorFontFallback, old.editorFontFallback);
+  add("agents.chatUseUiFont", next.chatUseUiFont, old.chatUseUiFont);
+  add("agents.chatFontFamily", next.chatFontFamily, old.chatFontFamily);
+  add("agents.chatFontFallback", next.chatFontFallback, old.chatFontFallback);
+  add("agents.chatFontSize", next.chatFontSize, old.chatFontSize);
+  add("agents.codeUseDefaultFont", next.codeUseDefaultFont, old.codeUseDefaultFont);
+  add("agents.codeFontFamily", next.chatCodeFontFamily, old.chatCodeFontFamily);
+  add("agents.codeFontFallback", next.chatCodeFontFallback, old.chatCodeFontFallback);
+  add("agents.codeFontSize", next.chatCodeFontSize, old.chatCodeFontSize);
   add("appearance.useCustomFont", next.useCustomFont, old.useCustomFont);
   add("appearance.uiFontFamily", next.uiFontFamily, old.uiFontFamily);
   add("appearance.uiFontFallback", next.uiFontFallback, old.uiFontFallback);

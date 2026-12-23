@@ -42,6 +42,7 @@ type CategoryDef = { id: SettingsCategory; label: string; icon: string };
 const CATEGORIES: CategoryDef[] = [
   { id: "appearance", label: "Appearance", icon: "appearance" },
   { id: "editor", label: "Editor", icon: "editor" },
+  { id: "agents", label: "Agents", icon: "tw-agents" },
   { id: "languages", label: "Languages", icon: "file-text" },
   { id: "plugins", label: "Plugins", icon: "plugin" },
   { id: "terminal", label: "Terminal", icon: "tw-terminal" },
@@ -183,6 +184,7 @@ function TextBox(props: { value: string; label: string; onChange: (value: string
     />
   );
 }
+
 /** The monospaced families the editor and the terminal pickers offer. */
 const FONT_FAMILIES = [
   "JetBrains Mono",
@@ -523,6 +525,84 @@ function EditorPage() {
     </View>
   );
 }
+function AgentsPage() {
+  const draft = () => settingsDraft();
+  return (
+    <View>
+      <SectionTitle>Agents</SectionTitle>
+      <Row label="Chat follows interface font" description="Draw the conversation in the Appearance interface font.">
+        <Toggle
+          value={() => draft().chatUseUiFont}
+          label="Chat follows interface font"
+          onChange={(value) => updateDraft({ chatUseUiFont: value })}
+        />
+      </Row>
+      <If when={!draft().chatUseUiFont}>
+        <Row label="Chat font family" description="The conversation's text family.">
+          <FontPicker
+            value={draft().chatFontFamily}
+            label="Chat font family"
+            families={UI_FONT_FAMILIES}
+            onChange={(value) => updateDraft({ chatFontFamily: value })}
+          />
+        </Row>
+        <Row label="Chat fallback font" description="A family tried when the chat font lacks a character.">
+          <FontPicker
+            value={draft().chatFontFallback}
+            label="Chat fallback font"
+            emptyLabel="None"
+            families={UI_FONT_FAMILIES}
+            onChange={(value) => updateDraft({ chatFontFallback: value })}
+          />
+        </Row>
+        <Row label="Chat font size" description="Conversation text size.">
+          <NumberBox
+            value={draft().chatFontSize}
+            min={9}
+            max={24}
+            suffix=" px"
+            label="chat font size"
+            onChange={(value) => updateDraft({ chatFontSize: value })}
+          />
+        </Row>
+      </If>
+      <Row label="Chat code follows code font" description="Code in the conversation uses the Editor code font.">
+        <Toggle
+          value={() => draft().codeUseDefaultFont}
+          label="Chat code follows code font"
+          onChange={(value) => updateDraft({ codeUseDefaultFont: value })}
+        />
+      </Row>
+      <If when={!draft().codeUseDefaultFont}>
+        <Row label="Chat code font family" description="The conversation's code family.">
+          <FontPicker
+            value={draft().chatCodeFontFamily}
+            label="Chat code font family"
+            onChange={(value) => updateDraft({ chatCodeFontFamily: value })}
+          />
+        </Row>
+        <Row label="Chat code fallback font" description="A family tried when the code font lacks a character.">
+          <FontPicker
+            value={draft().chatCodeFontFallback}
+            label="Chat code fallback font"
+            emptyLabel="None"
+            onChange={(value) => updateDraft({ chatCodeFontFallback: value })}
+          />
+        </Row>
+        <Row label="Chat code font size" description="Conversation code text size.">
+          <NumberBox
+            value={draft().chatCodeFontSize}
+            min={9}
+            max={24}
+            suffix=" px"
+            label="chat code font size"
+            onChange={(value) => updateDraft({ chatCodeFontSize: value })}
+          />
+        </Row>
+      </If>
+    </View>
+  );
+}
 function TerminalPage() {
   const draft = () => settingsDraft();
   return (
@@ -795,6 +875,9 @@ function SettingsBody() {
             </If>
             <If when={category() === "editor"}>
               <EditorPage />
+            </If>
+            <If when={category() === "agents"}>
+              <AgentsPage />
             </If>
             <If when={category() === "languages"}>
               <LanguageServersSettings />
