@@ -64,7 +64,7 @@ export const DEFAULT_FONT_SETTINGS: FontSettings = {
   chatCodeFontFamily: MONO_FONT,
   chatCodeFontFallback: "",
   chatCodeFontSize: UI_FONT_SIZE,
-  terminalUseEditorFont: false,
+  terminalUseEditorFont: true,
   terminalFontFamily: MONO_FONT,
   terminalFontFallback: "",
 };
@@ -91,7 +91,7 @@ function cssFamily(name: string): string {
 
 /** One font-family stack: the family, its fallback, then the generic tail. */
 function stack(family: string, fallback: string, generic: string): string {
-  const names = [cssFamily(family), cssFamily(fallback)].filter((name) => name !== "");
+  const names = [...new Set([cssFamily(family), cssFamily(fallback)])].filter((name) => name !== "");
   return [...names, generic].join(", ");
 }
 
