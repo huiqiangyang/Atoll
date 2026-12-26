@@ -11,14 +11,6 @@ use specta::Type;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// The execution target recorded with an MCP agent run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum McpAgentRunTarget {
-    Host,
-    Container { id: String },
-}
-
 /// What a built-in MCP tool asks the project window for. `AgentRun` runs `command` (a shell
 /// line) in the Run tool window's agent tab `name`, on pipes, answered once the process
 /// started or failed to. `RunConfiguration` starts a run configuration (a serialized
@@ -50,7 +42,6 @@ pub enum McpUiRequest {
         command: String,
         cwd: crate::IpcPath,
         env: BTreeMap<String, String>,
-        target: McpAgentRunTarget,
     },
     RunConfiguration {
         #[specta(type = specta_typescript::Unknown)]
@@ -104,28 +95,8 @@ pub enum IdeEvent {
     McpRequestClosed {
         id: u32,
     },
-    /// Project window membership or selection changed.
-    WindowGroupsChanged,
-    /// A project was loaded or unloaded for the MCP server without a window of its own.
-    McpBackgroundProjectsChanged,
     /// Agent automations, run history, or session schedules changed on the host.
     AutomationsChanged,
-    /// A window entered or left full screen, itself or as a member of a full-screen window group.
-    WindowFullscreenChanged,
-    /// This remote window's connection ended or another window took over the session.
-    RemoteConnectionLost {
-        host: String,
-        #[serde(default)]
-        taken_over: bool,
-        /// Plain-language explanation when a dev container exited from the OOM killer (`OOMKilled` / exit 137).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[specta(optional)]
-        oom_message: Option<String>,
-        /// Local configuration file (`devcontainer.json` or Compose file) that sets the container's limit.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[specta(optional)]
-        oom_config_path: Option<String>,
-    },
     ProjectTrustChanged {
         root: crate::IpcPath,
         trusted: bool,
@@ -304,12 +275,6 @@ pub enum IdeEvent {
     /// global value, the project's for a project value) re-read their effective settings.
     SettingsChanged {
         key: String,
-    },
-    UpdateStatusChanged {
-        status: crate::updates::UpdateStatus,
-    },
-    UpdateAvailable {
-        update: crate::updates::UpdateInfo,
     },
     /// The project's source / test / resource / excluded roots changed (build files
     /// changed or folders were marked); the UI re-reads them with `project_roots`.

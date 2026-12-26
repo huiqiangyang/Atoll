@@ -351,17 +351,10 @@ pub fn event_sink<P: PeerHandle>(peer: Arc<P>, window: Option<String>) -> ide_co
 }
 
 /// Whether a desktop shows an `event` notification of its server in the window. A server reports
-/// on its project; what this machine owns itself (app updates, window groups, its own connection
-/// to the server) never comes from it, and MCP UI requests are accepted only when this machine
-/// trusts the remote project (their answers route back to the server, never locally).
+/// on its project; MCP UI requests are accepted only when this machine trusts the remote
+/// project (their answers route back to the server, never locally).
 pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
     match event {
-        IdeEvent::WindowGroupsChanged
-        | IdeEvent::McpBackgroundProjectsChanged
-        | IdeEvent::WindowFullscreenChanged
-        | IdeEvent::RemoteConnectionLost { .. }
-        | IdeEvent::UpdateStatusChanged { .. }
-        | IdeEvent::UpdateAvailable { .. } => false,
         IdeEvent::McpRequest { .. } | IdeEvent::McpRequestClosed { .. } => trusted,
         IdeEvent::DbSourcesChanged
         | IdeEvent::AutomationsChanged
@@ -508,38 +501,12 @@ mod tests {
             detail: None,
             background: false,
         };
-        let update = ide_core::updates::UpdateInfo {
-            version: "9.9.9".into(),
-            current_version: "0.1.0".into(),
-            notes: None,
-            date: None,
-        };
-        for event in [
-            IdeEvent::McpRequest { id: 1, request: confirm.clone() },
-            IdeEvent::McpRequestClosed { id: 1 },
-            IdeEvent::UpdateAvailable { update: update.clone() },
-            IdeEvent::UpdateStatusChanged {
-                status: ide_core::updates::UpdateStatus { last_checked: None, checking: true },
-            },
-            IdeEvent::WindowGroupsChanged,
-            IdeEvent::WindowFullscreenChanged,
-        ] {
+        for event in [IdeEvent::McpRequest { id: 1, request: confirm.clone() }, IdeEvent::McpRequestClosed { id: 1 }] {
             assert!(!client_accepts(&event, false), "{event:?}");
         }
-        // Even for a trusted remote project, desktop-owned events stay blocked while remote MCP prompts pass.
+        // Remote MCP prompts pass only for a trusted remote project.
         assert!(client_accepts(&IdeEvent::McpRequest { id: 1, request: confirm }, true));
         assert!(client_accepts(&IdeEvent::McpRequestClosed { id: 1 }, true));
-        for event in [
-            IdeEvent::UpdateAvailable { update },
-            IdeEvent::UpdateStatusChanged {
-                status: ide_core::updates::UpdateStatus { last_checked: None, checking: true },
-            },
-            IdeEvent::WindowGroupsChanged,
-            IdeEvent::WindowFullscreenChanged,
-            IdeEvent::McpBackgroundProjectsChanged,
-        ] {
-            assert!(!client_accepts(&event, true), "{event:?}");
-        }
     }
 
     #[test]

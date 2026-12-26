@@ -22,7 +22,7 @@ pub(super) struct PathFilter {
 }
 
 impl PathFilter {
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn new(kind: &str, globs: Vec<String>) -> Result<Self, HostError> {
         Self::with_debounce(kind, globs, None)
     }

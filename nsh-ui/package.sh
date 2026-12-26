@@ -209,10 +209,27 @@ mkdir -p "$WEB_DEST"
 cp "$SERVER_BIN" "$SERVER_DEST"
 chmod +x "$SERVER_DEST"
 # The official plugin catalog is read from the server's `plugins/` folder.
+# Ship only what the host loads at run time: leave out Cargo build dirs,
+# node_modules, web sources and source maps (which are often present in a
+# developer checkout and can add tens of megabytes to the package).
 if [[ -d "$ROOT/plugins/official" ]]; then
-  mkdir -p "$(dirname "$SERVER_DEST")/plugins"
-  rm -rf "$(dirname "$SERVER_DEST")/plugins/official"
-  cp -a "$ROOT/plugins/official" "$(dirname "$SERVER_DEST")/plugins/official"
+  plugins_dest="$(dirname "$SERVER_DEST")/plugins/official"
+  mkdir -p "$(dirname "$plugins_dest")"
+  rm -rf "$plugins_dest"
+  mkdir -p "$plugins_dest"
+  (
+    cd "$ROOT/plugins/official"
+    tar -cf - \
+      --exclude='target' --exclude='*/target' \
+      --exclude='node_modules' --exclude='*/node_modules' \
+      --exclude='web-src' --exclude='*/web-src' \
+      --exclude='*.sources' --exclude='*/web.sources' \
+      --exclude='.gitignore' --exclude='*/.gitignore' \
+      --exclude='Cargo.toml' --exclude='*/Cargo.toml' \
+      --exclude='Cargo.lock' --exclude='*/Cargo.lock' \
+      --exclude='src' --exclude='*/src' \
+      .
+  ) | tar -C "$plugins_dest" -xf -
 fi
 cat > "$WEB_DEST/index.html" <<'HTML'
 <!doctype html><meta charset="utf-8"><title>Atoll Server</title>

@@ -1,7 +1,6 @@
 //! A connection target owns its pool and keeps its data source's forwarding route alive.
 //! Concurrent opens of sibling databases share a helper, but unrelated sources never wait on it.
 use super::*;
-use external_tunnel::ExternalTunnel;
 use std::sync::Weak;
 use tokio::sync::OnceCell;
 
@@ -9,29 +8,9 @@ use tokio::sync::OnceCell;
 pub(super) enum RouteUse {
     Connect,
     Test,
-    ReviewedExternalTest,
 }
 
-pub(super) enum Route {
-    Ssh(Tunnel),
-    External(ExternalTunnel),
-}
-
-impl Route {
-    fn port(&self) -> u16 {
-        match self {
-            Self::Ssh(t) => t.port(),
-            Self::External(t) => t.port(),
-        }
-    }
-
-    fn is_closed(&self) -> bool {
-        match self {
-            Self::Ssh(t) => t.is_closed(),
-            Self::External(t) => t.is_closed(),
-        }
-    }
-}
+pub(super) type Route = Tunnel;
 
 type RouteSlot = Arc<OnceCell<Route>>;
 // The file watcher may observe a source edit after a new caller already read it.
@@ -39,14 +18,13 @@ pub(super) struct CachedRoute {
     host: String,
     port: u16,
     ssh: Option<DbSsh>,
-    helper: Option<DbExternalTunnel>,
     slot: Weak<OnceCell<Route>>,
 }
 
 impl CachedRoute {
     fn matches(&self, source: &DataSource) -> bool {
         let (host, port) = tunnel_target(source);
-        self.host == host && self.port == port && self.ssh == source.ssh && self.helper == source.external_tunnel
+        self.host == host && self.port == port && self.ssh == source.ssh
     }
 }
 
@@ -65,7 +43,7 @@ impl Connection {
     }
 
     fn is_closed(&self) -> bool {
-        self.pool.is_closed() || self.route.as_ref().and_then(|s| s.get()).is_some_and(Route::is_closed)
+        self.pool.is_closed() || self.route.as_ref().and_then(|s| s.get()).is_some_and(Tunnel::is_closed)
     }
 }
 
@@ -89,21 +67,9 @@ impl DbManager {
         ssh_secret: Option<String>,
         purpose: RouteUse,
     ) -> IdeResult<(DataSource, Option<RouteSlot>)> {
-        let external = source.external_tunnel.as_ref();
         let ssh = source.ssh.as_ref().filter(|ssh| ssh.enabled && tunneled(source.driver));
-        if external.is_none() && ssh.is_none() {
+        if ssh.is_none() {
             return Ok((source.clone(), None));
-        }
-        if external.is_some() {
-            match purpose {
-                RouteUse::Connect => self.check_external_approval(source).await?,
-                RouteUse::ReviewedExternalTest => {
-                    self.external_config(source)?;
-                }
-                RouteUse::Test => {
-                    return Err(IdeError::invalid("Review the external tunnel in the local Test Connection dialog"));
-                }
-            }
         }
         let slot = if purpose == RouteUse::Connect {
             let mut routes = self.routes.lock();
@@ -117,13 +83,7 @@ impl DbManager {
                 let (host, port) = tunnel_target(source);
                 routes.insert(
                     source.id.clone(),
-                    CachedRoute {
-                        host: host.to_owned(),
-                        port,
-                        ssh: source.ssh.clone(),
-                        helper: source.external_tunnel.clone(),
-                        slot: Arc::downgrade(&slot),
-                    },
+                    CachedRoute { host: host.to_owned(), port, ssh: source.ssh.clone(), slot: Arc::downgrade(&slot) },
                 );
                 slot
             }
@@ -131,23 +91,16 @@ impl DbManager {
             Arc::new(OnceCell::new())
         };
         slot.get_or_try_init(|| async {
-            if let Some(config) = external {
-                ExternalTunnel::open(config, tunnel_target(source)).await.map(Route::External)
-            } else {
-                let ssh = ssh.expect("enabled SSH transport");
-                let session = self.ssh_session(source, ssh, ssh_secret).await?;
-                let (host, port) = tunnel_target(source);
-                Tunnel::open(session, host, port).await.map(Route::Ssh)
-            }
+            let ssh = ssh.expect("enabled SSH transport");
+            let session = self.ssh_session(source, ssh, ssh_secret).await?;
+            let (host, port) = tunnel_target(source);
+            Tunnel::open(session, host, port).await
         })
         .await?;
         Ok((routed_target(source, Some(&slot)), Some(slot)))
     }
 
     pub(super) fn connection_error(&self, error: IdeError, source: &DataSource) -> IdeError {
-        if source.external_tunnel.is_some() && error.kind == ErrorKind::Io {
-            return IdeError::new(error.kind, format!("{} through the external database tunnel", error.message));
-        }
         let via = source.ssh.as_ref().filter(|s| s.enabled && tunneled(source.driver)).map(|ssh| self.ssh_label(ssh));
         through_tunnel(error, source, via.as_deref())
     }

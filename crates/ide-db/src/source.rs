@@ -299,14 +299,6 @@ pub struct DbSsh {
     pub save_secret: bool,
 }
 
-/// A foreground program that forwards an IDE-assigned loopback port to the database.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbExternalTunnel {
-    pub executable: String,
-    pub arguments: Vec<String>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum DbDuckLakeKind {
@@ -348,8 +340,6 @@ pub struct DataSource {
     pub read_only: bool,
     /// SSH tunnel settings (`None`: never configured; kept but unused when not `enabled`).
     pub ssh: Option<DbSsh>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub external_tunnel: Option<DbExternalTunnel>,
     /// Wire-compatible product preset (`cockroachdb`, `tidb`…; empty: the driver itself).
     pub vendor: String,
     pub color: Option<DbColor>,
@@ -395,7 +385,6 @@ impl Default for DataSource {
             save_password: false,
             read_only: false,
             ssh: None,
-            external_tunnel: None,
             vendor: String::new(),
             color: None,
             comment: String::new(),
@@ -561,12 +550,7 @@ impl DataSource {
         {
             return Err(IdeError::invalid("Existing DuckLake catalogs require a read-only DuckDB JDBC data source"));
         }
-        if !self.user.is_empty()
-            || self.save_password
-            || self.ssh.is_some()
-            || self.external_tunnel.is_some()
-            || !self.properties.is_empty()
-        {
+        if !self.user.is_empty() || self.save_password || self.ssh.is_some() || !self.properties.is_empty() {
             return Err(IdeError::invalid(
                 "DuckLake uses its catalog file or named secret without JDBC credentials, properties or tunnels",
             ));

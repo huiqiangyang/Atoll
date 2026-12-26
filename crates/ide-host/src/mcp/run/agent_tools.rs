@@ -1,7 +1,7 @@
 //! `run_command` and the tools that follow its tab up: `wait_for_run`, `read_run_output`,
 //! `get_run_status`, `send_run_input`, `stop_run` and `list_runs` (see [`super::agent`]).
 
-use super::agent::{AgentRun, Execution, INTERVENTION_ADVICE, TruncateMode, clean_output, tab_name, truncate_lines};
+use super::agent::{AgentRun, INTERVENTION_ADVICE, TruncateMode, clean_output, tab_name, truncate_lines};
 use super::output::RUN_PREVIEW_MAX_LENGTH;
 use crate::mcp::page::{OFFSET, Page};
 use crate::mcp::run::timeout;
@@ -135,7 +135,6 @@ pub(crate) struct Tab {
     pub detail: String,
     pub cwd: PathBuf,
     pub env: Vec<(String, String)>,
-    pub execution: Execution,
     /// Added to the result.
     pub extra: Map<String, Value>,
 }
@@ -153,16 +152,12 @@ pub(crate) async fn start_in_tab(call: &Call, tab: Tab, default_timeout_ms: usiz
     }
     call.confirm(&tab.subject, Some(tab.detail)).await?;
     let shown_cwd = call.display(&tab.cwd);
-    let target = tab.execution.target();
-    let run = runs
-        .prepare(call.root(), call.window(), &name, &tab.command, &shown_cwd, tab.execution)
-        .map_err(|r| busy(&r))?;
+    let run = runs.prepare(call.root(), call.window(), &name, &tab.command, &shown_cwd).map_err(|r| busy(&r))?;
     let request = ide_core::event::McpUiRequest::AgentRun {
         name: name.clone(),
         command: tab.command,
         cwd: tab.cwd.into(),
         env: tab.env.into_iter().collect(),
-        target,
     };
     if let Err(e) = call.ask(request).await {
         let error = run.start_error();
@@ -230,7 +225,6 @@ process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
                 detail,
                 cwd,
                 env: env.unwrap_or_default(),
-                execution: Execution::Host,
                 extra: Map::new(),
             };
             start_in_tab(&call, tab, RUN_TIMEOUT_MS).await

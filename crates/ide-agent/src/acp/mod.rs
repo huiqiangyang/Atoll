@@ -406,7 +406,7 @@ impl Conn {
         Self { peer, dialect }
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn generation(&self) -> u8 {
         self.dialect.generation()
     }

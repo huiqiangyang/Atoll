@@ -3,7 +3,6 @@ mod automations;
 mod background;
 mod check;
 mod debug;
-mod devcontainer;
 mod edit;
 mod editors;
 mod requests;
@@ -29,7 +28,7 @@ use ide_mcp::{ToolCallError, ToolRegistry};
 pub use reports::{
     FileProblems, FocusedEditor, Reports, mcp_report_problems, mcp_set_focused_editor, mcp_set_open_editors,
 };
-pub use run::agent::{AGENT_PARAM, AgentRun, AgentRuns, NAME_PREFIX, SHELL_PARAM, TARGET_PARAM};
+pub use run::agent::{AGENT_PARAM, AgentRun, AgentRuns, NAME_PREFIX, SHELL_PARAM};
 use serde_json::json;
 pub use service::{McpServerStatus, McpService};
 use std::path::{Path, PathBuf};
@@ -42,7 +41,7 @@ impl Registry {
     }
 }
 
-fn tools(local_desktop: bool) -> Vec<tool::Tool> {
+fn tools() -> Vec<tool::Tool> {
     let mut tools = files::tools();
     tools.extend(search::tools());
     tools.extend(editors::tools());
@@ -55,9 +54,6 @@ fn tools(local_desktop: bool) -> Vec<tool::Tool> {
     tools.extend(run::tools());
     tools.extend(vcs::tools());
     tools.extend(http::tools());
-    if local_desktop {
-        tools.extend(devcontainer::tools());
-    }
     tools.extend(automations::tools());
     tools
 }
@@ -69,7 +65,7 @@ fn allowed(tool: &ide_mcp::Tool, trusted: bool) -> bool {
 }
 
 fn tools_for(host: &Host, root: &Path, trusted: bool) -> Vec<ide_mcp::Tool> {
-    let mut all: Vec<_> = tools(host.local_desktop).into_iter().map(|t| t.metadata).collect();
+    let mut all: Vec<_> = tools().into_iter().map(|t| t.metadata).collect();
     if let Some(plugins) = host.plugin_host() {
         all.extend(plugins.mcp_tools(root).into_iter().map(|(_, _, tool)| with_project_path(tool)));
     }
@@ -150,7 +146,7 @@ impl Registry {
         {
             return Some(Found::Plugin { plugins, plugin, tool, metadata });
         }
-        tools(self.0.local_desktop).into_iter().find(|t| t.metadata.name == name).map(Found::Builtin)
+        tools().into_iter().find(|t| t.metadata.name == name).map(Found::Builtin)
     }
 
     /// Whether the tools listed for `root` include those that write and run. Opens nothing:
@@ -392,21 +388,10 @@ impl Registry {
 mod tests {
     #[test]
     fn restricted_mode_excludes_execution_tools() {
-        let mut tool = super::tools(false).remove(0).metadata;
+        let mut tool = super::tools().remove(0).metadata;
         assert!(super::allowed(&tool, false));
         tool.read_only = false;
         assert!(!super::allowed(&tool, false));
         assert!(super::allowed(&tool, true));
-    }
-
-    #[test]
-    fn dev_container_tools_that_start_run_or_stop_are_not_read_only() {
-        let tools = super::devcontainer::tools();
-        let read_only = |name: &str| tools.iter().find(|t| t.metadata.name == name).unwrap().metadata.read_only;
-        assert!(read_only("devcontainer_status") && read_only("devcontainer_logs"));
-        for name in ["devcontainer_up", "devcontainer_exec", "devcontainer_stop"] {
-            assert!(!read_only(name), "{name}");
-        }
-        assert_eq!(tools.len(), 5);
     }
 }

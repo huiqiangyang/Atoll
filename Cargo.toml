@@ -157,8 +157,11 @@ codegen-units = 1
 # Thin LTO: fat LTO's whole-program link outgrew the 16 GB release runners
 # (Linux arm64 was killed mid-link from v0.1.39 on).
 lto = "thin"
-opt-level = 3
+# The bundled server ships inside every desktop build; size matters more than
+# the last few percent of throughput for an IDE backend.
+opt-level = "s"
 # Unwind, so a panic fails one task or command instead of quitting the IDE.
 panic = "unwind"
-# Keep the symbol table: crash reports and logged backtraces name functions.
-strip = "debuginfo"
+# The server binary is 25 MiB smaller without its ELF symbol table (~4 MiB of
+# the compressed package).
+strip = "symbols"

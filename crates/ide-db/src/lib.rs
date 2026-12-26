@@ -4,13 +4,10 @@
 
 pub mod catalog;
 mod clickhouse;
-mod external_tunnel;
-pub use external_tunnel::stop_external_tunnels_on_exit;
 mod jdbc;
 mod local_settings;
 mod manual_session;
 mod route;
-mod tunnel_approval;
 pub use jdbc::{DbJdbcDriver, jdbc_driver_classes};
 pub mod conn;
 pub mod history;
@@ -33,8 +30,8 @@ pub use conn::{Held, Pool, QueryResult, ResultColumn, TruncatedCell};
 pub use history::HistoryEntry;
 pub use plan::{PlanNode, PlanProperty};
 pub use source::{
-    DataSource, DbColor, DbDriver, DbDuckLake, DbDuckLakeKind, DbExternalTunnel, DbIntrospection, DbOptions,
-    DbProperty, DbSchemaSelection, DbSnowflake, DbSnowflakeAuth, DbSourceFolder, DbSsh, DbSshAuth, DbSslMode, DbTxMode,
+    DataSource, DbColor, DbDriver, DbDuckLake, DbDuckLakeKind, DbIntrospection, DbOptions, DbProperty,
+    DbSchemaSelection, DbSnowflake, DbSnowflakeAuth, DbSourceFolder, DbSsh, DbSshAuth, DbSslMode, DbTxMode,
     DbVisibilityChange,
 };
 pub use sql::{CellValue, DbRowEdit, SortKey};
@@ -362,7 +359,6 @@ pub struct DbManager {
     root: PathBuf,
     pools: Mutex<HashMap<String, Arc<route::ConnectionSlot>>>,
     routes: route::Routes,
-    local_external_tunnels: bool,
     /// App-wide SSH connections and host-key trust.
     ssh: Arc<SshManager>,
     saved_passwords: Arc<SecretStore>,
@@ -628,7 +624,6 @@ impl DbManager {
             root,
             pools: Mutex::default(),
             routes: Mutex::default(),
-            local_external_tunnels: false,
             ssh,
             session_passwords: Mutex::default(),
             on_disk: Mutex::default(),
@@ -1012,15 +1007,7 @@ impl DbManager {
         password: Option<String>,
         ssh_secret: Option<String>,
     ) -> IdeResult<String> {
-        if source.external_tunnel.is_some() {
-            return Err(IdeError::invalid("Review the external tunnel in the local Test Connection dialog"));
-        }
         self.test_connection(source, password, ssh_secret, route::RouteUse::Test).await
-    }
-
-    pub async fn test_external_tunnel(&self, source: &DataSource, password: Option<String>) -> IdeResult<String> {
-        self.external_config(source)?;
-        self.test_connection(source, password, None, route::RouteUse::ReviewedExternalTest).await
     }
 
     async fn test_connection(
@@ -1064,9 +1051,8 @@ impl DbManager {
             _ => pool.rows(version, 1).await,
         };
         pool.close().await;
-        let strict = pool.transaction_read_only()
-            || source.external_tunnel.is_some()
-            || matches!(source.driver, DbDriver::Clickhouse | DbDriver::Snowflake);
+        let strict =
+            pool.transaction_read_only() || matches!(source.driver, DbDriver::Clickhouse | DbDriver::Snowflake);
         let rows = if strict { result? } else { result.unwrap_or_default() };
         let v = rows.into_iter().next().and_then(|r| r.into_iter().next().flatten());
         let mut message = v.unwrap_or_else(|| "Connected".into());
@@ -1102,11 +1088,7 @@ impl DbManager {
         let connection = self.connection(id).await?;
         let target = connection.target(&source);
         let password = self.password(&source).await;
-        let mut prepared = tools::prepare(job, executable, &target, password.as_deref())?;
-        if source.external_tunnel.is_some() {
-            // libpq gives PGHOSTADDR precedence over --host when choosing the TCP peer.
-            prepared.env.push(("PGHOSTADDR".into(), target.host.clone()));
-        }
+        let prepared = tools::prepare(job, executable, &target, password.as_deref())?;
         tools::run(executable, &prepared.args, &prepared.env, prepared.input.as_deref(), cancel, on_output).await
     }
 
@@ -2378,90 +2360,6 @@ mod tests {
         let data = dir.join("data");
         let ssh = Arc::new(SshManager::new(data.join("ssh-passwords.json")));
         DbManager::new(dir.join("project"), data.join("db-passwords.json"), data.join("db-history.json"), ssh)
-    }
-
-    #[tokio::test]
-    async fn external_tunnel_approval_binds_the_command_destination_and_local_scope() {
-        let tmp = tempfile::tempdir().unwrap();
-        #[cfg(windows)]
-        let name = "forward.exe";
-        #[cfg(not(windows))]
-        let name = "forward";
-        let program = tmp.path().join(name);
-        std::fs::write(&program, b"fixture version 1").unwrap();
-        let app = tmp.path().join("app");
-        let desktop = |root: &Path| manager(root).with_global_sources(app.clone()).with_local_external_tunnels(true);
-        let db = desktop(tmp.path());
-        let other = desktop(&tmp.path().join("other"));
-        let mut source = DataSource {
-            id: "pg".into(),
-            name: "Example PostgreSQL".into(),
-            driver: DbDriver::Postgres,
-            host: "db.example".into(),
-            external_tunnel: Some(DbExternalTunnel {
-                executable: program.to_str().unwrap().into(),
-                arguments: vec!["--listen={localPort}".into(), "{host}:{port}".into()],
-            }),
-            ..Default::default()
-        };
-        assert!(db.check_external_approval(&source).await.is_err());
-        db.approve_external_tunnel(&source).await.unwrap();
-        db.save_sources(vec![source.clone()]).await.unwrap();
-        db.check_external_approval(&db.source("pg").unwrap()).await.unwrap();
-        db.check_external_approval(&source).await.unwrap();
-        assert!(other.check_external_approval(&source).await.is_err());
-        for changed in [
-            DataSource { host: "other.example".into(), ..source.clone() },
-            DataSource { user: "other".into(), ..source.clone() },
-            DataSource { ssl: DbSslMode::Require, ..source.clone() },
-        ] {
-            assert!(db.check_external_approval(&changed).await.is_err());
-        }
-        let mut changed = source.clone();
-        changed.external_tunnel.as_mut().unwrap().arguments.push("--changed".into());
-        assert!(db.check_external_approval(&changed).await.is_err());
-        source.global = true;
-        assert!(db.check_external_approval(&source).await.is_err());
-        db.approve_external_tunnel(&source).await.unwrap();
-        db.save_sources(vec![source.clone()]).await.unwrap();
-        db.check_external_approval(&db.source("pg").unwrap()).await.unwrap();
-        other.check_external_approval(&source).await.unwrap();
-        std::fs::write(&program, b"fixture version 2").unwrap();
-        assert!(db.check_external_approval(&source).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn external_tunnel_rejects_incompatible_modes_and_implicit_test() {
-        let tmp = tempfile::tempdir().unwrap();
-        let source = DataSource {
-            id: "pg".into(),
-            driver: DbDriver::Postgres,
-            external_tunnel: Some(DbExternalTunnel {
-                executable: std::env::current_exe().unwrap().to_str().unwrap().into(),
-                arguments: vec!["{localPort}".into()],
-            }),
-            ..Default::default()
-        };
-        let remote = manager(tmp.path()).with_global_sources(tmp.path().join("app"));
-        assert!(remote.test_external_tunnel(&source, None).await.is_err());
-        let db = remote.with_local_external_tunnels(true);
-        assert!(db.test(&source, None, None).await.is_err());
-        for bad in [
-            DataSource { ssl: DbSslMode::VerifyFull, ..source.clone() },
-            DataSource { url_only: true, ..source.clone() },
-            DataSource { plugin_owner: Some("sample".into()), ..source.clone() },
-            DataSource { driver: DbDriver::Jdbc, ..source.clone() },
-            DataSource { driver: DbDriver::Sqlite, ..source.clone() },
-            DataSource { driver: DbDriver::Snowflake, ..source.clone() },
-            DataSource { ssh: Some(DbSsh { enabled: true, ..Default::default() }), ..source.clone() },
-        ] {
-            assert!(db.approve_external_tunnel(&bad).await.is_err());
-        }
-        // Every driver an SSH tunnel can carry can use a helper too (kubectl port-forward and the like).
-        for driver in [DbDriver::Postgres, DbDriver::Mysql, DbDriver::SqlServer, DbDriver::Clickhouse, DbDriver::Oracle]
-        {
-            assert!(db.external_config(&DataSource { driver, ..source.clone() }).is_ok(), "{driver:?}");
-        }
     }
 
     #[tokio::test]

@@ -194,15 +194,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         Ok(LogLocation { dir: c.host.local_data_dir.join("logs").into(), file: None })
     });
 
-    dispatcher.add("app_update_status", TrustClass::Always, |_| async move {
-        Ok(json!({ "lastChecked": null, "checking": false }))
-    });
-    dispatcher.add("app_update_announcement", TrustClass::Always, |_| async move { Ok(false) });
-    dispatcher.add("app_update_window_ready", TrustClass::Always, |_| async move { Ok(Value::Null) });
-    dispatcher.add("app_check_update", TrustClass::Always, |_| async move {
-        Err::<Value, _>(IdeError::unavailable("Software updates are managed externally in web server mode"))
-    });
-    dispatcher.add("app_release_notes", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_quit", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_cancel_quit", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_restart", TrustClass::Always, |_| async move { Ok(Value::Null) });

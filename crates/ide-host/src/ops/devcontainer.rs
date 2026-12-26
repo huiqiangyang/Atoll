@@ -1,11 +1,6 @@
 //! Dev container resource requirements, effective limits, live usage and OOM reporting.
 //!
-//! Shared by:
-//! - Desktop `Reopen in Container` pre-start `hostRequirements` checks and remote window
-//!   status bar / OOM disconnect reporting (`src-tauri/src/remote_dev.rs`).
-//! - Services › Docker › Dev Containers (`docker_devcontainer_status`).
-//! - Built-in MCP tools (`devcontainer_status`, `devcontainer_up`).
-//!
+//! Used by Services › Docker › Dev Containers (`docker_devcontainer_status`).
 //! Configuration files (`devcontainer.json`, Docker Compose files) are strictly read-only.
 
 use ide_core::IdeResult;
