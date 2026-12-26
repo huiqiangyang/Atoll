@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["sdk", "plugins"]
 
 [workspace.package]
-version = "0.1.66"
+version = "0.1.67"
 edition = "2024"
 rust-version = "1.96"
 license = "Apache-2.0"
