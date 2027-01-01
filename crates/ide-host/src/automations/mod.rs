@@ -9,7 +9,7 @@ pub mod peer;
 use crate::Host;
 use boot::BootServiceManager;
 use ide_agent::{
-    AgentAutomation, AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentSink, AgentStatus, AgentTask,
+    AgentAutomation, AgentEntry, AgentEvent, AgentImage, AgentManager, AgentPrompt, AgentSink, AgentStatus, AgentTask,
     AgentTaskAutomation, AutomationContinuity, AutomationPermissionMode, AutomationRun, AutomationRunOrigin,
     AutomationRunStatus, AutomationRunsPage, AutomationSnapshot, AutomationTrigger, AutomationWorkspace,
     CreateSessionScheduleInput, Isolation, NewAgentTask, SaveAutomationInput, ScheduledTurnMeta, SchedulerHostStatus,
@@ -2755,6 +2755,38 @@ impl AutomationService {
         if let Some(chat) = self.chat_agents.lock().clone() {
             chat.unsubscribe(&format!("__chat_win_{subscriber}"));
         }
+    }
+
+    pub async fn route_entry_image(
+        &self,
+        host: &Host,
+        window: &str,
+        task: String,
+        subagent: Option<String>,
+        index: usize,
+        image: usize,
+    ) -> IdeResult<AgentImage> {
+        let local = self.authorized_local_manager(host, window, &task, false)?;
+        if let Some(mgr) = &local
+            && mgr.has_live_session_or_permission(&task)
+        {
+            let m = mgr.clone();
+            return host.blocking(move || m.entry_image(&task, subagent, index, image)).await;
+        }
+        if let Some(ep) = self.authorized_peer_endpoint(host, window, &task, false)?
+            && let Ok(entries) = peer::peer_entries(&ep, task.clone(), subagent.clone()).await
+        {
+            let images = match entries.get(index) {
+                Some(AgentEntry::User { images, .. } | AgentEntry::Tool { images, .. }) => images,
+                _ => return Err(IdeError::not_found("no such image")),
+            };
+            return images.get(image).cloned().ok_or_else(|| IdeError::not_found("no such image"));
+        }
+        if let Some(mgr) = local {
+            return host.blocking(move || mgr.entry_image(&task, subagent, index, image)).await;
+        }
+        let agents = host.project(window)?.agents.clone();
+        host.blocking(move || agents.entry_image(&task, subagent, index, image)).await
     }
 
     pub async fn route_entries(

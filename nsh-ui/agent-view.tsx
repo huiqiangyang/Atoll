@@ -1,7 +1,7 @@
 // A session's conversation, shown in the editor island. The Agents tool window
 // keeps the list (what needs the user); this is where a session is read and
 // answered, with the editor's width for long replies, tool output and diffs.
-import { Clipboard, List, Scroll, Text, View, effect, signal, windowSize } from "nsh";
+import { Clipboard, Image, List, Scroll, Text, View, effect, signal, windowSize } from "nsh";
 import type { ListRef } from "nsh";
 import { Input, Menu } from "nsh/base";
 import { Button } from "./ui-button";
@@ -10,13 +10,14 @@ import { MenuItem } from "./ui-menu-item";
 import { chatCodeFontStack, chatCodeFs, chatFontStack, chatFs } from "./fonts";
 import { M, T, disabled, focusRing, fs } from "./theme";
 import { errorText, rpc } from "./rpc";
-import type { AgentConfigValue, AgentCost, AgentEntry, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
+import type { AgentConfigValue, AgentCost, AgentEntry, AgentImage, AgentQuestion, AgentTask, AgentToolDiff } from "./types";
 import {
   PI_AGENT_ID,
   addAgentAttachments,
   agentAttachments,
   agentDrafts,
   agentEntries,
+  agentEntryImageState,
   agentEntryState,
   agentGroupLabel,
   agentHomeIsolation,
@@ -38,10 +39,12 @@ import {
   isAgentBusy,
   isAgentInterrupted,
   loadAgentEntries,
+  loadAgentEntryImages,
   markAgentRead,
   respondAgentPermission,
   removeAgentAttachment,
   resumeAgentTask,
+  retryAgentEntryImages,
   sendAgentPrompt,
   setAgentConfig,
   setAgentDraft,
@@ -311,13 +314,104 @@ function DiffFileRow(props: { diff: AgentToolDiff }) {
   );
 }
 
-function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; entryKey: string }) {
+function EntryImage(props: { image: () => AgentImage }) {
+  const ratio = signal<number | null>(null);
+  return (
+    <Image
+      src={`data:${props.image().mimeType};base64,${props.image().data}`}
+      onLoad={(event) => {
+        const { width, height } = event.size;
+        if (width > 0 && height > 0) ratio.set(width / height);
+      }}
+      style={{
+        width: "100%",
+        maxHeight: 360,
+        ...(ratio() ? { aspectRatio: ratio()! } : { height: 180 }),
+        objectFit: "contain",
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: T.border,
+        backgroundColor: T.island,
+      }}
+      accessibilityLabel={props.image().name ?? "Image"}
+    />
+  );
+}
+
+/** Inline images of an entry: shown when present, fetched on demand for history entries
+ *  whose metadata arrived without their bytes. */
+function EntryImages(props: { task: string; index: () => number; images: () => AgentImage[] }) {
+  const images = () => props.images();
+  const imageState = () => agentEntryImageState()[`${props.task}:${props.index()}`];
+  effect(() => {
+    if (images().some((image) => !image.data) && !imageState()) {
+      loadAgentEntryImages(props.task, props.index());
+    }
+  });
+  return (
+    <If when={images().length > 0}>
+      <View style={{ gap: 6 }}>
+        <Each of={images()} key="index">
+          {(image) => (
+            <If
+              when={!!image().data}
+              else={
+                <View
+                  style={{
+                    minHeight: 80,
+                    paddingHorizontal: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: T.border,
+                    backgroundColor: T.island,
+                  }}
+                >
+                  <If
+                    when={imageState() === "failed"}
+                    else={
+                      <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>Loading image…</Text>
+                    }
+                  >
+                    <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
+                      Could not load image
+                    </Text>
+                    <IconButton
+                      icon="refresh"
+                      label="Retry loading image"
+                      size={13}
+                      style={{ width: 28, height: 28 }}
+                      onPress={() => retryAgentEntryImages(props.task, props.index())}
+                    />
+                  </If>
+                </View>
+              }
+            >
+              <EntryImage image={() => image()} />
+            </If>
+          )}
+        </Each>
+      </View>
+    </If>
+  );
+}
+
+function ToolRow(props: {
+  entry: () => Extract<AgentEntry, { type: "tool" }>;
+  entryKey: string;
+  task: string;
+  index: () => number;
+}) {
   const entry = () => props.entry();
   const open = () => isOpen(props.entryKey);
   const output = () => entry().output ?? "";
+  const images = () => entry().images ?? [];
   const diffs = () => entry().diffs ?? [];
   const command = () => entry().command ?? (entry().kind === "execute" ? entry().title : null);
-  const expandable = () => !!output() || !!command() || diffs().length > 0;
+  const expandable = () => !!output() || !!command() || diffs().length > 0 || images().length > 0;
   const mark = () => {
     switch (entry().status) {
       case "running":
@@ -378,6 +472,12 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
             </Text>
           </If>
         </View>
+        <If when={images().length > 0}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <Icon name="file-image" size={11} opacity={0.65} />
+            <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{images().length}</Text>
+          </View>
+        </If>
         <If when={diffs().length > 0}>
           <Text style={{ color: T.success, fontSize: fs(10), fontFamily: T.mono }}>{`+${added()}`}</Text>
           <Text style={{ color: T.danger, fontSize: fs(10), fontFamily: T.mono }}>{`\u2212${removed()}`}</Text>
@@ -404,6 +504,9 @@ function ToolRow(props: { entry: () => Extract<AgentEntry, { type: "tool" }>; en
             backgroundColor: T.island,
           }}
         >
+          <If when={images().length > 0}>
+            <EntryImages task={props.task} index={props.index} images={images} />
+          </If>
           <If when={diffs().length > 0}>
             <View style={{ gap: 2 }}>
               <Each of={diffs()} key={(diff) => diff.path}>
@@ -592,10 +695,16 @@ function conversationRows(entries: AgentEntry[], offset = 0): ConversationRow[] 
 }
 
 /** Earlier entries are not loaded into the conversation until asked for. */
+const CONVERSATION_MAX_WIDTH = 780;
+
+function conversationPadX(mobile?: boolean): number {
+  return mobile || windowSize().width < 760 ? 16 : 24;
+}
+
 function EarlierRow(props: { remaining: () => number; onLoad: () => void }) {
   return (
     <View style={{ width: "100%", alignItems: "center" }}>
-      <View style={{ width: "100%", maxWidth: 940, flexDirection: "row", justifyContent: "center", paddingVertical: 2 }}>
+      <View style={{ width: "100%", maxWidth: CONVERSATION_MAX_WIDTH, flexDirection: "row", justifyContent: "center", paddingVertical: 2 }}>
         <Button
           onPress={props.onLoad}
           style={{
@@ -646,7 +755,7 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
   };
   return (
     <View style={{ width: "100%", alignItems: "center" }}>
-      <View style={{ width: "100%", maxWidth: 940 }}>
+      <View style={{ width: "100%", maxWidth: CONVERSATION_MAX_WIDTH }}>
         <Button
           onPress={() => toggle(key())}
           style={{
@@ -716,20 +825,140 @@ function subagentStatusLabel(status: string): string {
   }
 }
 
+type TurnReplyMeta = {
+  duration: string;
+  clock: string;
+  files: number;
+  added: number;
+  removed: number;
+  tokens: string;
+};
+
+function formatElapsed(ms: number): string {
+  const safe = Math.max(0, ms);
+  if (safe < 10_000) return `${Math.max(0.1, Math.round(safe / 100) / 10).toFixed(1)}s`;
+  if (safe < 60_000) return `${Math.round(safe / 1000)}s`;
+  const totalSec = Math.round(safe / 1000);
+  if (totalSec < 3600) {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  }
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.round((totalSec % 3600) / 60);
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
+/** Real completion metrics for the final assistant reply of a finished turn. */
+function turnReplyMeta(entries: AgentEntry[], index: number, task: AgentTask | undefined): TurnReplyMeta | null {
+  const current = entries[index];
+  if (!current || current.type !== "agent" || isSessionContext(current.text)) return null;
+
+  let turnEnd = entries.length;
+  for (let i = index + 1; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry.type === "user" && !entry.steered) {
+      turnEnd = i;
+      break;
+    }
+    if (entry.type === "agent" && !isSessionContext(entry.text)) return null;
+  }
+
+  const isLatestTurn = turnEnd === entries.length;
+  if (isLatestTurn && task && isAgentBusy(task)) return null;
+
+  let turnStart = -1;
+  for (let i = index - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry.type === "user" && !entry.steered) {
+      turnStart = i;
+      break;
+    }
+  }
+
+  const startEntry = turnStart >= 0 ? entries[turnStart] : undefined;
+  const sentMs = startEntry?.type === "user" ? startEntry.sentMs ?? null : null;
+  const doneMs = startEntry?.type === "user" ? startEntry.doneMs ?? null : null;
+
+  let maxEndedMs: number | null = null;
+  const editedFiles = new Set<string>();
+  let added = 0;
+  let removed = 0;
+  for (let i = turnStart + 1; i < turnEnd; i++) {
+    const entry = entries[i];
+    if (entry.type === "tool") {
+      if (entry.endedMs != null && (maxEndedMs == null || entry.endedMs > maxEndedMs)) {
+        maxEndedMs = entry.endedMs;
+      }
+      for (const diff of entry.diffs ?? []) {
+        editedFiles.add(diff.path);
+        added += diff.added;
+        removed += diff.removed;
+      }
+    }
+  }
+
+  const elapsedMs =
+    sentMs != null && doneMs != null && doneMs >= sentMs
+      ? doneMs - sentMs
+      : sentMs != null && maxEndedMs != null && maxEndedMs > sentMs
+        ? maxEndedMs - sentMs
+        : null;
+  const duration = elapsedMs != null ? formatElapsed(elapsedMs) : "";
+  const clock = doneMs != null ? formatClock(doneMs) : "";
+  const outTokens = isLatestTurn ? task?.stats?.tokens?.output ?? 0 : 0;
+  const tokens = outTokens > 0 ? `${formatTokens(outTokens)} tok` : "";
+
+  if (!duration && !clock && editedFiles.size === 0 && !tokens) return null;
+  return {
+    duration,
+    clock,
+    files: editedFiles.size,
+    added,
+    removed,
+    tokens,
+  };
+}
+
+function ReplyCopyButton(props: { text: () => string; size?: number; compact?: boolean }) {
+  const copied = signal(false);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return (
+    <IconButton
+      icon={copied() ? "check" : "copy"}
+      label={copied() ? "Copied" : "Copy the reply"}
+      size={props.size ?? 13}
+      style={{
+        width: props.compact ? 26 : 22,
+        height: props.compact ? 26 : 22,
+        opacity: copied() ? 1 : 0.72,
+      }}
+      onPress={() => {
+        copy(props.text());
+        copied.set(true);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => copied.set(false), 1400);
+      }}
+    />
+  );
+}
+
 function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
-  // The reply's copy button floats over the message instead of taking a column
-  // beside it, so the text keeps the full width of the conversation column.
   const replyHover = signal(false);
   const compact = () => windowSize().width < 760;
+  const replyMeta = () => {
+    if (entry().type !== "agent") return null;
+    return turnReplyMeta(agentEntries()[props.task] ?? [], props.index(), agentTasks()[props.task]);
+  };
   effect(() => {
     key();
     replyHover.set(false);
   });
   return (
     <View style={{ width: "100%", alignItems: "center" }}>
-    <View style={{ width: "100%", maxWidth: 940, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 3 : 0 }}>
+    <View style={{ width: "100%", maxWidth: CONVERSATION_MAX_WIDTH, paddingTop: entry().type === "user" && !(entry() as { steered?: boolean }).steered ? 3 : 0 }}>
       <If when={entry().type === "user"}>
         <View style={{ width: "100%", flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-end", gap: 8, paddingVertical: 2 }}>
           <If when={!!(entry() as Extract<AgentEntry, { type: "user" }>).sentMs}>
@@ -756,6 +985,13 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
               </Text>
             </If>
             <Lines text={() => (entry() as Extract<AgentEntry, { type: "user" }>).text} />
+            <If when={((entry() as Extract<AgentEntry, { type: "user" }>).images ?? []).length > 0}>
+              <EntryImages
+                task={props.task}
+                index={() => props.index()}
+                images={() => (entry() as Extract<AgentEntry, { type: "user" }>).images ?? []}
+              />
+            </If>
             <If when={((entry() as Extract<AgentEntry, { type: "user" }>).attachments ?? []).length > 0}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
                 <Each of={(entry() as Extract<AgentEntry, { type: "user" }>).attachments} key={(path) => path}>
@@ -815,15 +1051,13 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
               <Icon name={isOpen(`${key()}:context`) ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
             </Button>
             <If when={isOpen(`${key()}:context`)}>
-              <View style={{ paddingRight: compact() ? 26 : 0 }}>
-                <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
-              </View>
-              <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+              <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 2 }}>
                 <IconButton
                   icon="copy"
                   label="Copy the reply"
                   size={12}
-                  style={{ width: 20, height: 20 }}
+                  style={{ width: 22, height: 22 }}
                   onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
                 />
               </View>
@@ -835,10 +1069,8 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
               onMouseEnter={() => replyHover.set(true)}
               onMouseLeave={() => replyHover.set(false)}
             >
-              <View style={{ paddingRight: compact() ? 26 : 0 }}>
-                <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
-              </View>
-              <If when={replyHover() || compact()}>
+              <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+              <If when={!compact() && !replyMeta() && replyHover()}>
                 <View
                   style={{
                     position: "absolute",
@@ -849,12 +1081,66 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
                     borderRadius: M.controlRadius,
                   }}
                 >
-                  <IconButton
-                    icon="copy"
-                    label="Copy the reply"
-                    size={12}
-                    style={{ width: 20, height: 20 }}
-                    onPress={() => copy((entry() as Extract<AgentEntry, { type: "agent" }>).text)}
+                  <ReplyCopyButton text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} size={12} />
+                </View>
+              </If>
+              <If when={!!replyMeta() || compact()}>
+                <View
+                  style={{
+                    minHeight: 26,
+                    marginTop: 4,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                    <If when={!!replyMeta()?.duration}>
+                      <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono }}>
+                        {replyMeta()?.duration ?? ""}
+                      </Text>
+                    </If>
+                    <If when={(replyMeta()?.files ?? 0) > 0}>
+                      <If when={!!replyMeta()?.duration}>
+                        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>·</Text>
+                      </If>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono }}>
+                          {`${replyMeta()!.files} file${replyMeta()!.files === 1 ? "" : "s"}`}
+                        </Text>
+                        <If when={replyMeta()!.added > 0}>
+                          <Text style={{ color: T.success, fontSize: M.tiny, fontFamily: T.mono }}>
+                            {`+${replyMeta()!.added}`}
+                          </Text>
+                        </If>
+                        <If when={replyMeta()!.removed > 0}>
+                          <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.mono }}>
+                            {`-${replyMeta()!.removed}`}
+                          </Text>
+                        </If>
+                      </View>
+                    </If>
+                    <If when={!!replyMeta()?.tokens}>
+                      <If when={!!replyMeta()?.duration || (replyMeta()?.files ?? 0) > 0}>
+                        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>·</Text>
+                      </If>
+                      <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono }}>
+                        {replyMeta()?.tokens ?? ""}
+                      </Text>
+                    </If>
+                    <If when={!!replyMeta()?.clock}>
+                      <If when={!!replyMeta()?.duration || (replyMeta()?.files ?? 0) > 0 || !!replyMeta()?.tokens}>
+                        <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>·</Text>
+                      </If>
+                      <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+                        {replyMeta()?.clock ?? ""}
+                      </Text>
+                    </If>
+                  </View>
+                  <ReplyCopyButton
+                    text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text}
+                    size={compact() ? 13 : 12}
+                    compact={compact()}
                   />
                 </View>
               </If>
@@ -896,7 +1182,12 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
         </View>
       </If>
       <If when={entry().type === "tool"}>
-        <ToolRow entry={() => entry() as Extract<AgentEntry, { type: "tool" }>} entryKey={`${key()}:tool`} />
+        <ToolRow
+          entry={() => entry() as Extract<AgentEntry, { type: "tool" }>}
+          entryKey={`${key()}:tool`}
+          task={props.task}
+          index={() => props.index()}
+        />
       </If>
       <If when={entry().type === "question"}>
         <QuestionCard task={props.task} entry={() => entry() as Extract<AgentEntry, { type: "question" }>} />
@@ -1081,7 +1372,7 @@ function durationLeft(ms: number): string {
 
 /** The session's live state above the conversation: a retry in progress, an
  *  interrupted turn to resume, or a usage limit with its reset time. */
-function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => string }) {
+function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => string; mobile?: boolean }) {
   const task = () => props.task();
   const now = signal(Date.now());
   effect(() => {
@@ -1106,13 +1397,13 @@ function TaskNotice(props: { task: () => AgentTask | undefined; taskId: () => st
   const tone = () => (limited() ? T.danger : T.warning);
   return (
     <If when={!!retry() || !!interrupted() || limited()}>
-      <View style={{ flexShrink: 0, width: "100%", alignItems: "center", paddingHorizontal: 12, paddingTop: 6 }}>
+      <View style={{ flexShrink: 0, width: "100%", alignItems: "center", paddingHorizontal: conversationPadX(props.mobile), paddingTop: 10 }}>
       <View
         style={{
           width: "100%",
-          maxWidth: 940,
-          paddingHorizontal: 10,
-          paddingVertical: 8,
+          maxWidth: CONVERSATION_MAX_WIDTH,
+          paddingHorizontal: 12,
+          paddingVertical: 9,
           flexDirection: "row",
           alignItems: "center",
           gap: 10,
@@ -1475,7 +1766,7 @@ function ConfigChip(props: { task: string; option: () => AgentTask["config"][num
 }
 
 /** The message being typed for this session, Send, and Stop while it works. */
-function Composer(props: { task: () => AgentTask | undefined; onSent: () => void }) {
+function Composer(props: { task: () => AgentTask | undefined; onSent: () => void; mobile?: boolean }) {
   const id = () => props.task()?.id ?? "";
   const draft = () => agentDrafts()[id()] ?? "";
   const attachments = () => agentAttachments()[id()] ?? [];
@@ -1540,14 +1831,14 @@ function Composer(props: { task: () => AgentTask | undefined; onSent: () => void
       style={{
         flexShrink: 0,
         alignItems: "center",
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        paddingHorizontal: conversationPadX(props.mobile),
+        paddingVertical: 10,
         gap: 6,
         borderTopWidth: 1,
         borderTopColor: T.border,
       }}
     >
-      <View style={{ width: "100%", maxWidth: 940, gap: 6 }}>
+      <View style={{ width: "100%", maxWidth: CONVERSATION_MAX_WIDTH, gap: 6 }}>
       <If when={slashItems().length > 0}>
         <View
           style={{
@@ -1920,7 +2211,7 @@ export function AgentConversation(props: { task: () => string; mobile?: boolean 
       <If when={!props.mobile}>
         <TaskHeader task={task} />
       </If>
-      <TaskNotice task={task} taskId={() => props.task()} />
+      <TaskNotice task={task} taskId={() => props.task()} mobile={props.mobile} />
       <View style={{ flex: 1, minHeight: 0 }}>
         <List
           each={rows()}
@@ -1928,8 +2219,9 @@ export function AgentConversation(props: { task: () => string; mobile?: boolean 
           estimatedItemSize={72}
           initialScrollAtEnd
           alignment="bottom"
+          scrollbar={!props.mobile}
           maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 96 }}
-          contentStyle={{ paddingHorizontal: 12, paddingVertical: 8, gap: 5 }}
+          contentStyle={{ paddingHorizontal: conversationPadX(props.mobile), paddingVertical: 12, gap: 8 }}
           style={{ flex: 1, minHeight: 0 }}
           ref={(ref) => {
             list = ref;
@@ -2025,7 +2317,7 @@ export function AgentConversation(props: { task: () => string; mobile?: boolean 
           </View>
         </If>
       </View>
-      <Composer task={task} onSent={() => list?.scrollToEnd({ animated: true })} />
+      <Composer task={task} mobile={props.mobile} onSent={() => list?.scrollToEnd({ animated: true })} />
     </View>
   );
 }

@@ -977,7 +977,7 @@ async fn headless_execution_untrusted_guard_same_task_and_worktree_auto_gc() {
 
     // Reopen project window and verify the task has both user turns!
     host.open_project("main", &root).unwrap();
-    let entries = agent_entries(&host, "main", r1.task_id.clone().unwrap(), None).await.unwrap();
+    let entries = agent_entries(&host, "main", r1.task_id.clone().unwrap(), None, None).await.unwrap();
     let user_turns = entries.iter().filter(|e| matches!(e, ide_agent::AgentEntry::User { .. })).count();
     assert_eq!(user_turns, 2);
 
@@ -1027,7 +1027,7 @@ async fn headless_execution_untrusted_guard_same_task_and_worktree_auto_gc() {
         agent_automation_runs(&host, "main", Some(clean_wt_auto.id.clone()), None, None).await.unwrap().runs.remove(0);
     assert!(finished_clean.worktree_cleaned, "zero-diff worktree must be auto-cleaned");
     // Transcript still preserved!
-    assert!(!agent_entries(&host, "main", clean_run.task_id.unwrap(), None).await.unwrap().is_empty());
+    assert!(!agent_entries(&host, "main", clean_run.task_id.unwrap(), None, None).await.unwrap().is_empty());
 
     // Dirty worktree runs: first dirty run keeps worktree; second dirty run prunes first (cap = 1)!
     let dirty_wt_auto = agent_automation_save(
@@ -1190,7 +1190,7 @@ async fn needs_input_approval_mark_read_and_in_session_send_later_and_loop() {
     .await;
 
     // Approve the pending permission request via agent_respond!
-    let entries = agent_entries(&host, "main", task_id.clone(), None).await.unwrap();
+    let entries = agent_entries(&host, "main", task_id.clone(), None, None).await.unwrap();
     let perm_id = entries
         .iter()
         .find_map(|e| match e {
@@ -1261,7 +1261,7 @@ async fn needs_input_approval_mark_read_and_in_session_send_later_and_loop() {
     host.automations.clone().tick_once(&host).await;
     tokio::time::sleep(Duration::from_millis(80)).await;
     assert_eq!(
-        agent_entries(&host, "main", task_id.clone(), None)
+        agent_entries(&host, "main", task_id.clone(), None, None)
             .await
             .unwrap()
             .iter()
@@ -1509,7 +1509,7 @@ async fn safety_ceilings_trust_reload_subproject_worktree_abandoned_claims_last_
         runs.len() == 2 && runs.iter().all(|r| r.status == AutomationRunStatus::Completed)
     })
     .await;
-    let perm_entries = agent_entries(&desktop_host, "main", run_bypass.task_id.clone().unwrap(), None).await.unwrap();
+    let perm_entries = agent_entries(&desktop_host, "main", run_bypass.task_id.clone().unwrap(), None, None).await.unwrap();
     let agent_texts: Vec<String> = perm_entries
         .iter()
         .filter_map(|e| match e {
@@ -1616,7 +1616,7 @@ async fn safety_ceilings_trust_reload_subproject_worktree_abandoned_claims_last_
             .is_some_and(|r| r.status == AutomationRunStatus::Completed)
     })
     .await;
-    let sub_entries = agent_entries(&desktop_host, "subwin", sub_run.task_id.unwrap(), None).await.unwrap();
+    let sub_entries = agent_entries(&desktop_host, "subwin", sub_run.task_id.unwrap(), None, None).await.unwrap();
     let sub_msg = sub_entries
         .iter()
         .find_map(|e| match e {
@@ -1688,7 +1688,7 @@ async fn safety_ceilings_trust_reload_subproject_worktree_abandoned_claims_last_
 
     // Answer the ChatOnly run's permission request from the "main" window!
     let chat_tid = mid_snap.runs.iter().find(|r| r.automation_id == oneshot_chat.id).unwrap().task_id.clone().unwrap();
-    let chat_entries = agent_entries(&desktop_host, "main", chat_tid.clone(), None).await.unwrap();
+    let chat_entries = agent_entries(&desktop_host, "main", chat_tid.clone(), None, None).await.unwrap();
     let chat_perm = chat_entries
         .iter()
         .find_map(|e| match e {
@@ -1779,7 +1779,7 @@ async fn safety_ceilings_trust_reload_subproject_worktree_abandoned_claims_last_
     assert!(snap_in_desktop.interrupted.is_none(), "Desktop must NOT mark a live login-worker task as interrupted");
 
     // Desktop reads entries and answers permission via `agent_respond`, routing to `worker_host`!
-    let remote_entries = agent_entries(&desktop2, "main", worker_tid.clone(), None).await.unwrap();
+    let remote_entries = agent_entries(&desktop2, "main", worker_tid.clone(), None, None).await.unwrap();
     let remote_perm = remote_entries
         .iter()
         .find_map(|e| match e {
@@ -2319,7 +2319,7 @@ async fn ceiling_rejection_persist_rollback_cross_owner_auth_queued_trust_and_wo
 
     // Window `"main"` (Project A) MUST be denied cross-project access to `proj_b_tid`!
     assert!(
-        agent_entries(&host, "main", proj_b_tid.clone(), None).await.is_err(),
+        agent_entries(&host, "main", proj_b_tid.clone(), None, None).await.is_err(),
         "window for Project A must not read Project B's automation task entries"
     );
     assert!(
@@ -2624,7 +2624,7 @@ async fn scheduled_runs_cannot_recursively_mutate_automations_via_mcp_stdio_whil
     .await;
     let tid = host.automations.get_run(&run.id).unwrap().task_id.unwrap();
 
-    let entries = agent_entries(&host, "main", tid.clone(), None).await.unwrap();
+    let entries = agent_entries(&host, "main", tid.clone(), None, None).await.unwrap();
     let agent_reply = entries
         .iter()
         .find_map(|e| match e {
@@ -2777,7 +2777,7 @@ async fn scheduled_runs_cannot_recursively_mutate_automations_via_mcp_stdio_whil
             .is_some_and(|t| t.status == ide_agent::AgentStatus::Ready)
     })
     .await;
-    let interactive_entries = agent_entries(&host, "main", daily_tid.clone(), None).await.unwrap();
+    let interactive_entries = agent_entries(&host, "main", daily_tid.clone(), None, None).await.unwrap();
     let last_chain_reply = interactive_entries
         .iter()
         .rev()
@@ -2827,7 +2827,7 @@ async fn scheduled_runs_cannot_recursively_mutate_automations_via_mcp_stdio_whil
             .is_some_and(|t| t.status == ide_agent::AgentStatus::Ready)
     })
     .await;
-    let spoof_entries = agent_entries(&host, "main", daily_tid.clone(), None).await.unwrap();
+    let spoof_entries = agent_entries(&host, "main", daily_tid.clone(), None, None).await.unwrap();
     let spoof_reply = spoof_entries
         .iter()
         .rev()

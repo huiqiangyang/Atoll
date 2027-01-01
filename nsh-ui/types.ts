@@ -194,6 +194,17 @@ export interface AgentRetry {
   deadlineMs?: number | null;
 }
 
+export interface AgentTokens {
+  input: number;
+  cached: number;
+  output: number;
+}
+
+export interface AgentSessionStats {
+  tokens?: AgentTokens | null;
+  compressions?: number;
+}
+
 export interface AgentTask {
   id: string;
   title: string;
@@ -211,6 +222,7 @@ export interface AgentTask {
   commands?: AgentCommand[];
   queue?: AgentQueued[];
   usage: AgentUsage | null;
+  stats?: AgentSessionStats | null;
   /** When a `limited` task's usage limit resets (ms since the epoch), if the agent said. */
   resetsMs?: number | null;
   /** Pending network or API retry. */
@@ -255,8 +267,24 @@ export interface AgentToolDiff {
   removed: number;
 }
 
+export interface AgentImage {
+  mimeType: string;
+  /** Base64 image bytes; empty when a history entry carries metadata only until loaded. */
+  data: string;
+  name?: string | null;
+  inlineNumber?: number | null;
+}
+
+export interface AgentImageChunk {
+  mimeType: string;
+  data: string;
+  name?: string | null;
+  inlineNumber?: number | null;
+  next: number | null;
+}
+
 export type AgentEntry =
-  | { type: "user"; text: string; attachments: string[]; sentMs?: number | null; steered?: boolean }
+  | { type: "user"; text: string; attachments: string[]; images?: AgentImage[]; sentMs?: number | null; doneMs?: number | null; steered?: boolean }
   | { type: "agent"; text: string }
   | { type: "thought"; text: string }
   | {
@@ -267,6 +295,7 @@ export type AgentEntry =
       status: "pending" | "running" | "completed" | "failed";
       output: string | null;
       command?: string | null;
+      images?: AgentImage[];
       diffs?: AgentToolDiff[];
       startedMs?: number | null;
       endedMs?: number | null;

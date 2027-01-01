@@ -1,4 +1,4 @@
-// Phone settings. Tactile grouped island cards with live connection presence.
+// Phone settings. Focused Tactile Islands cards: Server, Preferences, About.
 import { Scroll, Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "./ui-button";
@@ -12,13 +12,14 @@ import {
   MobileSegment,
   MobileSurface,
   mobileCardBorder,
+  mobileIsDark,
   mobileWellBg,
 } from "./mobile-ui";
-import { T, disabled, focusRing, fs, setThemeMode, themeMode, type ThemeMode } from "./theme";
+import { T, focusRing, fs, setThemeMode, themeMode, type ThemeMode } from "./theme";
 import { ToggleSwitch } from "./ui-toggle";
 import { clampUiFontSize, prefs, setEditorSoftWrap, setUiFontSize, UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN } from "./settings";
 import { saveServerAddress, serverDisplayAddress } from "./server-settings";
-import { boot, connLabel, connection, projectName } from "./workbench";
+import { boot, connLabel, connection } from "./workbench";
 import { rpc } from "./rpc";
 import { checkForUpdates, workbenchVersion } from "./updates";
 
@@ -27,26 +28,87 @@ const THEMES: Array<{ value: ThemeMode; label: string; accessibilityLabel: strin
   { value: "light", label: "Light", accessibilityLabel: "Light theme" },
 ];
 
-function MobileRow(props: { label: string; description?: string; first?: boolean; children?: any }) {
+const ROW_BADGE_INSET = 55;
+
+/** Reactive host metadata: reading `connection()` subscribes to reconnects
+ *  that populate `rpc.serverHome` and `rpc.serverVersion`. */
+function serverHome(): string {
+  connection();
+  return rpc.serverHome;
+}
+
+function serverVersion(): string {
+  connection();
+  return rpc.serverVersion;
+}
+
+function versionSummary(): string {
+  const app = workbenchVersion();
+  const srv = serverVersion();
+  if (app && srv && app !== srv) return `v${app} · Server v${srv}`;
+  const single = app || srv;
+  return single ? `v${single}` : "Unknown version";
+}
+
+function RowBadge(props: { icon?: string; glyph?: string }) {
+  return (
+    <View
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: mobileCardBorder(),
+        backgroundColor: mobileWellBg(),
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
+    >
+      <If when={!!props.icon}>
+        <Icon name={props.icon!} size={15} />
+      </If>
+      <If when={!props.icon && !!props.glyph}>
+        <Text style={{ color: T.muted, fontSize: fs(11), fontWeight: "600", fontFamily: T.ui }}>
+          {props.glyph ?? ""}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function SettingRow(props: {
+  label: string;
+  description?: string;
+  icon?: string;
+  glyph?: string;
+  first?: boolean;
+  children?: any;
+}) {
   return (
     <View>
       <If when={!props.first}>
-        <MobileHairline inset={14} />
+        <MobileHairline inset={ROW_BADGE_INSET} />
       </If>
       <View
         style={{
           minHeight: 54,
-          paddingVertical: 11,
+          paddingVertical: 10,
           paddingHorizontal: 14,
           flexDirection: "row",
           alignItems: "center",
-          gap: 12,
+          gap: 11,
         }}
       >
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text style={{ color: T.fg, fontSize: MOBILE.row, fontWeight: "500", fontFamily: T.ui }}>{props.label}</Text>
-          <If when={props.description}>
-            <Text style={{ color: T.subtle, fontSize: MOBILE.micro, lineHeight: fs(16), fontFamily: T.ui }}>
+        <If when={!!props.icon || !!props.glyph}>
+          <RowBadge icon={props.icon} glyph={props.glyph} />
+        </If>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ color: T.fg, fontSize: MOBILE.row, fontWeight: "500", fontFamily: T.ui, numberOfLines: 1 }}>
+            {props.label}
+          </Text>
+          <If when={!!props.description}>
+            <Text style={{ color: T.subtle, fontSize: MOBILE.micro, lineHeight: fs(15), fontFamily: T.ui, numberOfLines: 1 }}>
               {props.description ?? ""}
             </Text>
           </If>
@@ -59,6 +121,10 @@ function MobileRow(props: { label: string; description?: string; first?: boolean
 
 function ServerSection() {
   const draft = signal(serverDisplayAddress());
+  const dirty = () => draft().trim() !== serverDisplayAddress();
+  const isLocal = () => draft().trim().toLowerCase() === "local";
+  const connecting = () => connection() === "connecting";
+  const primaryAction = () => dirty() || connection() !== "ready";
   const save = async () => {
     await saveServerAddress(draft());
     draft.set(serverDisplayAddress());
@@ -68,9 +134,11 @@ function ServerSection() {
     connection() === "ready" ? "success" : connection() === "connecting" ? "warning" : "danger";
   return (
     <View>
-      <MobileSectionHeader title="Server" detail={rpc.serverVersion || "unknown"} topGap={6} />
+      <MobileSectionHeader title="Server" topGap={4}>
+        <MobilePill label={connLabel()} tone={stateTone()} />
+      </MobileSectionHeader>
       <MobileSurface>
-        <View style={{ padding: 13, gap: 10 }}>
+        <View style={{ padding: 12, gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Input
               autoCorrect={false}
@@ -97,155 +165,171 @@ function ServerSection() {
               focusStyle={{ borderColor: T.accent }}
               accessibilityLabel="Server address"
             />
-            <Button
-              onPress={() => void save()}
+            <If when={!isLocal()}>
+              <IconButton
+                icon="server"
+                label="Use local server"
+                size={17}
+                style={{
+                  width: MOBILE.input,
+                  height: MOBILE.input,
+                  borderRadius: MOBILE.radius,
+                  borderWidth: 1,
+                  borderColor: mobileCardBorder(),
+                  backgroundColor: T.island,
+                }}
+                onPress={() => {
+                  draft.set("local");
+                  void save();
+                }}
+              />
+            </If>
+            <IconButton
+              icon={dirty() ? "check" : "refresh"}
+              label={dirty() ? "Save and reconnect" : "Reconnect to server"}
+              size={17}
+              onAccent={primaryAction()}
+              disabled={connecting() && !dirty()}
               style={{
+                width: MOBILE.input,
                 height: MOBILE.input,
-                paddingHorizontal: 14,
                 borderRadius: MOBILE.radius,
-                backgroundColor: T.accent,
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-              }}
-              hoverStyle={{ filter: "brightness(1.08)" }}
-              disabledStyle={disabled}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Reconnect to server"
-            >
-              <Text style={{ color: T.onAccent, fontSize: MOBILE.label, fontWeight: "600", fontFamily: T.ui }}>
-                Reconnect
-              </Text>
-            </Button>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ flex: 1, color: T.subtle, fontSize: MOBILE.micro, lineHeight: fs(16), fontFamily: T.ui }}>
-              Use local for the loopback server, or host:8090 for a remote host.
-            </Text>
-            <Button
-              onPress={() => {
-                draft.set("local");
-                void save();
-              }}
-              style={{
-                height: 30,
-                paddingHorizontal: 11,
-                borderRadius: 9,
-                borderWidth: 1,
+                borderWidth: primaryAction() ? 0 : 1,
                 borderColor: mobileCardBorder(),
-                backgroundColor: T.island,
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
+                backgroundColor: primaryAction() ? T.accent : T.island,
               }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Use local server"
-            >
-              <Text style={{ color: T.fg, fontSize: MOBILE.micro, fontWeight: "500", fontFamily: T.ui }}>Local</Text>
-            </Button>
+              onPress={() => void save()}
+            />
           </View>
+          <If when={dirty()}>
+            <Text style={{ paddingHorizontal: 2, color: T.warning, fontSize: MOBILE.micro, fontFamily: T.ui }}>
+              Reconnecting drops unsaved tabs.
+            </Text>
+          </If>
         </View>
-        <MobileRow label="Connection" description="Current socket status">
-          <MobilePill label={connLabel()} tone={stateTone()} />
-        </MobileRow>
-        <MobileRow label="Host home" description="Connected server data directory">
-          <Text style={{ maxWidth: 150, color: T.muted, fontSize: MOBILE.micro, fontFamily: T.mono, numberOfLines: 1 }}>
-            {rpc.serverHome || "local"}
-          </Text>
-        </MobileRow>
+        <If when={!!serverHome()}>
+          <MobileHairline inset={14} />
+          <View
+            style={{
+              minHeight: 42,
+              paddingVertical: 9,
+              paddingHorizontal: 14,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Icon name="folder" size={14} opacity={0.75} />
+            <Text style={{ color: T.muted, fontSize: MOBILE.body, fontFamily: T.ui }}>Host home</Text>
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                textAlign: "right",
+                color: T.subtle,
+                fontSize: MOBILE.micro,
+                fontFamily: T.mono,
+                numberOfLines: 1,
+              }}
+            >
+              {serverHome()}
+            </Text>
+          </View>
+        </If>
       </MobileSurface>
-      <Text
-        style={{
-          paddingHorizontal: MOBILE.page + 4,
-          paddingTop: 7,
-          paddingBottom: 2,
-          color: T.subtle,
-          fontSize: MOBILE.micro,
-          lineHeight: fs(16),
-          fontFamily: T.ui,
-        }}
-      >
-        Changing the server reconnects this window and drops unsaved tabs.
-      </Text>
     </View>
   );
 }
 
-/** The phone's text size. The interface font size scales every text size in the
- *  workbench, including this screen's own, so the readout grows as you raise it. */
+/** Interface font size stepper. The scale applies immediately across the
+ *  workbench, including this screen's own readout. */
 function TextSizeRow() {
   const size = () => clampUiFontSize(prefs().uiFontSize);
   return (
-    <MobileRow label="Text size" description="Scales interface text across the workbench">
-      <IconButton
-        icon="remove"
-        label="Smaller text"
-        size={15}
+    <SettingRow label="Text size" glyph="Aa">
+      <View
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 9,
+          height: 36,
+          padding: 2,
+          borderRadius: 11,
           borderWidth: 1,
           borderColor: mobileCardBorder(),
-          backgroundColor: T.island,
+          backgroundColor: mobileWellBg(),
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 2,
         }}
-        disabled={size() <= UI_FONT_SIZE_MIN}
-        onPress={() => void setUiFontSize(size() - 1)}
-      />
-      <Text style={{ width: 44, textAlign: "center", color: T.fgStrong, fontSize: MOBILE.body, fontWeight: "600", fontFamily: T.mono }}>
-        {`${size()} px`}
-      </Text>
-      <IconButton
-        icon="add"
-        label="Larger text"
-        size={15}
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: 9,
-          borderWidth: 1,
-          borderColor: mobileCardBorder(),
-          backgroundColor: T.island,
-        }}
-        disabled={size() >= UI_FONT_SIZE_MAX}
-        onPress={() => void setUiFontSize(size() + 1)}
-      />
-    </MobileRow>
+      >
+        <IconButton
+          icon="remove"
+          label="Smaller text"
+          size={14}
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: mobileCardBorder(),
+            backgroundColor: mobileIsDark() ? T.elev : T.island,
+          }}
+          disabled={size() <= UI_FONT_SIZE_MIN}
+          onPress={() => void setUiFontSize(size() - 1)}
+        />
+        <Text
+          style={{
+            minWidth: 44,
+            paddingHorizontal: 4,
+            textAlign: "center",
+            color: T.fgStrong,
+            fontSize: MOBILE.label,
+            fontWeight: "600",
+            fontFamily: T.mono,
+            numberOfLines: 1,
+          }}
+        >
+          {`${size()} px`}
+        </Text>
+        <IconButton
+          icon="add"
+          label="Larger text"
+          size={14}
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: mobileCardBorder(),
+            backgroundColor: mobileIsDark() ? T.elev : T.island,
+          }}
+          disabled={size() >= UI_FONT_SIZE_MAX}
+          onPress={() => void setUiFontSize(size() + 1)}
+        />
+      </View>
+    </SettingRow>
   );
 }
 
-function AppearanceSection() {
+function PreferencesSection() {
   return (
     <View>
-      <MobileSectionHeader title="Appearance" />
+      <MobileSectionHeader title="Preferences" />
       <MobileSurface>
-        <MobileRow first label="Theme" description="Islands Dark or Light, saved per device">
+        <SettingRow first label="Theme" icon="appearance">
           <MobileSegment
             compact
             value={() => themeMode()}
             onChange={(value) => void setThemeMode(value)}
             options={THEMES}
           />
-        </MobileRow>
+        </SettingRow>
         <TextSizeRow />
-      </MobileSurface>
-    </View>
-  );
-}
-
-function EditorSection() {
-  return (
-    <View>
-      <MobileSectionHeader title="Editor" />
-      <MobileSurface>
-        <MobileRow first label="Soft wrap" description="Wrap long lines instead of horizontal scroll">
+        <SettingRow label="Soft wrap" description="Wrap long lines in editor" icon="editor">
           <ToggleSwitch
             value={() => prefs().editorSoftWrap}
             label="Soft wrap"
             onChange={(value) => void setEditorSoftWrap(value)}
           />
-        </MobileRow>
+        </SettingRow>
       </MobileSurface>
     </View>
   );
@@ -256,59 +340,61 @@ function AboutSection() {
     <View>
       <MobileSectionHeader title="About" />
       <MobileSurface>
-        <MobileRow first label="Workbench" description="Atoll, built with nsh">
-          <Text style={{ color: T.muted, fontSize: MOBILE.label, fontFamily: T.mono }}>
-            {workbenchVersion() || rpc.serverVersion || "unknown"}
+        <View
+          style={{
+            minHeight: 58,
+            paddingVertical: 11,
+            paddingHorizontal: 14,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 11,
+          }}
+        >
+          <Icon name="atoll-mark" size={30} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ color: T.fgStrong, fontSize: MOBILE.row, fontWeight: "600", fontFamily: T.ui }}>
+              Atoll
+            </Text>
+            <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono, numberOfLines: 1 }}>
+              {versionSummary()}
+            </Text>
+          </View>
+        </View>
+        <MobileHairline inset={ROW_BADGE_INSET} />
+        <Button
+          onPress={() => checkForUpdates()}
+          style={{
+            minHeight: 50,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 11,
+            cursor: "pointer",
+          }}
+          hoverStyle={{ backgroundColor: T.hover }}
+          focusVisibleStyle={focusRing}
+          accessibilityLabel="Check for Updates"
+        >
+          <RowBadge icon="refresh" />
+          <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: MOBILE.row, fontWeight: "500", fontFamily: T.ui }}>
+            Check for updates
           </Text>
-        </MobileRow>
-        <MobileRow label="Updates" description="Check the server feed for a newer build">
-          <Button
-            onPress={() => checkForUpdates()}
-            style={{
-              height: 32,
-              paddingHorizontal: 13,
-              borderRadius: 9,
-              borderWidth: 1,
-              borderColor: mobileCardBorder(),
-              backgroundColor: T.island,
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ backgroundColor: T.hover }}
-            focusVisibleStyle={focusRing}
-            accessibilityLabel="Check for Updates"
-          >
-            <Text style={{ color: T.fg, fontSize: MOBILE.label, fontWeight: "500", fontFamily: T.ui }}>Check</Text>
-          </Button>
-        </MobileRow>
-        <MobileRow label="Project">
-          <Text style={{ maxWidth: 180, color: T.muted, fontSize: MOBILE.label, fontFamily: T.ui, numberOfLines: 1 }}>
-            {projectName()}
-          </Text>
-        </MobileRow>
-        <MobileRow label="Server">
-          <Text style={{ color: T.muted, fontSize: MOBILE.label, fontFamily: T.mono }}>{rpc.serverVersion || "unknown"}</Text>
-        </MobileRow>
+          <Icon name="chevron-right" size={14} opacity={0.55} />
+        </Button>
       </MobileSurface>
     </View>
   );
 }
 
 export function MobileSettings() {
-  const version = () => workbenchVersion() || rpc.serverVersion;
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-      <MobileRootHeader title="Settings" badge={version() ? `v${version()}` : undefined} />
+      <MobileRootHeader title="Settings" />
       <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingBottom: 16 }} scrollbar={false}>
         <ServerSection />
-        <AppearanceSection />
-        <EditorSection />
+        <PreferencesSection />
         <AboutSection />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: MOBILE.page + 4, paddingTop: 14 }}>
-          <Icon name="settings" size={13} opacity={0.55} />
-          <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.ui }}>Settings are saved per device.</Text>
-        </View>
       </Scroll>
     </View>
   );

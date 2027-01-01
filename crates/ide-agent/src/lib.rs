@@ -1573,6 +1573,25 @@ impl AgentManager {
         Ok(timeline.entries.clone())
     }
 
+    /// One inline image of one entry, without cloning the rest of the conversation.
+    pub fn entry_image(
+        &self,
+        id: &str,
+        subagent: Option<String>,
+        index: usize,
+        image: usize,
+    ) -> IdeResult<AgentImage> {
+        let task = self.task(id)?;
+        let s = task.state.lock();
+        let timeline =
+            s.history.conversation.timeline(&subagent).ok_or_else(|| IdeError::not_found("no such subagent"))?;
+        let images = match timeline.entries.get(index) {
+            Some(AgentEntry::User { images, .. } | AgentEntry::Tool { images, .. }) => images,
+            _ => return Err(IdeError::not_found("no such image")),
+        };
+        images.get(image).cloned().ok_or_else(|| IdeError::not_found("no such image"))
+    }
+
     /// Session ids the tasks already hold (native drivers reuse the CLI's own id).
     fn imported_session_ids(&self) -> HashSet<String> {
         self.tasks.read().values().filter_map(|t| t.state.lock().session_id.clone()).collect()

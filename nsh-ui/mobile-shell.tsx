@@ -1,7 +1,7 @@
 // A phone-first shell ("Tactile Islands"). Desktop keeps its three-island
 // workbench; below 760 px the same state modules drive one screen at a time
 // anchored by a floating island tab dock.
-import { Text, View, effect, platform, safeArea } from "nsh";
+import { Text, View, effect, keyboardFrame, platform, safeArea } from "nsh";
 import { Menu } from "nsh/base";
 import { BackHandler, Haptics } from "nsh/mobile";
 import { Button } from "./ui-button";
@@ -393,7 +393,9 @@ function RootScreen() {
       <If when={mobileTab() === "settings"}>
         <MobileSettings />
       </If>
-      <TabBar />
+      <If when={keyboardFrame().height <= 0}>
+        <TabBar />
+      </If>
     </View>
   );
 }

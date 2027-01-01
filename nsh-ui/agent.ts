@@ -18,7 +18,7 @@ import {
   showNotice,
   tabs,
 } from "./workbench";
-import type { AgentEntry, AgentEvent, AgentProvider, AgentQueued, AgentTask } from "./types";
+import type { AgentEntry, AgentEvent, AgentImage, AgentImageChunk, AgentProvider, AgentQueued, AgentTask } from "./types";
 
 // ---------------------------------------------------------------------------
 // State
@@ -305,13 +305,99 @@ function cutEntries(task: string, length: number): void {
 export async function loadAgentEntries(task: string): Promise<void> {
   agentEntryState.update((state) => ({ ...state, [task]: "loading" }));
   try {
-    const entries = await rpc.invoke<AgentEntry[]>("agent_entries", { task, subagent: null });
+    const entries = await rpc.invoke<AgentEntry[]>("agent_entries", { task, subagent: null, includeImages: false });
     agentEntries.update((all) => ({ ...all, [task]: entries }));
     agentEntryState.update((state) => ({ ...state, [task]: "ready" }));
   } catch (error) {
     agentEntryState.update((state) => ({ ...state, [task]: "failed" }));
     showNotice(`Cannot load the conversation: ${errorText(error)}`);
   }
+}
+
+export const agentEntryImageState = signal<Record<string, "loading" | "failed">>({});
+const entryImageRequests = new Set<string>();
+
+function setEntryImageState(key: string, state: "loading" | "failed" | null): void {
+  agentEntryImageState.update((all) => {
+    if (state === null) {
+      if (!(key in all)) return all;
+      const next = { ...all };
+      delete next[key];
+      return next;
+    }
+    if (all[key] === state) return all;
+    return { ...all, [key]: state };
+  });
+}
+
+function updateEntryImage(task: string, index: number, imageIndex: number, image: AgentImage): void {
+  agentEntries.update((all) => {
+    const current = all[task];
+    const old = current?.[index];
+    if (!current || !old || (old.type !== "tool" && old.type !== "user")) return all;
+    const images = (old.images ?? []).slice();
+    if (!images[imageIndex]) return all;
+    images[imageIndex] = image;
+    const next = current.slice();
+    next[index] = { ...old, images };
+    return { ...all, [task]: next };
+  });
+}
+
+/** Loads the inline image bytes of a history entry that was opened without them. */
+export function loadAgentEntryImages(task: string, index: number): void {
+  const entry = agentEntries()[task]?.[index];
+  if (!entry || (entry.type !== "tool" && entry.type !== "user")) return;
+  const images = entry.images ?? [];
+  if (!images.length || images.every((image) => !!image.data)) return;
+  const key = `${task}:${index}`;
+  if (entryImageRequests.has(key)) return;
+  entryImageRequests.add(key);
+  setEntryImageState(key, "loading");
+  void (async () => {
+    try {
+      for (let imageIndex = 0; imageIndex < images.length; imageIndex++) {
+        const current = agentEntries()[task]?.[index];
+        if (!current || (current.type !== "tool" && current.type !== "user")) return;
+        const image = current.images?.[imageIndex];
+        if (!image || image.data) continue;
+        const parts: string[] = [];
+        let offset = 0;
+        for (;;) {
+          const chunk = await rpc.invoke<AgentImageChunk>("agent_entry_image", {
+            task,
+            subagent: null,
+            index,
+            image: imageIndex,
+            offset,
+          });
+          parts.push(chunk.data);
+          if (chunk.next === null) {
+            updateEntryImage(task, index, imageIndex, {
+              mimeType: chunk.mimeType,
+              data: parts.join(""),
+              name: chunk.name ?? image.name ?? null,
+              inlineNumber: chunk.inlineNumber ?? image.inlineNumber ?? null,
+            });
+            break;
+          }
+          if (chunk.next <= offset) throw new Error("image stream did not advance");
+          offset = chunk.next;
+        }
+      }
+      setEntryImageState(key, null);
+    } catch (error) {
+      setEntryImageState(key, "failed");
+      showNotice(`Cannot load image: ${errorText(error)}`);
+    } finally {
+      entryImageRequests.delete(key);
+    }
+  })();
+}
+
+export function retryAgentEntryImages(task: string, index: number): void {
+  setEntryImageState(`${task}:${index}`, null);
+  loadAgentEntryImages(task, index);
 }
 
 /** Opens a session's conversation in the editor island and marks it read. */

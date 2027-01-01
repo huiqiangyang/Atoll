@@ -464,14 +464,81 @@ pub async fn agent_commands(
 /// Entries of `task`'s conversation, or of its subagent `subagent`'s. On the blocking pool:
 /// the first read of a saved conversation parses its task file, and a long one is cloned
 /// and serialised.
+///
+/// Inline image payloads are omitted when `include_images` is false: a history with many
+/// screenshots can exceed the native client's 8 MiB WebSocket message limit. The workbench
+/// loads each image separately on demand, keeping image metadata in the entries.
 #[command(trust = always)]
 pub async fn agent_entries(
     host: &Host,
     window: &str,
     task: String,
     subagent: Option<String>,
+    include_images: Option<bool>,
 ) -> IdeResult<Vec<AgentEntry>> {
-    host.automations.route_entries(host, window, task, subagent).await
+    let mut entries = host.automations.route_entries(host, window, task, subagent).await?;
+    if include_images == Some(false) {
+        strip_inline_images(&mut entries);
+    }
+    Ok(entries)
+}
+
+fn strip_inline_images(entries: &mut [AgentEntry]) {
+    for entry in entries {
+        match entry {
+            AgentEntry::User { images, .. } | AgentEntry::Tool { images, .. } => {
+                for image in images {
+                    image.data.clear();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// One base64 chunk of one inline image of one conversation entry, loaded on demand so a
+/// single image (up to 10 MiB, about 13 MiB base64) stays under the native client's 8 MiB
+/// WebSocket message limit.
+#[derive(Clone, Debug, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentImageChunk {
+    pub mime_type: String,
+    pub data: String,
+    pub name: Option<String>,
+    pub inline_number: Option<u32>,
+    pub next: Option<usize>,
+}
+
+const IMAGE_CHUNK_CHARS: usize = 2 * 1024 * 1024;
+
+#[command(trust = always)]
+pub async fn agent_entry_image(
+    host: &Host,
+    window: &str,
+    task: String,
+    subagent: Option<String>,
+    index: usize,
+    image: usize,
+    #[default] offset: usize,
+) -> IdeResult<AgentImageChunk> {
+    let source = host.automations.route_entry_image(host, window, task, subagent, index, image).await?;
+    if offset > source.data.len() {
+        return Err(IdeError::invalid("image offset is past the end of the image"));
+    }
+    let end = source.data.len().min(offset.saturating_add(IMAGE_CHUNK_CHARS));
+    let data = source
+        .data
+        .get(offset..end)
+        .ok_or_else(|| IdeError::invalid("image offset is not on a character boundary"))?
+        .to_owned();
+    let next = (end < source.data.len()).then_some(end);
+    Ok(AgentImageChunk {
+        mime_type: source.mime_type,
+        data,
+        name: source.name,
+        inline_number: source.inline_number,
+        next,
+    })
 }
 
 /// Sessions of the project on this machine that no task holds yet, newest first.
@@ -2745,6 +2812,27 @@ mod tests {
     }
 
     #[test]
+    fn agent_entries_can_omit_inline_image_payloads() {
+        let image = ide_agent::AgentImage {
+            mime_type: "image/png".into(),
+            data: "aGVsbG8=".into(),
+            name: None,
+            inline_number: None,
+        };
+        let mut entries = vec![
+            AgentEntry::User { text: "hi".into(), attachments: vec![], images: vec![image.clone()], sent_ms: None, done_ms: None, steered: false, recovery: None, retry_attempt: None },
+            AgentEntry::Agent { text: "hello".into() },
+            AgentEntry::Tool { id: "t".into(), title: "Read".into(), kind: "read".into(), status: ide_agent::AgentToolStatus::Completed, locations: vec![], images: vec![image], output: None, diffs: vec![], started_ms: None, ended_ms: None, command: None },
+        ];
+        strip_inline_images(&mut entries);
+        assert!(matches!(&entries[0], AgentEntry::User { images, .. }
+            if images.len() == 1 && images[0].data.is_empty() && images[0].mime_type == "image/png"));
+        assert!(matches!(&entries[2], AgentEntry::Tool { images, .. }
+            if images.len() == 1 && images[0].data.is_empty()));
+        assert!(matches!(&entries[1], AgentEntry::Agent { text } if text == "hello"));
+    }
+
+    #[test]
     fn an_agent_installs_once_at_a_time() {
         let first = Installing::begin("test-agent").unwrap();
         assert!(installing().contains("test-agent"));
@@ -2911,6 +2999,7 @@ ide_command::domain!(
     agent_delete,
     agent_dismiss_interrupted,
     agent_entries,
+    agent_entry_image,
     agent_external_sessions,
     agent_fork,
     agent_fork_session,
