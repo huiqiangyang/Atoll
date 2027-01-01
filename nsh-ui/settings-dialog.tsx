@@ -82,7 +82,7 @@ function Row(props: { label: string; description?: string; children?: any }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ color: T.fg, fontSize: M.ui, fontFamily: T.ui }}>{props.label}</Text>
         <If when={props.description}>
-          <Text style={{ color: T.faint, fontSize: M.tiny, lineHeight: fs(15), fontFamily: T.ui }}>
+          <Text style={{ color: T.subtle, fontSize: M.tiny, lineHeight: fs(15), fontFamily: T.ui }}>
             {props.description ?? ""}
           </Text>
         </If>
@@ -150,9 +150,11 @@ function NumberBox(props: {
       incrementButton={<Text style={{ color: T.muted, fontSize: 14, fontFamily: T.ui }}>+</Text>}
       suffix={
         props.suffix ? (
-          <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono, paddingRight: 2 }}>
-            {props.suffix.trim()}
-          </Text>
+          <View style={{ height: 26, justifyContent: "center", paddingRight: 4 }}>
+            <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.mono }}>
+              {props.suffix.trim()}
+            </Text>
+          </View>
         ) : undefined
       }
     />
@@ -219,6 +221,7 @@ function FontPicker(props: {
   families?: readonly string[];
   /** What an empty choice means; a fallback font picker leaves it unset. */
   emptyLabel?: string;
+  disabled?: boolean;
 }) {
   const families = props.families ?? FONT_FAMILIES;
   const values = () => (families.includes(props.value) ? families : [props.value, ...families]);
@@ -239,6 +242,7 @@ function FontPicker(props: {
       }}
       trigger={
         <Button
+          disabled={props.disabled}
           style={{
             width: 260,
             height: 30,
@@ -250,9 +254,10 @@ function FontPicker(props: {
             flexDirection: "row",
             alignItems: "center",
             gap: 5,
-            cursor: "pointer",
+            cursor: props.disabled ? "default" : "pointer",
           }}
           hoverStyle={{ backgroundColor: T.hover }}
+          disabledStyle={disabled}
           focusVisibleStyle={focusRing}
           accessibilityLabel={props.label}
         >
@@ -369,6 +374,31 @@ function ScopeSwitch() {
     </View>
   );
 }
+function ThemePreviewSwatch(props: { mode: "dark" | "light" }) {
+  const dark = props.mode === "dark";
+  return (
+    <View
+      style={{
+        width: 28,
+        height: 18,
+        padding: 2,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: dark ? "#40434a" : "#c9ccd4",
+        backgroundColor: dark ? "#26282c" : "#e9eaee",
+        flexDirection: "row",
+        gap: 2,
+      }}
+    >
+      <View style={{ width: 6, height: "100%", borderRadius: 2, backgroundColor: dark ? "#191a1c" : "#ffffff" }} />
+      <View style={{ flex: 1, height: "100%", borderRadius: 2, backgroundColor: dark ? "#191a1c" : "#ffffff", padding: 2, gap: 2 }}>
+        <View style={{ width: 10, height: 2, borderRadius: 1, backgroundColor: dark ? "#3871e1" : "#3574f0" }} />
+        <View style={{ width: 7, height: 2, borderRadius: 1, backgroundColor: dark ? "#5f6269" : "#b8bcc7" }} />
+      </View>
+    </View>
+  );
+}
+
 function AppearancePage() {
   const draft = () => settingsDraft();
   const themes = [
@@ -378,50 +408,64 @@ function AppearancePage() {
   return (
     <View>
       <SectionTitle>Appearance</SectionTitle>
-      <Row label="Theme" description="Choose the dark or light Islands theme; applied immediately and saved per device.">
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 2, padding: 2, borderRadius: M.controlRadius, backgroundColor: T.island, borderWidth: 1, borderColor: T.borderStrong }}>
+      <Row label="Theme" description="Choose Dark or Light Islands; applies immediately and saves per device.">
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Each of={themes} key={(theme) => theme.value}>
-            {(theme) => (
-              <Button
-                onPress={() => void setThemeMode(theme().value)}
-                selected={themeMode() === theme().value}
-                style={[
-                  { height: 22, paddingHorizontal: 10, borderRadius: 3, cursor: "pointer" },
-                  themeMode() === theme().value && { backgroundColor: T.selected },
-                ]}
-                hoverStyle={{ backgroundColor: T.hover }}
-                focusVisibleStyle={focusRing}
-                accessibilityLabel={`${theme().label} theme`}
-              >
-                <Text style={{ color: themeMode() === theme().value ? T.fgStrong : T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
-                  {theme().label}
-                </Text>
-              </Button>
-            )}
+            {(theme) => {
+              const active = () => themeMode() === theme().value;
+              return (
+                <Button
+                  onPress={() => void setThemeMode(theme().value)}
+                  selected={active()}
+                  style={{
+                    height: 32,
+                    paddingHorizontal: 9,
+                    borderRadius: M.widgetRadius,
+                    borderWidth: 1,
+                    borderColor: active() ? T.accent : T.borderStrong,
+                    backgroundColor: active() ? T.userBubbleBg : T.island,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 7,
+                    cursor: "pointer",
+                  }}
+                  hoverStyle={{ backgroundColor: active() ? T.userBubbleBg : T.hover }}
+                  focusVisibleStyle={focusRing}
+                  accessibilityLabel={`${theme().label} theme`}
+                >
+                  <ThemePreviewSwatch mode={theme().value} />
+                  <Text style={{ color: active() ? T.fgStrong : T.muted, fontSize: M.small, fontWeight: active() ? "600" : "400", fontFamily: T.ui }}>
+                    {theme().label}
+                  </Text>
+                </Button>
+              );
+            }}
           </Each>
         </View>
       </Row>
-      <Row label="Use custom font" description="Draw the whole interface — panels, dialogs, the agent chat — in a family of your choice.">
+      <Row label="Use custom font" description="Draw panels, dialogs, and agent chat in a font family of your choice.">
         <Toggle
           value={() => draft().useCustomFont}
           label="Use custom font"
           onChange={(value) => updateDraft({ useCustomFont: value })}
         />
       </Row>
-      <Row label="Interface font" description="The family every part of the interface uses.">
+      <Row label="Interface font" description="Font family used across the interface when custom font is on.">
         <FontPicker
           value={draft().uiFontFamily}
           label="Interface font family"
           families={UI_FONT_FAMILIES}
+          disabled={!draft().useCustomFont}
           onChange={(value) => updateDraft({ uiFontFamily: value })}
         />
       </Row>
-      <Row label="Fallback font" description="A family tried when the interface font lacks a character.">
+      <Row label="Fallback font" description="Tried when the interface font lacks a character.">
         <FontPicker
           value={draft().uiFontFallback}
           label="Interface fallback font"
           emptyLabel="None"
           families={UI_FONT_FAMILIES}
+          disabled={!draft().useCustomFont}
           onChange={(value) => updateDraft({ uiFontFallback: value })}
         />
       </Row>

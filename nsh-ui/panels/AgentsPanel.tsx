@@ -1,7 +1,7 @@
 // The Agents tool window: the session list, and nothing else. A session opens
 // as a tab in the editor island (`openAgentSession`), so the conversation has
 // the editor's width and this stays a scannable list of what needs the user.
-import { Scroll, Text, View, signal } from "nsh";
+import { Scroll, Text, View, effect, signal } from "nsh";
 import { Dialog, Input, Menu, MenuSeparator } from "nsh/base";
 import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
@@ -10,6 +10,7 @@ import { M, T, disabled, focusRing, fs } from "../theme";
 import type { AgentTask } from "../types";
 import {
   agentAge,
+  agentTaskTime,
   agentError,
   agentGroupLabel,
   agentLoaded,
@@ -18,6 +19,7 @@ import {
   agentStatusColor,
   agentTasks,
   filterAgentTimeGroups,
+  refreshAgentToday,
   agentCollapsedGroups,
   toggleAgentGroup,
   agentUnread,
@@ -163,6 +165,7 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
   const task = () => props.task();
   const selected = () => activeAgentTask() === task().id;
   const unread = () => !!agentUnread()[task().id];
+  const hovered = signal(false);
   const detail = () => (isAgentInterrupted(task()) ? "Interrupted" : task().status === "limited" ? "Usage limit" : "");
   const detailColor = () => (isAgentInterrupted(task()) ? T.warning : T.danger);
   const meta = () => {
@@ -179,12 +182,14 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
   };
   return (
     <View
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
       style={{
         minHeight: 46,
         flexDirection: "row",
         alignItems: "center",
         borderRadius: 7,
-        backgroundColor: selected() ? T.selected : "transparent",
+        backgroundColor: selected() ? T.selected : hovered() ? T.hover : "transparent",
       }}
     >
       <Button
@@ -202,7 +207,6 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
           borderRadius: 7,
           cursor: "pointer",
         }}
-        hoverStyle={{ backgroundColor: selected() ? T.selectedStrong : T.hover }}
         focusVisibleStyle={focusRing}
         accessibilityLabel={`${task().title}, ${agentGroupLabel(task())}`}
         accessibilityHint="Opens the conversation in the editor"
@@ -229,8 +233,8 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
             <If when={unread() && !selected()}>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: T.accent, flexShrink: 0 }} />
             </If>
-            <Text style={{ flexShrink: 0, color: T.faint, fontSize: fs(10), fontFamily: T.ui, numberOfLines: 1 }}>
-              {agentAge(task().updatedMs ?? task().createdMs)}
+            <Text style={{ flexShrink: 0, color: selected() ? T.selectedMuted : T.faint, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
+              {agentAge(agentTaskTime(task()))}
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
@@ -238,8 +242,8 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
               style={{
                 flexShrink: 1,
                 minWidth: 0,
-                color: T.faint,
-                fontSize: fs(10),
+                color: selected() ? T.selectedMuted : T.subtle,
+                fontSize: fs(11),
                 fontFamily: T.ui,
                 numberOfLines: 1,
               }}
@@ -247,24 +251,19 @@ function SessionRow(props: { task: () => AgentTask; onOpen: () => void }) {
               {meta()}
             </Text>
             <If when={!!detail()}>
-              <View
-                style={{
-                  height: 15,
-                  paddingHorizontal: 5,
-                  borderRadius: 4,
-                  backgroundColor: T.elev,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <Text style={{ color: detailColor(), fontSize: fs(9), fontWeight: "700", fontFamily: T.ui }}>{detail()}</Text>
-              </View>
+              <Text style={{ flexShrink: 0, color: selected() ? T.selectedMuted : T.faint, fontSize: fs(11), fontFamily: T.ui }}>
+                ·
+              </Text>
+              <Text style={{ flexShrink: 0, color: detailColor(), fontSize: fs(11), fontWeight: "500", fontFamily: T.ui }}>
+                {detail()}
+              </Text>
             </If>
           </View>
         </View>
       </Button>
-      <SessionMenu task={task} onOpen={props.onOpen} />
+      <View style={{ opacity: hovered() || selected() ? 1 : 0.35 }}>
+        <SessionMenu task={task} onOpen={props.onOpen} />
+      </View>
     </View>
   );
 }
@@ -275,11 +274,11 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
     <Button
       onPress={() => toggleAgentGroup(props.group())}
       style={{
-        height: 28,
+        height: 26,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        marginTop: 6,
+        marginTop: 8,
         paddingHorizontal: 8,
         borderRadius: 6,
         cursor: "pointer",
@@ -289,38 +288,31 @@ function GroupHeader(props: { label: () => string; count: () => number; group: (
       accessibilityLabel={`${props.label()}, ${props.count()} session${props.count() === 1 ? "" : "s"}`}
       accessibilityHint={collapsed() ? "Shows the group" : "Hides the group"}
     >
-      <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={10} opacity={0.6} />
+      <Icon name={collapsed() ? "chevron-right" : "chevron-down"} size={10} opacity={0.55} />
       <Text
         style={{
           flex: 1,
           minWidth: 0,
-          color: T.subtle,
-          fontSize: fs(10),
-          fontWeight: "700",
+          color: T.muted,
+          fontSize: M.tiny,
+          fontWeight: "500",
           fontFamily: T.ui,
           numberOfLines: 1,
         }}
       >
-        {props.label().toUpperCase()}
+        {props.label()}
       </Text>
-      <View
-        style={{
-          minWidth: 18,
-          height: 16,
-          paddingHorizontal: 5,
-          borderRadius: 8,
-          backgroundColor: T.elev,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{props.count()}</Text>
-      </View>
+      <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono }}>{props.count()}</Text>
     </Button>
   );
 }
 
 export function AgentsPanel(props: { onOpen?: (task: AgentTask) => void; onNewTask?: () => void } = {}) {
+  effect(() => {
+    refreshAgentToday();
+    const timer = setInterval(() => refreshAgentToday(), 60_000);
+    return () => clearInterval(timer);
+  });
   const groups = () => filterAgentTimeGroups(query());
   const anySessions = () => Object.keys(agentTasks()).length > 0;
   return (

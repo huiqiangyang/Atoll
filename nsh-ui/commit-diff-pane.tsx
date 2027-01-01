@@ -4,7 +4,7 @@
 import { Text, View } from "nsh";
 import { Button } from "./ui-button";
 import { M, T, focusRing } from "./theme";
-import { MOBILE } from "./mobile-ui";
+import { MOBILE, MobileTopBar } from "./mobile-ui";
 import { Icon, IconButton } from "./ui";
 import { baseName, openPath, relativePath } from "./workbench";
 import { closeCommitDiff, commitDetails, commitFileDiff, openCommitDiff, type CommitFile } from "./git";
@@ -105,50 +105,32 @@ export function CommitDiffPane(props: { mobile?: boolean } = {}) {
           </View>
         }
       >
-        <View style={{ flexShrink: 0, borderBottomWidth: 1, borderBottomColor: T.border, backgroundColor: T.elev }}>
-          <View style={{ height: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 }}>
-            <Button
-              onPress={closeCommitDiff}
-              style={{ height: 36, paddingHorizontal: 7, borderRadius: M.controlRadius, cursor: "pointer" }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Back to commit details"
-            >
-              <Text style={{ color: T.link, fontSize: MOBILE.body, fontFamily: T.ui }}>‹ Commit</Text>
-            </Button>
-            <Text style={{ flex: 1, minWidth: 0, color: T.fgStrong, fontSize: MOBILE.title, fontWeight: "600", fontFamily: T.ui, numberOfLines: 1 }}>
-              {baseName(view()?.file.path ?? "File")}
-            </Text>
-            <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>
+        <View style={{ flexShrink: 0, backgroundColor: T.island }}>
+          <MobileTopBar
+            title={baseName(view()?.file.path ?? "File")}
+            subtitle={relativePath(view()?.file.path ?? "")}
+            onBack={closeCommitDiff}
+          >
+            <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono, paddingHorizontal: 4 }}>
               {`${index() + 1}/${files().length}`}
             </Text>
-          </View>
-          <View style={{ height: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8 }}>
-            <Button
-              onPress={() => goFile(-1)}
+            <IconButton
+              icon="chevron-left"
+              label="Previous changed file"
+              size={17}
               disabled={index() <= 0}
-              style={{ height: 32, minWidth: 36, paddingHorizontal: 5, borderRadius: M.controlRadius, cursor: "pointer" }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Previous changed file"
-            >
-              <Icon name="chevron-left" size={14} opacity={index() <= 0 ? 0.35 : 1} />
-            </Button>
-            <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontWeight: "700", fontFamily: T.mono }}>{view()?.file.kind ?? ""}</Text>
-            <Text style={{ flex: 1, minWidth: 0, color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono, numberOfLines: 1 }}>
-              {relativePath(view()?.file.path ?? "")}
-            </Text>
-            <Button
-              onPress={() => goFile(1)}
+              style={{ width: 34, height: 34 }}
+              onPress={() => goFile(-1)}
+            />
+            <IconButton
+              icon="chevron-right"
+              label="Next changed file"
+              size={17}
               disabled={index() < 0 || index() >= files().length - 1}
-              style={{ height: 32, minWidth: 36, paddingHorizontal: 5, borderRadius: M.controlRadius, cursor: "pointer" }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Next changed file"
-            >
-              <Icon name="chevron-right" size={14} opacity={index() >= files().length - 1 ? 0.35 : 1} />
-            </Button>
-          </View>
+              style={{ width: 34, height: 34 }}
+              onPress={() => goFile(1)}
+            />
+          </MobileTopBar>
         </View>
       </If>
       <If when={view()?.loading}>

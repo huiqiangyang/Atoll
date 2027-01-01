@@ -33,12 +33,13 @@ import {
   agentTasks,
   filterAgentGroups,
   isAgentBusy,
+  isAgentInterrupted,
   openAgentSession,
   type AgentGroup,
 } from "./agent";
 import { errorText, rpc } from "./rpc";
 
-export type MobileTab = "files" | "git" | "agents" | "settings";
+export type MobileTab = "files" | "git" | "agents" | "terminal" | "settings";
 export type MobileView = "root" | "file" | "agent" | "agentHome";
 export type MobileGitPane = "changes" | "history";
 
@@ -53,6 +54,7 @@ export const MOBILE_TABS: Array<{ id: MobileTab; label: string; icon: string }> 
   { id: "agents", label: "Agents", icon: "tw-agents" },
   { id: "files", label: "Files", icon: "tw-project" },
   { id: "git", label: "Git", icon: "tw-vcs" },
+  { id: "terminal", label: "Terminal", icon: "tw-terminal" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
@@ -237,6 +239,7 @@ export function mobileActiveTask(): AgentTask | undefined {
 
 export function mobileSessionDetail(task: AgentTask): string {
   if (task.status === "needsInput") return "Needs input";
+  if (isAgentInterrupted(task)) return "Interrupted";
   if (task.status === "failed" || task.status === "limited") return agentGroupLabel(task);
   if (isAgentBusy(task)) return "Running";
   return "Ready";

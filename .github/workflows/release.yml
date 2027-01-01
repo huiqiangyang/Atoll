@@ -39,7 +39,8 @@ jobs:
   desktop:
     name: Package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    # The Windows package can take over an hour with NSH 0.11.
+    # The Windows package builds the bundled Rust server in release mode, which
+    # can take over an hour.
     timeout-minutes: 120
     strategy:
       fail-fast: false

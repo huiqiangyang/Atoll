@@ -5,6 +5,7 @@ import { MenuItem } from "../ui-menu-item";
 import { CheckBoxMark, ToggleSwitch as OptionToggle } from "../ui-toggle";
 import { M, T, disabled, focusRing, fs } from "../theme";
 import { closeDiff, openDiff } from "../diff";
+import { diffView } from "../diff-state";
 import type { ChangeKind, FileStatus } from "../types";
 import {
   CHANGE_LETTERS,
@@ -31,9 +32,9 @@ import {
   staging,
   unstage,
 } from "../git";
-import { VCS_COLORS } from "../workbench";
+import { VCS_COLORS, baseName } from "../workbench";
 import { pluginCommitMenus, runPluginCommand } from "../plugins";
-import { Icon, IconButton } from "../ui";
+import { Icon, IconButton, TooltipHint } from "../ui";
 const commitOptionsOpen = signal(false);
 const commitMessageHeight = signal(72);
 const commitMessageResizing = signal(false);
@@ -74,9 +75,9 @@ function GitButton(props: {
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       style={[
         {
-          height: props.mobile ? 38 : props.compact ? 22 : 26,
-          paddingHorizontal: props.mobile ? 12 : props.compact ? 5 : 8,
-          borderRadius: M.controlRadius,
+          height: props.mobile ? 42 : props.compact ? 22 : 26,
+          paddingHorizontal: props.mobile ? 14 : props.compact ? 5 : 8,
+          borderRadius: props.mobile ? 10 : M.controlRadius,
           borderWidth: 1,
           borderColor: props.primary ? T.accent : T.borderStrong,
           backgroundColor: props.primary ? T.accent : T.elev,
@@ -93,7 +94,7 @@ function GitButton(props: {
       disabledStyle={disabled}
     >
       <If when={props.icon}>
-        <Icon name={props.icon ?? ""} size={props.mobile ? 15 : 13} opacity={props.disabled ? 0.5 : 1} unfiltered={props.primary} />
+        <Icon name={props.icon ?? ""} size={props.mobile ? 15 : 13} opacity={props.disabled ? 0.5 : 1} onAccent={props.primary} />
       </If>
       <Text
         style={{
@@ -233,78 +234,108 @@ export function ChangeRowItem(props: { status: () => FileStatus; staged: boolean
     const value = kind();
     return value ? VCS_COLORS[value] : T.faint;
   };
+  const selected = () => diffView()?.path === props.status().path;
+  const hovered = signal(false);
+  const fileName = () => baseName(props.status().relPath);
+  const dirName = () => {
+    const rel = props.status().relPath;
+    const slash = rel.lastIndexOf("/");
+    return slash > 0 ? rel.slice(0, slash) : "";
+  };
   return (
     <View
+      onMouseEnter={() => hovered.set(true)}
+      onMouseLeave={() => hovered.set(false)}
       style={{
-        height: 26,
+        height: 27,
         flexDirection: "row",
         alignItems: "center",
-        gap: 5,
-        paddingLeft: 4,
+        gap: 4,
+        paddingLeft: 6,
         paddingRight: 2,
         borderRadius: M.rowRadius,
+        backgroundColor: selected() ? T.selected : hovered() ? T.hover : "transparent",
       }}
     >
       <Text
         style={{
-          width: 11,
+          width: 12,
           color: color(),
           fontSize: M.tiny,
           fontWeight: "700",
           fontFamily: T.mono,
+          flexShrink: 0,
         }}
       >
         {kind() ? CHANGE_LETTERS[kind()!] : "·"}
       </Text>
       <Button
         onPress={() => void openDiff(props.status().path, props.staged)}
+        tooltip={<TooltipHint text={props.status().relPath} />}
         style={{
           flex: 1,
           minWidth: 0,
-          height: 24,
+          height: 25,
           flexDirection: "row",
           alignItems: "center",
+          gap: 5,
           paddingHorizontal: 2,
           borderRadius: M.controlRadius,
           cursor: "pointer",
         }}
-        hoverStyle={{ backgroundColor: T.hover }}
         focusVisibleStyle={focusRing}
         accessibilityLabel={`Open diff for ${props.status().relPath}`}
       >
         <Text
           style={{
-            flex: 1,
+            flexShrink: 1,
             minWidth: 0,
-            color: T.fg,
+            color: selected() ? T.fgStrong : T.fg,
             fontSize: M.small,
+            fontWeight: selected() ? "500" : "400",
             fontFamily: T.ui,
             numberOfLines: 1,
           }}
         >
-          {props.status().relPath}
+          {fileName()}
         </Text>
+        <If when={!!dirName()}>
+          <Text
+            style={{
+              flex: 1,
+              minWidth: 0,
+              color: selected() ? T.selectedMuted : T.faint,
+              fontSize: fs(10),
+              fontFamily: T.ui,
+              numberOfLines: 1,
+            }}
+          >
+            {dirName()}
+          </Text>
+        </If>
       </Button>
-      <IconButton
-        icon={props.staged ? "remove" : "add"}
-        label={`${props.staged ? "Unstage" : "Stage"} ${props.status().relPath}`}
-        size={12}
-        disabled={isBusy()}
-        style={{ width: 20, height: 20 }}
-        onPress={() => {
-          const path = props.status().path;
-          void (props.staged ? unstage([path]) : stage([path]));
-        }}
-      />
-      <If when={!props.staged}>
+      <View style={{ flexDirection: "row", alignItems: "center", opacity: hovered() || selected() ? 1 : 0.4 }}>
         <IconButton
-          icon="discard"
-          label={`Discard changes in ${props.status().relPath}`}
+          icon={props.staged ? "remove" : "add"}
+          label={`${props.staged ? "Unstage" : "Stage"} ${props.status().relPath}`}
           size={12}
+          disabled={isBusy()}
           style={{ width: 20, height: 20 }}
-          onPress={() => requestDiscard([props.status().path])}
+          onPress={() => {
+            const path = props.status().path;
+            void (props.staged ? unstage([path]) : stage([path]));
+          }}
         />
-      </If>
+        <If when={!props.staged}>
+          <IconButton
+            icon="discard"
+            label={`Discard changes in ${props.status().relPath}`}
+            size={12}
+            style={{ width: 20, height: 20 }}
+            onPress={() => requestDiscard([props.status().path])}
+          />
+        </If>
+      </View>
     </View>
   );
 }
@@ -328,22 +359,26 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
     <View
       style={{
         flexShrink: 0,
-        padding: props.mobile ? 12 : 8,
-        gap: props.mobile ? 10 : 6,
-        borderTopWidth: 1,
+        paddingHorizontal: props.mobile ? 16 : 8,
+        paddingTop: props.mobile ? 8 : 8,
+        paddingBottom: props.mobile ? 16 : 8,
+        gap: props.mobile ? 12 : 6,
+        borderTopWidth: props.mobile ? 0 : 1,
         borderTopColor: T.border,
       }}
       onMouseMove={(event) => moveCommitHeightDrag(event.pagePosition)}
       onMouseUp={endCommitHeightDrag}
       onMouseLeave={endCommitHeightDrag}
     >
-      <View
-        onPressDown={(event) => beginCommitHeightDrag(event.pagePosition)}
-        style={{ height: 5, marginTop: -3, marginBottom: -2, borderRadius: 3, cursor: "row-resize" }}
-        hoverStyle={{ backgroundColor: T.accent }}
-        accessibilityLabel="Resize commit message"
-        accessibilityHint="Drag up or down to resize the commit message"
-      />
+      <If when={!props.mobile}>
+        <View
+          onPressDown={(event) => beginCommitHeightDrag(event.pagePosition)}
+          style={{ height: 5, marginTop: -3, marginBottom: -2, borderRadius: 3, cursor: "row-resize" }}
+          hoverStyle={{ backgroundColor: T.accent }}
+          accessibilityLabel="Resize commit message"
+          accessibilityHint="Drag up or down to resize the commit message"
+        />
+      </If>
       <Input autoCorrect={false}
         value={commitMessage()}
         onChange={({ value }) => commitMessage.set(value)}
@@ -354,20 +389,20 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
         autoComplete="off"
         readonly={isBusy()}
         style={{
-          height: commitMessageHeight(),
+          height: props.mobile ? 96 : commitMessageHeight(),
           minHeight: 44,
           maxHeight: 220,
-          paddingHorizontal: props.mobile ? 10 : 8,
-          paddingVertical: props.mobile ? 8 : 6,
-          lineHeight: props.mobile ? fs(19) : fs(17),
-          borderRadius: M.controlRadius,
+          paddingHorizontal: props.mobile ? 12 : 8,
+          paddingVertical: props.mobile ? 10 : 6,
+          lineHeight: props.mobile ? fs(20) : fs(17),
+          borderRadius: props.mobile ? 10 : M.controlRadius,
           borderWidth: 1,
           borderColor: T.borderStrong,
-          backgroundColor: T.island,
+          backgroundColor: props.mobile ? T.elev : T.island,
           color: T.fg,
           fontSize: props.mobile ? fs(14) : M.ui,
           fontFamily: T.ui,
-          placeholderColor: T.faint,
+          placeholderColor: props.mobile ? T.subtle : T.faint,
         }}
         focusStyle={{ borderColor: T.accent }}
       />
@@ -433,7 +468,7 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
           {status()}
         </Text>
       </View>
-      <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
+      <View style={{ flexDirection: "row", gap: props.mobile ? 8 : 5, alignItems: "center" }}>
         <GitButton
           label="Commit"
           icon="commit"
@@ -458,7 +493,7 @@ export function CommitFooter(props: { mobile?: boolean } = {}) {
           size={props.mobile ? 17 : 14}
           disabled={isBusy()}
           busy={pushing()}
-          style={{ width: props.mobile ? 40 : 26, height: props.mobile ? 38 : 26 }}
+          style={{ width: props.mobile ? 42 : 26, height: props.mobile ? 42 : 26 }}
           onPress={() => void push()}
         />
       </View>

@@ -91,7 +91,7 @@ loopback port; a client-only package or the web build connects to a configured
 Requirements:
 
 - Rust 1.100+ (the pinned toolchain is in `rust-toolchain.toml`)
-- [nsh](https://nsh.dev) CLI 0.11+ for the client (`export PATH="$PATH:$HOME/.nsh/bin"`)
+- [nsh](https://nsh.dev) CLI 0.12+ for the client (`export PATH="$PATH:$HOME/.nsh/bin"`)
 - Bun only for the mock backend; pnpm only when rebuilding a plugin's `web-src/`
 
 ```sh
@@ -189,9 +189,10 @@ What ends up in the server's `updates/` folder:
 - `notes.<tag>.md` if the manifest carries localized notes
 
 Nothing needs restarting: the files are read per request. Connected clients
-discover the release on their next update check — the OTA `.nshpkg` applies from the
-next start, desktop whole-app updates download and restart, and Android opens the
-APK URL from the server.
+discover the release on their next update check — the OTA `.nshpkg` downloads and
+restarts into the new workbench on every platform (on runtimes before NSH 0.12,
+Android and iOS run it from the next start), desktop whole-app updates download and
+restart, and Android opens the APK URL from the server.
 
 To place the files by hand instead:
 

@@ -41,7 +41,6 @@ pub(crate) fn package(id: &str) -> Option<&'static str> {
     Some(match id {
         "claude" => "@anthropic-ai/claude-code",
         "codex" => "@openai/codex",
-        "gemini" => "@google/gemini-cli",
         "opencode" => "opencode-ai",
         "copilot" => "@github/copilot",
         "qwen" => "@qwen-code/qwen-code",

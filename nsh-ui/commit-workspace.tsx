@@ -1,7 +1,7 @@
-// Git Log detail workspace. The commit list stays in the bottom Git tool
-// window; selecting a commit uses the main area for the diff and reserves a
-// bottom strip for details: changed files on the left, commit information on
-// the right. Both the strip height and the left/right split are draggable.
+// Git Log detail workspace. On desktop, selecting a commit uses the main area
+// for the diff and reserves a bottom strip for changed files and commit info.
+// On mobile, it switches to a full-screen phone layout: Files / Details tabs
+// with a pushed full-screen diff when a file is tapped.
 import { Scroll, Text, View, signal } from "nsh";
 import { Button } from "./ui-button";
 import { M, T, focusRing, fs } from "./theme";
@@ -11,10 +11,21 @@ import { formatDateTime } from "./format";
 import { DEFAULT_COMMIT_DETAILS, DEFAULT_COMMIT_FILES, commitDetailsHeight, commitFilesRatio, saveLayout } from "./layout";
 import { CommitDiffPane } from "./commit-diff-pane";
 import { closeCommitDetails, commitDetails, commitFileDiff, openCommitDiff, type CommitFile } from "./git";
+import { baseName } from "./workbench";
+import {
+  MOBILE,
+  MobileHairline,
+  MobileSegment,
+  MobileSurface,
+  MobileTopBar,
+  mobileDirName,
+  mobileToneWash,
+} from "./mobile-ui";
 
 const dragging = signal<"details" | "files" | null>(null);
 const workspaceWidth = signal(0);
 const workspaceHeight = signal(0);
+const mobileSection = signal<"files" | "details">("files");
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
@@ -37,9 +48,6 @@ function begin(kind: "details" | "files", page: { x: number; y: number }): void 
 
 function move(page: { x: number; y: number }): void {
   if (!drag) return;
-  // Only become a drag after the pointer moves: a click (or the first click of
-  // a double-click) must not cover the Splitter with the drag overlay, or the
-  // release never reaches its onPress.
   if (!drag.active) {
     if (Math.hypot(page.x - drag.startX, page.y - drag.startY) <= 4) return;
     drag = { ...drag, active: true };
@@ -80,7 +88,159 @@ function SectionHeader(props: { title: string; detail?: string }) {
   );
 }
 
+function commitKindBadge(kind: string): { letter: string; tone: "accent" | "success" | "danger" | "neutral" } {
+  const k = kind.toLowerCase();
+  if (k.startsWith("a")) return { letter: "A", tone: "success" };
+  if (k.startsWith("d")) return { letter: "D", tone: "danger" };
+  if (k.startsWith("r")) return { letter: "R", tone: "accent" };
+  return { letter: (kind[0] ?? "M").toUpperCase(), tone: "accent" };
+}
+
+function MobileCommitWorkspace() {
+  const details = () => commitDetails();
+  const commit = () => details()?.commit;
+  const files = () => details()?.files ?? [];
+  const parents = () => commit()?.parents ?? [];
+  return (
+    <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: T.island }}>
+      <If
+        when={commitFileDiff()}
+        else={
+          <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
+            <MobileTopBar
+              title={commit()?.shortId ?? "Commit"}
+              subtitle={commit()?.summary ?? ""}
+              onBack={closeCommitDetails}
+            />
+            <View style={{ paddingHorizontal: MOBILE.page, paddingTop: 10, paddingBottom: 8 }}>
+              <MobileSegment
+                value={() => mobileSection()}
+                onChange={(value) => mobileSection.set(value)}
+                options={[
+                  { value: "files", label: `Files (${files().length})` },
+                  { value: "details", label: "Details" },
+                ]}
+              />
+            </View>
+            <Scroll style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingTop: 4, paddingBottom: 20 }} scrollbar={false}>
+              <If when={mobileSection() === "files"}>
+                <If
+                  when={files().length > 0}
+                  else={
+                    <Text style={{ padding: MOBILE.page, color: T.subtle, fontSize: MOBILE.body, fontFamily: T.ui }}>
+                      No changed files in this commit.
+                    </Text>
+                  }
+                >
+                  <MobileSurface>
+                    <Each of={files()} key={(file: CommitFile) => file.path}>
+                      {(file) => {
+                        const badge = () => commitKindBadge(file().kind);
+                        const wash = () => mobileToneWash(badge().tone);
+                        const dir = () => mobileDirName(file().relPath);
+                        return (
+                          <View>
+                            <If when={files()[0]?.path !== file().path}>
+                              <MobileHairline inset={50} />
+                            </If>
+                            <Button
+                              onPress={() => {
+                                const current = details();
+                                if (current) void openCommitDiff(current.commit, file());
+                              }}
+                              accessibilityLabel={`Open changes in ${file().relPath}`}
+                              style={{
+                                minHeight: 54,
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 11,
+                                paddingHorizontal: 13,
+                                paddingVertical: 8,
+                                cursor: "pointer",
+                              }}
+                              hoverStyle={{ backgroundColor: T.hover }}
+                              focusVisibleStyle={focusRing}
+                            >
+                              <View
+                                style={{
+                                  width: 26,
+                                  height: 26,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: wash().border,
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  backgroundColor: wash().bg,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Text style={{ color: wash().fg, fontSize: MOBILE.micro, fontWeight: "700", fontFamily: T.mono }}>
+                                  {badge().letter}
+                                </Text>
+                              </View>
+                              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                                <Text style={{ color: T.fg, fontSize: MOBILE.row, fontWeight: "500", fontFamily: T.ui, numberOfLines: 1 }}>
+                                  {baseName(file().path)}
+                                </Text>
+                                <If when={!!dir()}>
+                                  <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono, numberOfLines: 1 }}>
+                                    {dir()}
+                                  </Text>
+                                </If>
+                              </View>
+                              <Icon name="chevron-right" size={14} opacity={0.45} />
+                            </Button>
+                          </View>
+                        );
+                      }}
+                    </Each>
+                  </MobileSurface>
+                </If>
+              </If>
+              <If when={mobileSection() === "details"}>
+                <MobileSurface style={{ padding: 14, gap: 10 }}>
+                  <Text style={{ color: T.fgStrong, fontSize: MOBILE.title, lineHeight: fs(22), fontWeight: "600", fontFamily: T.ui }}>
+                    {commit()?.summary ?? ""}
+                  </Text>
+                  <Text style={{ color: T.muted, fontSize: MOBILE.body, fontFamily: T.ui }}>
+                    {`${commit()?.author ?? ""} · ${formatDateTime(commit()?.timeMs ?? null)}`}
+                  </Text>
+                  <View style={{ height: 1, backgroundColor: T.border }} />
+                  <View style={{ gap: 6 }}>
+                    <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>
+                      {commit()?.id ?? ""}
+                    </Text>
+                    <If when={details()?.branches?.length}>
+                      <Text style={{ color: T.link, fontSize: MOBILE.label, lineHeight: fs(18), fontFamily: T.ui }}>
+                        {`Branches: ${details()?.branches.join(", ")}`}
+                      </Text>
+                    </If>
+                    <If when={parents().length > 0}>
+                      <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>
+                        {`Parent: ${parents()[0].slice(0, 8)}${parents().length > 1 ? ` +${parents().length - 1}` : ""}`}
+                      </Text>
+                    </If>
+                  </View>
+                  <If when={!!details()?.message && details()?.message.trim() !== commit()?.summary?.trim()}>
+                    <View style={{ height: 1, backgroundColor: T.border }} />
+                    <Text style={{ color: T.fg, fontSize: MOBILE.body, lineHeight: fs(20), fontFamily: T.mono }}>
+                      {details()?.message ?? ""}
+                    </Text>
+                  </If>
+                </MobileSurface>
+              </If>
+            </Scroll>
+          </View>
+        }
+      >
+        <CommitDiffPane mobile />
+      </If>
+    </View>
+  );
+}
+
 export function CommitWorkspace(props: { mobile?: boolean } = {}) {
+  if (props.mobile) return <MobileCommitWorkspace />;
   const details = () => commitDetails();
   const commit = () => details()?.commit;
   const selected = (file: CommitFile) => commitFileDiff()?.file.path === file.path;
@@ -112,7 +272,7 @@ export function CommitWorkspace(props: { mobile?: boolean } = {}) {
             </View>
           }
         >
-          <CommitDiffPane mobile={props.mobile} />
+          <CommitDiffPane />
         </If>
       </View>
 

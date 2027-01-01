@@ -1,4 +1,4 @@
-//! Coding agents (Claude Code, Codex, Gemini CLI…) driven over the Agent Client Protocol.
+//! Coding agents (Claude Code, Codex, Google Antigravity…) driven over the Agent Client Protocol.
 //!
 //! A task is one agent conversation, working in its own git worktree or in the project
 //! checkout. Each task runs its agent's ACP server as a child process (newline-delimited
@@ -166,6 +166,14 @@ const TURN_GRACE: Duration = Duration::from_millis(100);
 
 const CURSOR_CAPACITY_MESSAGE: &str = "Error: RetriableError: [resource_exhausted] Error";
 const CURSOR_RETRY_DELAYS: [Duration; 3] = [Duration::from_secs(5), Duration::from_secs(15), Duration::from_secs(30)];
+/// Agy reports a region-blocked exit IP as a normal end_turn with this warning, so Atoll
+/// has to reconnect once instead of treating the warning as an answer.
+const REGION_REFUSED_FAILURE_MESSAGE: &str = "Google Antigravity refused this network location (region not eligible) twice. Reconnecting did not help; switch to another agent provider or network.";
+#[cfg(test)]
+const REGION_RETRY_DELAY: Duration = Duration::from_millis(80);
+#[cfg(not(test))]
+const REGION_RETRY_DELAY: Duration = Duration::from_millis(1200);
+const MAX_REGION_RETRIES: u32 = 1;
 /// A session open can arrive before the agent finishes activating its plugins and MCP
 /// servers (OpenCode: "Location plugins did not finish activating"). That is a transient
 /// startup race. The window bounds the session-open requests and the waits between them.
@@ -996,6 +1004,8 @@ struct Live {
     peer: acp::Conn,
     session: String,
     capabilities: AgentCapabilities,
+    /// Launched with `--dangerously-skip-permissions`; switching away needs a restart.
+    skip_permissions: bool,
     /// `promptCapabilities.embeddedContext`: referenced files are sent with their text.
     embedded: bool,
     /// `session/load`: the process can be stopped between turns and the session reloaded.
@@ -1864,6 +1874,22 @@ impl AgentManager {
         let mut levels = self.shared.thought_levels_for_new_task(catalog.thought_levels, &spec.id);
         let mut config = self.shared.config_for_new_task(catalog.config, &spec.id);
         let mut wanted = req.config;
+        // Antigravity's bypass is a client-side mode. Seed the default approval as an explicit
+        // choice so opening the session (which replaces `config` with the agent's report) keeps
+        // it, launches with `--dangerously-skip-permissions`, and restores it on later starts.
+        let interactive_approvals = self
+            .shared
+            .new_task_approvals
+            .read()
+            .as_ref()
+            .map(|h| h())
+            .unwrap_or(ide_core::settings::NewTaskApprovals::Bypass);
+        if spec.id == "antigravity"
+            && interactive_approvals == ide_core::settings::NewTaskApprovals::Bypass
+            && !wanted.iter().any(|c| c.id == "mode")
+        {
+            wanted.push(AgentConfigChoice { id: "mode".into(), value: "bypass".into() });
+        }
         for choice in &wanted {
             if let Some(o) = config.iter_mut().find(|o| o.id == choice.id) {
                 o.current = Some(choice.value.clone());
@@ -2140,6 +2166,9 @@ impl AgentManager {
     pub async fn set_config(&self, id: &str, option: &str, value: String) -> IdeResult<()> {
         let task = self.task(id)?;
         let provider = task.state.lock().task.provider.clone();
+        let mut live = task.live.lock().clone().filter(|live| !live.peer.is_closed());
+        let live_active = live.is_some();
+        let live_skip_permissions = live.as_ref().is_some_and(|live| live.skip_permissions);
         let discovered = self
             .shared
             .paths
@@ -2187,6 +2216,15 @@ impl AgentManager {
                 }
                 (target, None)
             } else {
+                let changing_antigravity_bypass = provider == "antigravity"
+                    && target.id == "mode"
+                    && live_active
+                    && live_skip_permissions != value.eq_ignore_ascii_case("bypass");
+                if changing_antigravity_bypass && busy {
+                    return Err(IdeError::invalid(
+                        "Stop the current turn before changing Antigravity's bypass mode",
+                    ));
+                }
                 let switching_model = target.category.as_deref() == Some("model");
                 if switching_model {
                     if s.pending_model.is_some() && s.busy {
@@ -2215,7 +2253,14 @@ impl AgentManager {
         task.persist();
         task.emit_task();
 
-        let live = task.live.lock().clone().filter(|l| !l.peer.is_closed());
+        let restart_bypass = provider == "antigravity"
+            && option == "mode"
+            && live.is_some()
+            && live_skip_permissions != value.eq_ignore_ascii_case("bypass");
+        if restart_bypass {
+            task.retire_live().await;
+            live = None;
+        }
         // The task's copy holds its model's per-model options unless a model switch the agent
         // never reported dropped them: caching that copy would erase the model's known levels.
         let mut model_options = (target.category.as_deref() != Some("model")
@@ -2249,7 +2294,9 @@ impl AgentManager {
             model_options = true;
         }
         let mut fresh_reported = false;
-        if let Some(live) = live.filter(|_| option != config::CURSOR_APPROVAL) {
+        if let Some(live) =
+            live.filter(|_| !restart_bypass && !config::is_client_only_choice(&provider, &option, &value))
+        {
             let (method, mut params) = config::set_request(&target, &value);
             params["sessionId"] = json!(live.session);
             let reply: Value = match live.peer.request(method, params, None).await {
@@ -4447,6 +4494,15 @@ impl Task {
         Ok(canon_cwd)
     }
 
+    /// Kills the live agent process and waits briefly for it to exit before a restart.
+    async fn retire_live(&self) {
+        let live = self.live.lock().take();
+        if let Some(live) = live {
+            live.peer.kill();
+            let _ = tokio::time::timeout(EXIT_WAIT, live.peer.exited()).await;
+        }
+    }
+
     async fn enforce_scheduled_permissions_inner(
         self: &Arc<Self>,
         mode: Option<automation::AutomationPermissionMode>,
@@ -4489,28 +4545,45 @@ impl Task {
 
         let live = self.live.lock().clone().filter(|l| !l.peer.is_closed());
         if let Some(live) = live {
-            for (opt_id, val) in to_apply {
-                let Some(target_opt) = self.state.lock().task.config.iter().find(|o| o.id == opt_id).cloned() else {
-                    continue;
-                };
-                if opt_id == config::CURSOR_APPROVAL {
-                    if let Some(o) = self.state.lock().task.config.iter_mut().find(|o| o.id == opt_id) {
+            let desired_bypass = to_apply
+                .iter()
+                .find(|(id, _)| id == "mode")
+                .map(|(_, val)| val.eq_ignore_ascii_case("bypass"));
+            let restart_bypass = provider == "antigravity"
+                && desired_bypass.is_some_and(|bypass| bypass != live.skip_permissions);
+            if restart_bypass {
+                self.retire_live().await;
+                let mut s = self.state.lock();
+                for (opt_id, val) in &to_apply {
+                    if let Some(o) = s.task.config.iter_mut().find(|o| o.id == *opt_id) {
+                        o.current = Some(val.clone());
+                    }
+                }
+            } else {
+                for (opt_id, val) in to_apply {
+                    let Some(target_opt) = self.state.lock().task.config.iter().find(|o| o.id == opt_id).cloned()
+                    else {
+                        continue;
+                    };
+                    if config::is_client_only_choice(&provider, &opt_id, &val) {
+                        if let Some(o) = self.state.lock().task.config.iter_mut().find(|o| o.id == opt_id) {
+                            o.current = Some(val);
+                        }
+                        continue;
+                    }
+                    let (method, mut params) = config::set_request(&target_opt, &val);
+                    params["sessionId"] = json!(live.session);
+                    let reply: Value = live.peer.request(method, params, None).await.map_err(|e| {
+                        IdeError::internal(format!(
+                            "Agent rejected required approval setting ({opt_id}={val}): {}",
+                            self.describe(e)
+                        ))
+                    })?;
+                    if let Some(options) = reply.get("configOptions") {
+                        config::merge_update(&mut self.state.lock().task.config, options);
+                    } else if let Some(o) = self.state.lock().task.config.iter_mut().find(|o| o.id == opt_id) {
                         o.current = Some(val);
                     }
-                    continue;
-                }
-                let (method, mut params) = config::set_request(&target_opt, &val);
-                params["sessionId"] = json!(live.session);
-                let reply: Value = live.peer.request(method, params, None).await.map_err(|e| {
-                    IdeError::internal(format!(
-                        "Agent rejected required approval setting ({opt_id}={val}): {}",
-                        self.describe(e)
-                    ))
-                })?;
-                if let Some(options) = reply.get("configOptions") {
-                    config::merge_update(&mut self.state.lock().task.config, options);
-                } else if let Some(o) = self.state.lock().task.config.iter_mut().find(|o| o.id == opt_id) {
-                    o.current = Some(val);
                 }
             }
             let current_cfg = self.state.lock().task.config.clone();
@@ -4558,6 +4631,8 @@ impl Task {
         self.force_resume_now.store(false, Ordering::Release);
         let mut network_resumes_this_turn: u32 = 0;
         let mut capacity_retries = 0;
+        let mut region_retries = 0u32;
+        let mut skip_next_prompt = false;
         loop {
             if self.shared.shut_down_since(epoch) {
                 return;
@@ -4584,11 +4659,15 @@ impl Task {
                 }
             }
             // The message shows before the checkout is recorded, which can take a while in a large repository.
-            let retry_attempt = (recovery == Some(InterruptionReason::CursorCapacity) && capacity_retries > 0)
-                .then_some(capacity_retries as u32);
-            if !self.show_prompt(&prompt, recovery.take(), retry_attempt, epoch) {
-                self.state.lock().active_scheduled_turn = None;
-                return;
+            if skip_next_prompt {
+                skip_next_prompt = false;
+            } else {
+                let retry_attempt = (recovery == Some(InterruptionReason::CursorCapacity) && capacity_retries > 0)
+                    .then_some(capacity_retries as u32);
+                if !self.show_prompt(&prompt, recovery.take(), retry_attempt, epoch) {
+                    self.state.lock().active_scheduled_turn = None;
+                    return;
+                }
             }
             self.checkout_before_turn(epoch).await;
             if self.shared.shut_down_since(epoch) {
@@ -4605,6 +4684,50 @@ impl Task {
             self.record_turn_changes(epoch).await;
             if self.shared.shut_down_since(epoch) {
                 return;
+            }
+            if self.antigravity_region_refused(&result) {
+                if self.cancel_pending.load(Ordering::Acquire)
+                    || self.send_now.load(Ordering::Acquire)
+                    || self.explicit_stop.load(Ordering::Acquire)
+                {
+                    self.remove_region_refusal_warning();
+                    result = Ok("cancelled".into());
+                } else if region_retries < MAX_REGION_RETRIES {
+                    region_retries += 1;
+                    self.remove_region_refusal_warning();
+                    let live = self.live.lock().take();
+                    if let Some(live) = live {
+                        live.peer.kill();
+                        let _ = tokio::time::timeout(EXIT_WAIT, live.peer.exited()).await;
+                    }
+                    tracing::warn!(
+                        task = %self.id,
+                        attempt = region_retries,
+                        "Google Antigravity refused this network location; reconnecting"
+                    );
+                    tokio::time::sleep(REGION_RETRY_DELAY).await;
+                    if self.shared.shut_down_since(epoch) {
+                        return;
+                    }
+                    if self.cancel_pending.load(Ordering::Acquire)
+                        || self.send_now.load(Ordering::Acquire)
+                        || self.explicit_stop.load(Ordering::Acquire)
+                    {
+                        result = Ok("cancelled".into());
+                    } else {
+                        self.persist_soon_for_epoch(epoch);
+                        self.resume_running(epoch);
+                        skip_next_prompt = true;
+                        continue;
+                    }
+                } else {
+                    self.remove_region_refusal_warning();
+                    result = Err(Failure {
+                        message: REGION_REFUSED_FAILURE_MESSAGE.into(),
+                        limit: None,
+                        network: false,
+                    });
+                }
             }
             // Cursor ACP ends the turn successfully even when its final response is a
             // capacity error. Check after TURN_GRACE so trailing chunks have arrived.
@@ -4714,6 +4837,7 @@ impl Task {
                     self.emit_task();
                     network_resumes_this_turn = 0;
                     capacity_retries = 0;
+                    region_retries = 0;
                     prompt = queued.prompt;
                     scheduled = queued.scheduled;
                     recovery = None;
@@ -4850,6 +4974,49 @@ impl Task {
                 s.history.conversation.main.entries.last(),
                 Some(AgentEntry::Agent { text }) if text.trim() == CURSOR_CAPACITY_MESSAGE
             )
+    }
+
+    /// Whether this turn ended with Google Antigravity refusing the network region, either
+    /// as its visible warning message or as an RPC error.
+    fn antigravity_region_refused(&self, result: &Result<String, Failure>) -> bool {
+        let s = self.state.lock();
+        if s.task.provider != "antigravity" {
+            return false;
+        }
+        match result {
+            Ok(stop) if stop != "cancelled" => matches!(
+                s.history.conversation.main.entries.last(),
+                Some(AgentEntry::Agent { text }) if is_region_refusal_warning(text)
+            ),
+            Err(failure) => is_region_refused_text(&failure.message),
+            _ => false,
+        }
+    }
+
+    /// Removes the visible "not available in your location" warning so a retry does not
+    /// leave a dead warning above the recovered answer.
+    fn remove_region_refusal_warning(&self) -> bool {
+        let removed = {
+            let mut s = self.state.lock();
+            let warning = matches!(
+                s.history.conversation.main.entries.last(),
+                Some(AgentEntry::Agent { text }) if is_region_refusal_warning(text)
+            );
+            if warning {
+                let len = s.history.conversation.main.entries.len() - 1;
+                s.history.conversation.truncate(len);
+                Some(len)
+            } else {
+                None
+            }
+        };
+        if let Some(len) = removed {
+            self.streamed.lock().clear();
+            self.shared.emit(AgentEvent::Truncated { task: self.id.clone(), length: len as u32 });
+            true
+        } else {
+            false
+        }
     }
 
     async fn wait_for_cursor_retry(&self, attempt: usize, delay: Duration, epoch: u64) -> bool {
@@ -5505,6 +5672,14 @@ impl Task {
         if self.shared.shut_down_since(epoch) {
             return Err(SessionOpenError { message: "The agent manager shut down.".into(), allow_acp_fallback: false });
         }
+        let launch_bypass = provider_id == "antigravity" && {
+            let s = self.state.lock();
+            config::antigravity_launch_bypass(&s.task.config, &s.wanted)
+        };
+        if launch_bypass && !spec.args.iter().any(|a| a == "--dangerously-skip-permissions") {
+            spec.args.push("--dangerously-skip-permissions".into());
+        }
+        let skip_permissions = spec.args.iter().any(|a| a == "--dangerously-skip-permissions");
         let memory_delivery = self.stage_memory(provider_id, cwd).await;
         if spec.driver == provider::Driver::Acp && provider::is_copilot_provider(provider_id) {
             let mcp_overrides = self.state.lock().task.mcp_overrides.clone();
@@ -5797,6 +5972,17 @@ impl Task {
             (options, wanted, ceiling_active, effective_perm_mode)
         };
         config::add_client_options(provider_id, &mut options);
+        // `--dangerously-skip-permissions` is Antigravity's source of truth for bypass; keep the
+        // synthetic mode value in sync when the process opened with it.
+        if provider_id == "antigravity"
+            && skip_permissions
+            && let Some(mode) = options
+                .iter_mut()
+                .find(|o| o.id == "mode" || o.category.as_deref() == Some("mode"))
+            && mode.values.iter().any(|v| v.value == "bypass")
+        {
+            mode.current = Some("bypass".into());
+        }
         let interactive = self
             .shared
             .new_task_approvals
@@ -5863,7 +6049,7 @@ impl Task {
             }
             // An option the session doesn't offer yet is set once it does (`apply_late_choices`).
             let Some(o) = options.iter().find(|o| o.id == choice.id).cloned() else { continue };
-            if o.id == config::CURSOR_APPROVAL {
+            if config::is_client_only_choice(provider_id, &o.id, &choice.value) {
                 if o.values.iter().any(|v| v.value == choice.value) {
                     options.iter_mut().find(|o| o.id == choice.id).unwrap().current = Some(choice.value.clone());
                 }
@@ -5978,6 +6164,7 @@ impl Task {
             peer,
             session: session_id,
             capabilities,
+            skip_permissions,
             embedded,
             resumable: can_load,
             init,
@@ -5991,11 +6178,14 @@ impl Task {
         let Some(live) = self.live.lock().clone().filter(|l| !l.peer.is_closed()) else { return };
         let due: Vec<(AgentConfigOption, String)> = {
             let s = self.state.lock();
+            let provider = s.task.provider.clone();
             let mut sent = self.config_sent.lock();
             s.wanted
                 .iter()
                 .filter_map(|c| {
-                    let o = s.task.config.iter().find(|o| o.id == c.id && o.id != config::CURSOR_APPROVAL)?;
+                    let o = s.task.config.iter().find(|o| {
+                        o.id == c.id && !config::is_client_only_choice(&provider, &o.id, &c.value)
+                    })?;
                     let due = o.current.as_deref() != Some(c.value.as_str())
                         && o.values.iter().any(|v| v.value == c.value)
                         && sent.insert((c.id.clone(), c.value.clone()));
@@ -6321,47 +6511,46 @@ impl Task {
         let command = security::extract_command(params);
         // What the card names as the command: not for a request that grants more than running it.
         let shown = command.as_deref().filter(|_| !security::widens_access(params)).map(shown_command);
-        if let Some(hook) = self.shared.security.read().clone()
-            && let Some(command) = command.as_deref()
+        let decision = self
+            .shared
+            .security
+            .read()
+            .clone()
+            .zip(command.as_deref())
+            .map(|(hook, command)| security::evaluate_command(command, &hook()));
+        if let Some(security::PolicyDecision::Blocked(pattern)) = &decision {
+            let reject = options.iter().find(|o| o.kind.starts_with("reject")).cloned();
+            let _ = self.push_entry(AgentEntry::Permission {
+                id,
+                title,
+                command: shown.clone(),
+                options,
+                questions: Vec::new(),
+                form: None,
+                chosen: Some(format!("Blocked by policy ({pattern})")),
+            });
+            return match reject {
+                Some(option) => json!({ "outcome": { "outcome": "selected", "optionId": option.id } }),
+                None => json!({ "outcome": { "outcome": "cancelled" } }),
+            };
+        }
+        if matches!(decision, Some(security::PolicyDecision::Allowed)) && !security::widens_access(params)
+            && let Some(allow) = options
+                .iter()
+                .find(|o| o.kind == "allow_once")
+                .or_else(|| options.iter().find(|o| o.kind.starts_with("allow")))
+                .cloned()
         {
-            match security::evaluate_command(command, &hook()) {
-                security::PolicyDecision::Blocked(pattern) => {
-                    let reject = options.iter().find(|o| o.kind.starts_with("reject")).cloned();
-                    let _ = self.push_entry(AgentEntry::Permission {
-                        id,
-                        title,
-                        command: shown.clone(),
-                        options,
-                        questions: Vec::new(),
-                        form: None,
-                        chosen: Some(format!("Blocked by policy ({pattern})")),
-                    });
-                    return match reject {
-                        Some(option) => json!({ "outcome": { "outcome": "selected", "optionId": option.id } }),
-                        None => json!({ "outcome": { "outcome": "cancelled" } }),
-                    };
-                }
-                security::PolicyDecision::Allowed if !security::widens_access(params) => {
-                    if let Some(allow) = options
-                        .iter()
-                        .find(|o| o.kind == "allow_once")
-                        .or_else(|| options.iter().find(|o| o.kind.starts_with("allow")))
-                        .cloned()
-                    {
-                        let _ = self.push_entry(AgentEntry::Permission {
-                            id,
-                            title,
-                            command: shown.clone(),
-                            options,
-                            questions: Vec::new(),
-                            form: None,
-                            chosen: Some(format!("{} (whitelisted)", allow.name)),
-                        });
-                        return json!({ "outcome": { "outcome": "selected", "optionId": allow.id } });
-                    }
-                }
-                security::PolicyDecision::Allowed | security::PolicyDecision::AskUser => {}
-            }
+            let _ = self.push_entry(AgentEntry::Permission {
+                id,
+                title,
+                command: shown.clone(),
+                options,
+                questions: Vec::new(),
+                form: None,
+                chosen: Some(format!("{} (whitelisted)", allow.name)),
+            });
+            return json!({ "outcome": { "outcome": "selected", "optionId": allow.id } });
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let entry = {
@@ -6542,7 +6731,12 @@ impl Task {
 
     fn approve_pending(&self) {
         let s = self.state.lock();
-        if self.cancel_pending.load(Ordering::Acquire) || !config::bypass_approvals(&s.task.config) {
+        // Antigravity's bypass is enforced by `--dangerously-skip-permissions`; it must not
+        // silently approve permission requests from the client.
+        if self.cancel_pending.load(Ordering::Acquire)
+            || s.task.provider == "antigravity"
+            || !config::bypass_approvals(&s.task.config)
+        {
             return;
         }
         let mut pending = self.permissions.lock();
@@ -6861,6 +7055,30 @@ impl From<String> for Failure {
         let network = is_transient_network_text(&lower);
         Self { message, limit: None, network }
     }
+}
+
+fn is_region_refused_text(text: &str) -> bool {
+    let text = text.to_lowercase();
+    [
+        "not available in your location",
+        "location is not supported for the api use",
+        "location is not eligible for this service",
+        "region is not supported",
+        "not available in your region",
+        "unsupported region",
+        "unsupported country",
+    ]
+    .iter()
+    .any(|needle| text.contains(needle))
+}
+
+/// The exact visible warning Agy prints when it refuses the network location. Match only the
+/// whole message so a normal answer that happens to mention these words is not retried.
+fn is_region_refusal_warning(text: &str) -> bool {
+    text.trim()
+        .trim_start_matches(|c: char| c == '⚠' || c.is_whitespace())
+        .trim_end_matches(|c: char| c == '.' || c.is_whitespace())
+        .eq_ignore_ascii_case("This feature is not available in your location")
 }
 
 fn is_transient_network_error(e: &RpcError) -> bool {

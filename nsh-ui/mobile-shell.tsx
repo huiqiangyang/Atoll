@@ -1,6 +1,6 @@
-// A phone-first shell. Desktop keeps its three-island workbench; below 760 px
-// the same state modules drive one screen at a time: Files, Git, Agents, with
-// file/diff/commit/conversation screens pushed over them.
+// A phone-first shell ("Tactile Islands"). Desktop keeps its three-island
+// workbench; below 760 px the same state modules drive one screen at a time
+// anchored by a floating island tab dock.
 import { Text, View, effect, platform, safeArea } from "nsh";
 import { Menu } from "nsh/base";
 import { BackHandler, Haptics } from "nsh/mobile";
@@ -9,20 +9,28 @@ import { Icon, IconButton } from "./ui";
 import { M, T, focusRing, fs } from "./theme";
 import { EditorView } from "./editor";
 import { GitHistoryPanel } from "./panels/GitHistoryPanel";
-import { AgentConversation, AgentHome } from "./agent-view";
-import { MOBILE, MobileTopBar } from "./mobile-ui";
+import { AgentConversation, AgentHeaderMetrics, AgentHome, agentHeaderSubtitle } from "./agent-view";
+import {
+  MOBILE,
+  MobileRootHeader,
+  MobileSegment,
+  MobileTopBar,
+  mobileCardBorder,
+  mobileDockShadow,
+} from "./mobile-ui";
 import { MobileFiles } from "./mobile-files";
 import { MobileGitChanges } from "./mobile-git";
 import { MobileAgents } from "./mobile-agents";
 import { MobileSettings } from "./mobile-settings";
+import { TerminalPanel } from "./terminal-panel";
 import { MenuItem } from "./ui-menu-item";
 import { DiffView } from "./diff-view";
 import { CommitWorkspace } from "./commit-workspace";
 import { CommitOptionsDialog, DiscardDialog } from "./panels/CommitPanel";
 import { MergeDialog } from "./merge-view";
-import { activeTab, cursor, languageLabel, refreshVcs, relativePath } from "./workbench";
+import { activeTab, cursor, ensureTerminal, languageLabel, projectName, refreshVcs, relativePath, resetTerminal, terminalStarted, terminalTitle } from "./workbench";
 import { agentAttentionCount } from "./agent";
-import { openBlame, showFileHistory } from "./git";
+import { loadBranches, loadHistory, openBlame, showFileHistory } from "./git";
 import { closeDiffState, diffView } from "./diff-state";
 import { diffMode } from "./diff";
 import { closeCommitView, commitViewOpen } from "./commit-view-state";
@@ -53,88 +61,101 @@ function TabBar() {
     <View
       style={{
         flexShrink: 0,
-        flexDirection: "row",
-        borderTopWidth: 1,
-        borderTopColor: T.border,
-        backgroundColor: T.elev,
-        paddingBottom: inset().bottom,
+        paddingHorizontal: MOBILE.page - 2,
+        paddingTop: 6,
+        paddingBottom: Math.max(10, inset().bottom),
+        backgroundColor: T.island,
       }}
     >
-      <Each of={tabs} key={(tab) => tab.id}>
-        {(tab) => {
-          const active = () => mobileTab() === tab().id;
-          const badge = () => (tab().id === "git" ? mobileChangeCount() : tab().id === "agents" ? agentAttentionCount() : 0);
-          return (
-            <Button
-              onPress={() => {
-                Haptics.selection();
-                showMobileRoot(tab().id);
-              }}
-              style={{
-                flex: 1,
-                height: 52,
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 3,
-                position: "relative",
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel={tab().label}
-            >
-              <View
-                testID="mobile-tab-indicator"
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: "50%",
-                  marginLeft: -15,
-                  width: 30,
-                  height: 2,
-                  borderRadius: 1,
-                  backgroundColor: T.accent,
-                  opacity: active() ? 1 : 0,
-                }}
-              />
-              <View style={{ position: "relative" }}>
-                <Icon name={tab().icon} size={21} opacity={active() ? 1 : 0.65} />
-                <If when={badge() > 0}>
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: -4,
-                      right: -8,
-                      minWidth: 15,
-                      height: 15,
-                      paddingHorizontal: 3,
-                      borderRadius: 8,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: T.accent,
-                    }}
-                  >
-                    <Text style={{ color: T.onAccent, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
-                      {badge() > 99 ? "99+" : String(badge())}
-                    </Text>
-                  </View>
-                </If>
-              </View>
-              <Text
-                style={{
-                  color: active() ? T.fgStrong : T.faint,
-                  fontSize: MOBILE.tab,
-                  fontWeight: active() ? "600" : "400",
-                  fontFamily: T.ui,
-                }}
-              >
-                {tab().label}
-              </Text>
-            </Button>
-          );
+      <View
+        style={{
+          height: MOBILE.tabBar,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 5,
+          gap: 3,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: mobileCardBorder(),
+          backgroundColor: T.popup,
+          boxShadow: mobileDockShadow(),
         }}
-      </Each>
+      >
+        <Each of={tabs} key={(tab) => tab.id}>
+          {(tab) => {
+            const active = () => mobileTab() === tab().id;
+            const badge = () => (tab().id === "git" ? mobileChangeCount() : tab().id === "agents" ? agentAttentionCount() : 0);
+            return (
+              <Button
+                onPress={() => {
+                  Haptics.selection();
+                  showMobileRoot(tab().id);
+                }}
+                style={{
+                  flex: 1,
+                  height: 50,
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 2,
+                  borderRadius: 15,
+                  borderWidth: 1,
+                  borderColor: active() ? T.selectedStrong : "transparent",
+                  backgroundColor: active() ? T.selected : "transparent",
+                  cursor: "pointer",
+                }}
+                hoverStyle={{ backgroundColor: active() ? T.selected : T.hover }}
+                focusVisibleStyle={focusRing}
+                accessibilityLabel={tab().label}
+              >
+                <View style={{ position: "relative", alignItems: "center", justifyContent: "center" }}>
+                  <Icon name={tab().icon} size={19} opacity={active() ? 1 : 0.62} />
+                  <If when={badge() > 0}>
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: -5,
+                        right: -12,
+                        minWidth: 16,
+                        height: 16,
+                        paddingHorizontal: 4,
+                        borderRadius: 8,
+                        borderWidth: 1.5,
+                        borderColor: active() ? T.selected : T.popup,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: tab().id === "agents" ? T.warning : T.accent,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: tab().id === "agents" ? "#1a1408" : T.onAccent,
+                          fontSize: fs(9),
+                          fontWeight: "700",
+                          fontFamily: T.ui,
+                          numberOfLines: 1,
+                        }}
+                      >
+                        {badge() > 99 ? "99+" : String(badge())}
+                      </Text>
+                    </View>
+                  </If>
+                </View>
+                <Text
+                  style={{
+                    color: active() ? T.fgStrong : T.subtle,
+                    fontSize: MOBILE.tab,
+                    fontWeight: active() ? "600" : "500",
+                    fontFamily: T.ui,
+                  }}
+                >
+                  {tab().label}
+                </Text>
+              </Button>
+            );
+          }}
+        </Each>
+      </View>
     </View>
   );
 }
@@ -143,45 +164,21 @@ function GitSegments() {
   return (
     <View
       style={{
-        height: 40,
         flexShrink: 0,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        paddingHorizontal: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: T.border,
+        paddingHorizontal: MOBILE.page,
+        paddingTop: 6,
+        paddingBottom: 8,
         backgroundColor: T.island,
       }}
     >
-      <Each of={[{ id: "changes" as const, label: "Changes" }, { id: "history" as const, label: "History" }]} key={(item) => item.id}>
-        {(item) => {
-          const active = () => mobileGitPane() === item().id;
-          return (
-            <Button
-              onPress={() => mobileGitPane.set(item().id)}
-              style={[
-                {
-                  flex: 1,
-                  height: 32,
-                  borderRadius: M.controlRadius,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                },
-                active() && { backgroundColor: T.selected },
-              ]}
-              hoverStyle={{ backgroundColor: active() ? T.selected : T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel={item().label}
-            >
-              <Text style={{ color: active() ? T.fgStrong : T.muted, fontSize: M.small, fontWeight: active() ? "600" : "400", fontFamily: T.ui }}>
-                {item().label}
-              </Text>
-            </Button>
-          );
-        }}
-      </Each>
+      <MobileSegment
+        value={() => mobileGitPane()}
+        onChange={(value) => mobileGitPane.set(value)}
+        options={[
+          { value: "changes", label: "Changes" },
+          { value: "history", label: "History" },
+        ]}
+      />
     </View>
   );
 }
@@ -205,11 +202,11 @@ function FileScreen() {
   const tab = () => activeTab();
   const change = () => mobileActiveFileChange();
   const menuStyle = {
-    height: 36,
+    height: 40,
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    gap: 8,
-    paddingHorizontal: 10,
+    gap: 10,
+    paddingHorizontal: 12,
     borderRadius: M.controlRadius,
     cursor: "pointer" as const,
   };
@@ -224,7 +221,7 @@ function FileScreen() {
           offset={4}
           placement="bottom"
           align="end"
-          popupStyle={{ minWidth: 190, padding: 4, borderRadius: M.islandRadius, borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.popup, boxShadow: T.shadowMenu }}
+          popupStyle={{ minWidth: 200, padding: 4, borderRadius: M.islandRadius, borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.popup, boxShadow: T.shadowMenu }}
           trigger={
             <IconButton icon="more" label="File actions" size={18} style={{ width: MOBILE.iconButton, height: MOBILE.iconButton }} onPress={() => undefined} />
           }
@@ -240,7 +237,7 @@ function FileScreen() {
             focusStyle={{ backgroundColor: T.hover }}
           >
             <Icon name="history" size={14} />
-            <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>Show History</Text>
+            <Text style={{ color: T.fg, fontSize: MOBILE.body, fontFamily: T.ui }}>Show History</Text>
           </MenuItem>
           <MenuItem
             onSelect={() => {
@@ -251,7 +248,7 @@ function FileScreen() {
             focusStyle={{ backgroundColor: T.hover }}
           >
             <Icon name="tw-vcs" size={14} />
-            <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>Annotate with Git Blame</Text>
+            <Text style={{ color: T.fg, fontSize: MOBILE.body, fontFamily: T.ui }}>Annotate with Git Blame</Text>
           </MenuItem>
         </Menu>
       </MobileTopBar>
@@ -260,10 +257,10 @@ function FileScreen() {
       </If>
       <View
         style={{
-          height: 24 + safeArea().bottom,
+          height: MOBILE.footer + safeArea().bottom,
           flexShrink: 0,
           paddingBottom: safeArea().bottom,
-          paddingHorizontal: 12,
+          paddingHorizontal: MOBILE.page,
           flexDirection: "row",
           alignItems: "center",
           gap: 10,
@@ -272,40 +269,57 @@ function FileScreen() {
           backgroundColor: T.elev,
         }}
       >
-        <Text style={{ color: T.subtle, fontSize: MOBILE.meta, fontFamily: T.mono }}>
+        <Text style={{ color: T.muted, fontSize: MOBILE.micro, fontFamily: T.mono }}>
           {`Ln ${cursor().line}, Col ${cursor().column}`}
         </Text>
         <If when={!!change()}>
-          <Text style={{ color: change()!.color, fontSize: MOBILE.meta, fontWeight: "700", fontFamily: T.mono }}>
+          <Text style={{ color: change()!.color, fontSize: MOBILE.micro, fontWeight: "700", fontFamily: T.mono }}>
             {change()!.letter}
           </Text>
         </If>
         <View style={{ flex: 1 }} />
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{languageLabel(tab()?.language) || "Plain Text"}</Text>
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
-        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
+        <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>{languageLabel(tab()?.language) || "Plain Text"}</Text>
+        <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
+        <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
       </View>
     </View>
   );
 }
 
 function RootScreen() {
+  const refreshGit = () => {
+    void refreshVcs();
+    if (mobileGitPane() === "history") {
+      void loadBranches();
+      void loadHistory();
+    }
+  };
   return (
-    <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
+    <View style={{ flex: 1, minHeight: 0, flexDirection: "column", backgroundColor: T.island }}>
       <If when={mobileTab() === "files"}>
         <FilesRoot />
       </If>
       <If when={mobileTab() === "git"}>
         <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-          <MobileTopBar title="Git" subtitle={mobileBranchLabel()}>
+          <MobileRootHeader
+            title="Git"
+            badge={mobileBranchLabel()}
+          >
             <IconButton
               icon="refresh"
               label="Refresh Git"
-              size={18}
-              style={{ width: MOBILE.iconButton, height: MOBILE.iconButton }}
-              onPress={() => void refreshVcs()}
+              size={17}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: mobileCardBorder(),
+                backgroundColor: T.elev,
+              }}
+              onPress={refreshGit}
             />
-          </MobileTopBar>
+          </MobileRootHeader>
           <GitSegments />
           <View style={{ flex: 1, minHeight: 0 }}>
             <If when={mobileGitPane() === "changes"}>
@@ -319,15 +333,24 @@ function RootScreen() {
       </If>
       <If when={mobileTab() === "agents"}>
         <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-          <MobileTopBar title="Agents" subtitle={`${mobileSessionCount()} session${mobileSessionCount() === 1 ? "" : "s"}`}>
+          <MobileRootHeader
+            title="Agents"
+            badge={String(mobileSessionCount())}
+          >
             <IconButton
               icon="add"
               label="New Agent Task"
-              size={19}
-              style={{ width: MOBILE.iconButton, height: MOBILE.iconButton }}
+              size={18}
+              onAccent
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: T.accent,
+              }}
               onPress={newMobileAgentTask}
             />
-          </MobileTopBar>
+          </MobileRootHeader>
           <MobileAgents
             onOpen={(task) => {
               Haptics.selection();
@@ -335,6 +358,36 @@ function RootScreen() {
             }}
             onNewTask={newMobileAgentTask}
           />
+        </View>
+      </If>
+      <If when={mobileTab() === "terminal"}>
+        <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
+          <MobileRootHeader
+            title="Terminal"
+            subtitle={terminalTitle() || projectName()}
+          >
+            <IconButton
+              icon="refresh"
+              label="Restart terminal"
+              size={17}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: mobileCardBorder(),
+                backgroundColor: T.elev,
+              }}
+              onPress={() => {
+                resetTerminal();
+                terminalStarted.set(true);
+                void ensureTerminal();
+              }}
+            />
+          </MobileRootHeader>
+          <View style={{ flex: 1, minHeight: 0, paddingHorizontal: MOBILE.page - 6, paddingBottom: 4 }}>
+            <TerminalPanel mobile />
+          </View>
         </View>
       </If>
       <If when={mobileTab() === "settings"}>
@@ -418,15 +471,19 @@ export function MobileShell() {
           <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingBottom: inset().bottom }}>
             <MobileTopBar
               title={task()?.title ?? "Agent"}
+              subtitle={agentHeaderSubtitle(task())}
               onBack={() => showMobileRoot("agents")}
-            />
-            <AgentConversation task={taskId} />
+            >
+              <AgentHeaderMetrics task={task} compact />
+            </MobileTopBar>
+            <AgentConversation task={taskId} mobile />
           </View>
         </If>
         <If when={mobileView() === "agentHome" && tab()?.kind === "agentHome"}>
           <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingBottom: inset().bottom }}>
             <MobileTopBar
               title="New Agent Task"
+              subtitle={projectName()}
               onBack={() => showMobileRoot("agents")}
             />
             <AgentHome hideHeader mobile />

@@ -36,11 +36,11 @@ function ToolSection(props: { title: string; items: ToolInfo[]; empty: string })
   return (
     <If when={props.items.length > 0}>
       <View style={{ marginBottom: 14 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 26 }}>
-          <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
-            {props.title.toUpperCase()}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 28 }}>
+          <Text style={{ color: T.muted, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+            {props.title}
           </Text>
-          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui }}>{props.items.length}</Text>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{props.items.length}</Text>
         </View>
         <Each of={props.items} key={(tool) => tool.name}>
           {(tool) => <ToolRow tool={tool()} />}
@@ -68,20 +68,21 @@ function filtered(): ToolInfo[] {
 }
 
 function StatusBadge(props: { tool: ToolInfo }) {
+  const missing = () => props.tool.status === "missing";
+  const color = () => (missing() ? T.faint : statusColor(props.tool.status));
   return (
-    <View
-      style={{
-        height: 18,
-        paddingHorizontal: 6,
-        borderRadius: 9,
-        borderWidth: 1,
-        borderColor: statusColor(props.tool.status),
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Text style={{ color: statusColor(props.tool.status), fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
-        {statusLabel(props.tool.status)}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      <View
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: color(),
+          opacity: missing() ? 0.6 : 1,
+        }}
+      />
+      <Text style={{ color: color(), fontSize: M.tiny, fontWeight: missing() ? "400" : "500", fontFamily: T.ui }}>
+        {missing() ? "Not installed" : statusLabel(props.tool.status)}
       </Text>
     </View>
   );
@@ -280,7 +281,7 @@ export function LanguageServersSettings() {
         </Text>
       </If>
       <ToolSection title="Installed" items={installedTools()} empty="None installed." />
-      <ToolSection title="Not installed" items={missingTools()} empty="Everything is installed." />
+      <ToolSection title="Available" items={missingTools()} empty="Everything is installed." />
       <If when={languages().length > 0}>
         <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.ui, lineHeight: fs(16) }}>
           {languages().length} language{languages().length === 1 ? "" : "s"} supported by the host.

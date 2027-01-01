@@ -1155,7 +1155,9 @@ export function EditorIsland() {
             <EditorSplit />
           </If>
           <If when={splitMode() === "none"}>
-            <TabStrip />
+            <If when={tabs().length > 0}>
+              <TabStrip />
+            </If>
             <TabContent tab={tab} empty={<AgentWelcome />} />
           </If>
         </If>

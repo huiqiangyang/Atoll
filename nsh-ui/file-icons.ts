@@ -1,9 +1,11 @@
 import { pluginFileIcon } from "./plugin-icons";
 
 export function fileIcon(name: string): string {
-  const plugin = pluginFileIcon(name);
+  const slash = Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\"));
+  const base = slash >= 0 ? name.slice(slash + 1) : name;
+  const plugin = pluginFileIcon(base);
   if (plugin) return plugin;
-  const lower = name.toLowerCase();
+  const lower = base.toLowerCase();
   if (lower === "dockerfile") return "file-text";
   if (lower === "makefile") return "file-text";
   const dot = lower.lastIndexOf(".");

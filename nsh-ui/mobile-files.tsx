@@ -1,9 +1,19 @@
-// Mobile Files: a search entry, recent files and the shared project tree.
+// Mobile Files: project identity header, recessed search, grouped recent files
+// and the shared project tree.
 import { Text, View, effect } from "nsh";
 import { Button } from "./ui-button";
-import { Icon, projectLabel } from "./ui";
-import { M, T, focusRing } from "./theme";
-import { MOBILE, MobileSectionHeader, MobileSearchButton, MobileTopBar } from "./mobile-ui";
+import { Icon, IconButton, ProjectAvatar, projectLabel } from "./ui";
+import { T, focusRing } from "./theme";
+import {
+  MOBILE,
+  MobileHairline,
+  MobileRootHeader,
+  MobileSearchButton,
+  MobileSectionHeader,
+  MobileSurface,
+  mobileCardBorder,
+  mobileDirName,
+} from "./mobile-ui";
 import { ProjectTree } from "./project-tree";
 import { fileIcon } from "./file-icons";
 import {
@@ -11,9 +21,7 @@ import {
   newEntryKind,
   newEntryName,
   newEntryOpen,
-  openFile,
   openPalette,
-  openPath,
   project,
   refreshLoadedDirs,
   relativePath,
@@ -40,70 +48,123 @@ export function MobileFiles(props: { onOpen: (entry: FileEntry) => void; onOpenP
   });
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}>
-      <MobileTopBar
-        title="Files"
-        subtitle={mobileFilesSubtitle() || projectLabel()}
+      <MobileRootHeader
+        title={projectLabel()}
+        subtitle={mobileFilesSubtitle() || "Files"}
+        leading={<ProjectAvatar name={projectLabel()} size={28} />}
         onTitlePress={() => welcome.set(true)}
       >
-        <IconButtonLike icon="refresh" label="Refresh files" onPress={() => refreshLoadedDirs()} />
-        <IconButtonLike icon="add" label="New file or folder" onPress={newFile} />
-      </MobileTopBar>
+        <IconButton
+          icon="refresh"
+          label="Refresh files"
+          size={17}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: mobileCardBorder(),
+            backgroundColor: T.elev,
+          }}
+          onPress={() => refreshLoadedDirs()}
+        />
+        <IconButton
+          icon="add"
+          label="New file or folder"
+          size={18}
+          onAccent
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 11,
+            backgroundColor: T.accent,
+          }}
+          onPress={newFile}
+        />
+      </MobileRootHeader>
       <MobileSearchButton placeholder="Search files, symbols and actions…" onPress={() => openPalette("everywhere")} />
       <If when={mobileRecentFiles().length > 0}>
         <Button
           onPress={() => mobileRecentOpen.update((value) => !value)}
           style={{
-            height: 40,
+            height: MOBILE.sectionBar,
+            marginTop: 8,
             flexDirection: "row",
             alignItems: "center",
             gap: 6,
-            paddingHorizontal: MOBILE.page,
+            paddingHorizontal: MOBILE.page + 2,
             cursor: "pointer",
           }}
           hoverStyle={{ backgroundColor: T.hover }}
           focusVisibleStyle={focusRing}
           accessibilityLabel={mobileRecentOpen() ? "Collapse recent files" : "Expand recent files"}
         >
-          <Text style={{ flex: 1, color: T.subtle, fontSize: MOBILE.section, fontWeight: "700", fontFamily: T.ui }}>
-            RECENT
+          <Icon name={mobileRecentOpen() ? "chevron-down" : "chevron-right"} size={12} opacity={0.6} />
+          <Text style={{ flex: 1, color: T.muted, fontSize: MOBILE.label, fontWeight: "600", fontFamily: T.ui }}>
+            Recent
           </Text>
-          <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono }}>
+          <Text style={{ color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.mono }}>
             {String(mobileRecentFiles().length)}
           </Text>
-          <Icon name={mobileRecentOpen() ? "chevron-down" : "chevron-right"} size={13} opacity={0.65} />
         </Button>
         <If when={mobileRecentOpen()}>
-        <Each of={mobileRecentFiles()} key={(path) => path}>
-          {(path) => (
-            <Button
-              onPress={() => props.onOpenPath(path())}
-              style={{
-                height: 48,
-                marginHorizontal: 8,
-                paddingHorizontal: 8,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 9,
-                borderRadius: 8,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: T.hover }}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel={`Open recent ${relativePath(path())}`}
-            >
-              <Icon name={fileIcon(path())} size={18} />
-              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <TextLine text={baseName(path())} strong />
+          <MobileSurface style={{ marginBottom: 4 }}>
+            <Each of={mobileRecentFiles()} key={(path) => path}>
+              {(path) => {
+                const rel = () => relativePath(path());
+                const dir = () => mobileDirName(rel());
+                return (
+                  <View>
+                    <If when={mobileRecentFiles()[0] !== path()}>
+                      <MobileHairline inset={44} />
+                    </If>
+                    <Button
+                      onPress={() => props.onOpenPath(path())}
+                      style={{
+                        minHeight: 48,
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 11,
+                        cursor: "pointer",
+                      }}
+                      hoverStyle={{ backgroundColor: T.hover }}
+                      focusVisibleStyle={focusRing}
+                      accessibilityLabel={`Open recent ${rel()}`}
+                    >
+                      <Icon name={fileIcon(path())} size={18} />
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text
+                          style={{
+                            color: T.fg,
+                            fontSize: MOBILE.row,
+                            fontWeight: "500",
+                            fontFamily: T.ui,
+                            numberOfLines: 1,
+                          }}
+                        >
+                          {baseName(path())}
+                        </Text>
+                        <If when={!!dir()}>
+                          <Text
+                            style={{
+                              color: T.subtle,
+                              fontSize: MOBILE.micro,
+                              fontFamily: T.mono,
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {dir()}
+                          </Text>
+                        </If>
+                      </View>
+                    </Button>
                   </View>
-                  <Icon name="chevron-right" size={13} opacity={0.45} />
-                </View>
-                <TextLine text={relativePath(path())} muted />
-              </View>
-            </Button>
-          )}
-        </Each>
+                );
+              }}
+            </Each>
+          </MobileSurface>
         </If>
       </If>
       <MobileSectionHeader
@@ -114,36 +175,5 @@ export function MobileFiles(props: { onOpen: (entry: FileEntry) => void; onOpenP
         <ProjectTree mobile onOpen={props.onOpen} />
       </View>
     </View>
-  );
-}
-
-function TextLine(props: { text: string; strong?: boolean; muted?: boolean }) {
-  return (
-    <View style={{ flexDirection: "row" }}>
-      <Text
-        style={{
-          color: props.strong ? T.fg : props.muted ? T.faint : T.muted,
-          fontSize: props.strong ? MOBILE.row : MOBILE.meta,
-          fontFamily: props.strong ? T.ui : T.mono,
-          numberOfLines: 1,
-        }}
-      >
-        {props.text}
-      </Text>
-    </View>
-  );
-}
-
-function IconButtonLike(props: { icon: string; label: string; onPress: () => void }) {
-  return (
-    <Button
-      onPress={props.onPress}
-      style={{ width: MOBILE.iconButton, height: MOBILE.iconButton, borderRadius: M.controlRadius, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-      hoverStyle={{ backgroundColor: T.hover }}
-      focusVisibleStyle={focusRing}
-      accessibilityLabel={props.label}
-    >
-      <Icon name={props.icon} size={18} />
-    </Button>
   );
 }

@@ -97,7 +97,8 @@ async function installPackage(quiet: boolean, url: string): Promise<boolean> {
       if (!quiet) throw error;
       return true;
     }
-    // Android and iOS run the downloaded package from the app's next start.
+    // Runtimes before NSH 0.12 cannot restart on Android and iOS: the
+    // downloaded package runs from the app's next start.
     progress?.finish(`Atoll ${update.version} will run on the next start`);
     if (!quiet) showNotice(`Restart Atoll to run ${update.version}`);
   }

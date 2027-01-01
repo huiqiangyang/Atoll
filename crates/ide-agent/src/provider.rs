@@ -71,7 +71,13 @@ const BUILTIN: &[(&str, &str, Driver, &[&str], &str)] = &[
         &["dsh", "--profile", "acp"],
         "Run `dsh` in a terminal and sign in.",
     ),
-    ("gemini", "Gemini CLI", Driver::Acp, &["gemini", "--experimental-acp"], "Run `gemini` in a terminal and sign in."),
+    (
+        "antigravity",
+        "Google Antigravity",
+        Driver::Acp,
+        &["agy", "acp", "--process-per-session"],
+        "Run `agy login` in a terminal.",
+    ),
     (
         "copilot",
         "GitHub Copilot",
@@ -570,7 +576,7 @@ pub(crate) fn render_shell_command<'a>(
 }
 
 /// Whether `id` names a built-in agent that needs no registry install (native drivers
-/// other than `copilot`, and `npx -y` adapters). CLI built-ins (`copilot`, `gemini`, …)
+/// other than `copilot`, and `npx -y` adapters). CLI built-ins (`copilot`, `antigravity`, …)
 /// can be installed and updated from the ACP Registry into `<config>/agents/<id>.toml`.
 pub(crate) fn is_builtin(id: &str) -> bool {
     id != "copilot"
@@ -1308,6 +1314,10 @@ mod tests {
         assert_eq!(codex.login_hint.as_deref(), Some("Run `codex login` in a terminal."));
         assert!(!codex.command_overridden);
         assert!(codex.command_editable);
+        let antigravity = defaults.iter().find(|p| p.id == "antigravity").unwrap();
+        assert_eq!(antigravity.program, "agy");
+        assert_eq!(antigravity.args, ["acp", "--process-per-session"]);
+        assert_eq!(antigravity.login_hint.as_deref(), Some("Run `agy login` in a terminal."));
         for p in &defaults {
             assert_eq!(p.source, AgentSource::Builtin);
             assert!(p.default_program.is_some());
@@ -1327,12 +1337,12 @@ mod tests {
         set_builtin_command(dir.path(), None, "codex", Some("codex")).unwrap();
         assert!(!list().iter().find(|p| p.id == "codex").unwrap().command_overridden);
         std::fs::write(
-            dir.path().join("gemini.toml"),
-            "command = \"/registry/gemini\"\n[registry]\nid = \"gemini\"\nversion = \"1.0\"\n",
+            dir.path().join("antigravity.toml"),
+            "command = \"/registry/antigravity\"\n[registry]\nid = \"antigravity-acp\"\nversion = \"1.6.2\"\n",
         )
         .unwrap();
-        let registry = list().into_iter().find(|p| p.id == "gemini").unwrap();
-        assert_eq!(registry.default_program.as_deref(), Some("gemini"));
+        let registry = list().into_iter().find(|p| p.id == "antigravity").unwrap();
+        assert_eq!(registry.default_program.as_deref(), Some("agy"));
         assert!(!registry.command_editable);
         assert_eq!(registry.command_read_only_reason, Some(AgentCommandReadOnlyReason::Registry));
         assert!(matches!(registry.source, AgentSource::Registry { .. }));
@@ -1347,14 +1357,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
         write("mine.toml", "name = \"Mine\"\ncommand = \"/opt/mine\"\nargs = [\"acp\"]\n[env]\nK = \"v\"\n");
-        write("gemini.toml", "command = \"gemini\"\nargs = [\"--acp\"]\n");
+        write("antigravity.toml", "command = \"agy\"\nargs = [\"acp\"]\n");
         write("broken.toml", "nope = 1\n");
         let specs = load(Some(dir.path()), None);
         let mine = specs.iter().find(|s| s.id == "mine").unwrap();
         assert_eq!((mine.name.as_str(), mine.command.as_str()), ("Mine", "/opt/mine"));
         assert_eq!(mine.env, vec![("K".to_owned(), "v".to_owned())]);
-        let gemini = specs.iter().find(|s| s.id == "gemini").unwrap();
-        assert_eq!((gemini.name.as_str(), gemini.args.as_slice()), ("gemini", &["--acp".to_owned()][..]));
+        let antigravity = specs.iter().find(|s| s.id == "antigravity").unwrap();
+        assert_eq!((antigravity.name.as_str(), antigravity.args.as_slice()), ("antigravity", &["acp".to_owned()][..]));
         assert!(!specs.iter().any(|s| s.id == "broken"));
         assert_eq!(specs.iter().filter(|s| s.id == "claude").count(), 1);
         assert!(!installed("/definitely/not/here"));
@@ -1426,14 +1436,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         std::fs::write(
-            root.join("gemini.toml"),
-            "command = \"gemini\"\nargs = [\"--experimental-acp\"]\n[registry]\nid = \"gemini\"\nversion = \"1\"\n",
+            root.join("antigravity.toml"),
+            "command = \"agy\"\nargs = [\"acp\", \"--process-per-session\"]\n[registry]\nid = \"antigravity-acp\"\nversion = \"1\"\n",
         )
         .unwrap();
         std::fs::write(root.join("mine.toml"), "command = \"mine\"\n").unwrap();
         std::fs::write(root.join("omp.toml"), "command = \"omp\"\ndriver = \"codex\"\n").unwrap();
         let before = load(Some(root), None);
-        for id in ["gemini", "mine", "omp", "codex", "claude-acp"] {
+        for id in ["antigravity", "mine", "omp", "codex", "claude-acp"] {
             let spec = before.iter().find(|spec| spec.id == id).unwrap();
             assert!(describe(spec).additional_args.is_none());
             assert!(set_builtin_additional_args(root, None, id, vec!["--extra".into()]).is_err());

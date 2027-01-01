@@ -63,7 +63,7 @@ export function ProjectTree(props: { mobile?: boolean; onOpen?: (entry: FileEntr
     <View style={{ flex: 1, minHeight: 0 }}>
       <Scroll
         style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: props.mobile ? 8 : 6, paddingBottom: props.mobile ? 10 : 6 }}
+        contentStyle={{ paddingHorizontal: props.mobile ? 10 : 6, paddingBottom: props.mobile ? 16 : 6 }}
         scrollbar={!props.mobile}
       >
         <If
@@ -190,7 +190,7 @@ export function TreeNode(props: {
               height: rowHeight(),
               flexDirection: "row",
               alignItems: "center",
-              borderRadius: M.rowRadius,
+              borderRadius: props.mobile ? 8 : M.rowRadius,
               backgroundColor: selected() ? T.selected : "transparent",
             }}
           >
@@ -214,7 +214,7 @@ export function TreeNode(props: {
                 gap: props.mobile ? 8 : 4,
                 paddingLeft: (props.mobile ? 8 : 4) + props.depth() * (props.mobile ? 14 : 12),
                 paddingRight: props.mobile ? 10 : 6,
-                borderRadius: M.rowRadius,
+                borderRadius: props.mobile ? 8 : M.rowRadius,
                 cursor: "pointer",
               }}
               hoverStyle={{ backgroundColor: selected() ? T.selectedStrong : T.hover }}

@@ -4,7 +4,7 @@ import { MenuItem } from "../ui-menu-item";
 import { Button } from "../ui-button";
 import { M, T, disabled, focusRing, fs } from "../theme";
 import { Icon, IconButton } from "../ui";
-import { MOBILE, MobileEmpty } from "../mobile-ui";
+import { MOBILE, MobileEmpty, MobilePill } from "../mobile-ui";
 import { MobileHistoryControls } from "../mobile-history-controls";
 import { formatDate } from "../format";
 import { branch, project, relativePath } from "../workbench";
@@ -27,6 +27,7 @@ import {
   historyBranch,
   historyLoading,
   historyPath,
+  historyPathInput,
   historySince,
   historySummary,
   historyText,
@@ -269,7 +270,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
   const roomy = () => windowSize().width >= 1100;
   const graph = () => buildGraphRows(recentCommits());
   const graphWidth = () => Math.max(1, maxGraphWidth(graph()));
-  const rowHeight = () => (props.mobile ? 56 : 26);
+  const rowHeight = () => (props.mobile ? 60 : 26);
   effect(() => {
     if (project()?.isGit) {
       void loadHistory();
@@ -284,21 +285,23 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
       <If when={!props.mobile}>
       <View
         style={{
-          height: 34,
+          minHeight: 34,
           flexShrink: 0,
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           gap: 6,
           paddingHorizontal: 8,
+          paddingVertical: 5,
           borderBottomWidth: 1,
           borderBottomColor: T.border,
         }}
       >
-        <Icon name="tw-vcs" size={14} />
+        <Icon name="tw-vcs" size={14} opacity={0.8} />
         <Text style={{ flexShrink: 0, maxWidth: 120, color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, numberOfLines: 1 }}>
           {project()?.isGit ? branch()?.head ?? "Git History" : "Git History"}
         </Text>
-        <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>
+        <Text style={{ flexShrink: 0, color: T.faint, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
           {historySummary()}
         </Text>
         <Input autoCorrect={false}
@@ -307,7 +310,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
           onSubmit={() => void loadHistory()}
           placeholder="Message or hash"
           autoComplete="off"
-          style={{ ...filterInput(), flex: 1, minWidth: 120, height: 24 }}
+          style={{ ...filterInput(), flex: 1, minWidth: 130, height: 24 }}
           focusStyle={{ borderColor: T.accent }}
           accessibilityLabel="Filter history by text"
         />
@@ -317,25 +320,10 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
           onSubmit={() => void loadHistory()}
           placeholder="Author"
           autoComplete="off"
-          style={{ ...filterInput(), width: 92, height: 24 }}
+          style={{ ...filterInput(), width: 96, height: 24 }}
           focusStyle={{ borderColor: T.accent }}
           accessibilityLabel="Filter history by author"
         />
-        <IconButton icon="refresh" label="Refresh history" size={12} disabled={historyLoading()} style={{ width: 24, height: 24 }} onPress={() => void loadHistory()} />
-        <IconButton icon="close" label="Clear history filters" size={12} disabled={!hasHistoryFilters()} style={{ width: 24, height: 24 }} onPress={clearHistoryFilters} />
-      </View>
-      <View
-        style={{
-          height: 32,
-          flexShrink: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          paddingHorizontal: 8,
-          borderBottomWidth: 1,
-          borderBottomColor: T.border,
-        }}
-      >
         <Menu
           offset={4}
           placement="bottom"
@@ -353,7 +341,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
             <Button
               style={{
                 height: 24,
-                width: 108,
+                width: 102,
                 paddingHorizontal: 7,
                 borderRadius: M.controlRadius,
                 borderWidth: 1,
@@ -415,7 +403,7 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
             <Button
               style={{
                 height: 24,
-                width: 104,
+                width: 90,
                 paddingHorizontal: 7,
                 borderRadius: M.controlRadius,
                 borderWidth: 1,
@@ -462,14 +450,18 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
           </Each>
         </Menu>
         <Input autoCorrect={false}
-          value={historyPath() ? relativePath(historyPath()!) : ""}
+          value={historyPathInput()}
           onChange={({ value }) => setHistoryPathInput(value)}
           placeholder="Path"
           autoComplete="off"
-          style={{ ...filterInput(), flex: 1, minWidth: 0 }}
+          style={{ ...filterInput(), width: 110, minWidth: 80 }}
           focusStyle={{ borderColor: T.accent }}
           accessibilityLabel="Filter history by path"
         />
+        <IconButton icon="refresh" label="Refresh history" size={12} disabled={historyLoading()} style={{ width: 24, height: 24 }} onPress={() => void loadHistory()} />
+        <If when={hasHistoryFilters()}>
+          <IconButton icon="close" label="Clear history filters" size={12} style={{ width: 24, height: 24 }} onPress={clearHistoryFilters} />
+        </If>
       </View>
       <If when={historyPath()}>
         <View
@@ -585,9 +577,23 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
                     <GraphCanvas row={row()} width={graphWidth()} height={rowHeight()} />
                     <If when={props.mobile} else={
                       <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Text style={{ width: 64, color: T.link, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>{row().commit.shortId}</Text>
+                        <Text style={{ width: 62, color: T.link, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>{row().commit.shortId}</Text>
                         <If when={roomy() && !!refLabel(row().commit)}>
-                          <Text style={{ maxWidth: 110, color: T.accent, fontSize: M.tiny, fontFamily: T.ui, numberOfLines: 1 }}>{refLabel(row().commit)}</Text>
+                          <View
+                            style={{
+                              maxWidth: 120,
+                              height: 18,
+                              paddingHorizontal: 6,
+                              borderRadius: 4,
+                              backgroundColor: T.chipBg,
+                              justifyContent: "center",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Text style={{ color: T.link, fontSize: fs(10), fontWeight: "500", fontFamily: T.mono, numberOfLines: 1 }}>
+                              {refLabel(row().commit)}
+                            </Text>
+                          </View>
                         </If>
                         <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>{row().commit.summary}</Text>
                         <If when={roomy()}>
@@ -596,16 +602,22 @@ export function GitHistoryPanel(props: { mobile?: boolean } = {}) {
                         <Text style={{ width: 76, color: T.faint, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>{formatDate(row().commit.timeMs)}</Text>
                       </View>
                     }>
-                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                          <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: MOBILE.row, fontFamily: T.ui, numberOfLines: 1 }}>{row().commit.summary}</Text>
+                          <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: MOBILE.row, fontWeight: "500", fontFamily: T.ui, numberOfLines: 1 }}>{row().commit.summary}</Text>
                           <If when={!!refLabel(row().commit)}>
-                            <Text style={{ maxWidth: 90, color: T.accent, fontSize: MOBILE.meta, fontFamily: T.ui, numberOfLines: 1 }}>{refLabel(row().commit)}</Text>
+                            <MobilePill label={refLabel(row().commit)} tone="accent" mono />
                           </If>
                         </View>
-                        <Text style={{ color: T.faint, fontSize: MOBILE.meta, fontFamily: T.mono, numberOfLines: 1 }}>
-                          {`${row().commit.shortId} · ${row().commit.author} · ${formatDate(row().commit.timeMs)}`}
-                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                          <Text style={{ flexShrink: 0, color: T.link, fontSize: MOBILE.micro, fontFamily: T.mono }}>
+                            {row().commit.shortId}
+                          </Text>
+                          <Text style={{ flexShrink: 0, color: T.faint, fontSize: MOBILE.micro, fontFamily: T.ui }}>·</Text>
+                          <Text style={{ flex: 1, minWidth: 0, color: T.subtle, fontSize: MOBILE.micro, fontFamily: T.ui, numberOfLines: 1 }}>
+                            {`${row().commit.author} · ${formatDate(row().commit.timeMs)}`}
+                          </Text>
+                        </View>
                       </View>
                     </If>
                   </Button>

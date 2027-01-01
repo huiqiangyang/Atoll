@@ -7,7 +7,7 @@ import { titleBar } from "nsh/desktop";
 import { fileIcon } from "./file-icons";
 import { iconAsset } from "./icons";
 import { rpc } from "./rpc";
-import { M, S, T, disabled, focusRing, fs, loadThemeMode } from "./theme";
+import { M, S, T, disabled, focusRing, fs, isDark, loadThemeMode } from "./theme";
 import {
   activeTab,
   boot,
@@ -68,6 +68,7 @@ import {
   loadToolLayout,
   moveDockDrag,
   slotVisible,
+  showTool,
   toggleTool,
   toolActive,
   stripeTools,
@@ -336,6 +337,15 @@ export function RightStripe() {
 
 export function StatusBar() {
   const tab = () => activeTab();
+  const statusItemStyle = {
+    height: fs(22),
+    paddingHorizontal: 6,
+    borderRadius: M.controlRadius,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 5,
+    cursor: "pointer" as const,
+  };
   return (
     <View
       style={{
@@ -343,50 +353,68 @@ export function StatusBar() {
         flexShrink: 0,
         flexDirection: "row",
         alignItems: "center",
-        gap: 2,
+        gap: 4,
         paddingHorizontal: 10,
         backgroundColor: "transparent",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: fs(22), paddingHorizontal: 4 }}>
-        <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: fs(22), paddingHorizontal: 4 }}>
+        <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.ui, numberOfLines: 1 }}>
           {projectLabel()}
         </Text>
         <If when={project()?.isGit}>
-          <Text style={{ color: T.faint, fontSize: 13, fontFamily: T.ui }}>⑂</Text>
-          <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
-            {branch()?.head ?? "Git"}
-          </Text>
-          <If when={(branch()?.ahead ?? 0) > 0}>
-            <Text style={{ color: T.faint, fontSize: fs(12), fontFamily: T.ui }}>↑{branch()?.ahead}</Text>
-          </If>
-          <If when={(branch()?.behind ?? 0) > 0}>
-            <Text style={{ color: T.faint, fontSize: fs(12), fontFamily: T.ui }}>↓{branch()?.behind}</Text>
-          </If>
+          <Button
+            onPress={() => showTool("git")}
+            style={statusItemStyle}
+            hoverStyle={{ backgroundColor: T.hover }}
+            focusVisibleStyle={focusRing}
+            accessibilityLabel={`Git branch ${branch()?.head ?? "Git"}, open Git`}
+          >
+            <Icon name="branch" size={12} opacity={0.65} />
+            <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.mono, numberOfLines: 1 }}>
+              {branch()?.head ?? "Git"}
+            </Text>
+            <If when={(branch()?.ahead ?? 0) > 0}>
+              <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.mono }}>↑{branch()?.ahead}</Text>
+            </If>
+            <If when={(branch()?.behind ?? 0) > 0}>
+              <Text style={{ color: T.warning, fontSize: M.tiny, fontFamily: T.mono }}>↓{branch()?.behind}</Text>
+            </If>
+          </Button>
         </If>
       </View>
       <View style={{ flex: 1 }} />
-      <PluginStatusBar />
-      <TaskCenterButton />
-      <ProgressIndicator />
-      <If when={tab()?.kind === "doc"}>
-        <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui }}>
-          Ln {cursor().line}, Col {cursor().column}
-        </Text>
-        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{languageLabel(tab()?.language)}</Text>
-        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
-        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
-      </If>
-      <If when={!tab()}>
-        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>UTF-8</Text>
-        <Text style={{ color: T.faint, fontSize: fs(13), fontFamily: T.ui }}>LF</Text>
-      </If>
-      <If when={connection() !== "ready"}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4 }}>
-          <View style={[S.dot, { backgroundColor: connColor() }]} />
-          <Text style={{ color: T.subtle, fontSize: fs(13), fontFamily: T.ui }}>{connLabel()}</Text>
-        </View>
-      </If>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <PluginStatusBar />
+        <TaskCenterButton />
+        <ProgressIndicator />
+        <If when={tab()?.kind === "doc"}>
+          <Button
+            onPress={() => openPalette("line")}
+            style={statusItemStyle}
+            hoverStyle={{ backgroundColor: T.hover }}
+            focusVisibleStyle={focusRing}
+            accessibilityLabel={`Line ${cursor().line}, Column ${cursor().column}. Go to line`}
+          >
+            <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.mono }}>
+              {`Ln ${cursor().line}, Col ${cursor().column}`}
+            </Text>
+          </Button>
+          <Text style={{ color: T.muted, fontSize: M.small, fontFamily: T.ui }}>{languageLabel(tab()?.language)}</Text>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{(tab()?.encoding ?? "UTF-8").toUpperCase()}</Text>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>{(tab()?.lineEnding ?? "LF").toUpperCase()}</Text>
+        </If>
+        <If when={!tab()}>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>UTF-8</Text>
+          <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>LF</Text>
+        </If>
+        <If when={connection() !== "ready"}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4 }}>
+            <View style={[S.dot, { backgroundColor: connColor() }]} />
+            <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.ui }}>{connLabel()}</Text>
+          </View>
+        </If>
+      </View>
     </View>
   );
 }
@@ -602,9 +630,9 @@ export function OpenProjectDialog() {
           </View>
         </If>
         <If when={recentProjects().length > 0}>
-          <View style={{ gap: 4 }}>
-            <Text style={{ color: T.subtle, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
-              RECENT PROJECTS
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: T.muted, fontSize: M.small, fontWeight: "500", fontFamily: T.ui }}>
+              Recent projects
             </Text>
             <View
               style={{
@@ -654,7 +682,6 @@ export function OpenProjectDialog() {
                           {item().path}
                         </Text>
                       </View>
-                      <Icon name="chevron-right" size={11} opacity={0.35} />
                     </Button>
                   )}
                 </Each>
@@ -738,8 +765,8 @@ function PaletteKey(props: { label: string }) {
         borderWidth: 1,
         borderColor: T.border,
         backgroundColor: T.elev,
-        color: T.faint,
-        fontSize: fs(9),
+        color: T.subtle,
+        fontSize: fs(10),
         lineHeight: fs(18),
         fontFamily: T.mono,
         numberOfLines: 1,
@@ -750,25 +777,42 @@ function PaletteKey(props: { label: string }) {
   );
 }
 
-function paletteGroupIcon(heading: string): string {
-  if (heading === "Files" || heading === "Recent") return "folder";
-  if (heading === "Symbols" || heading === "Classes") return "tw-structure";
-  if (heading === "Actions") return "tw-find";
-  if (heading === "Git") return "tw-vcs";
-  if (heading === "Agents") return "tw-agents";
-  if (heading === "Tool Windows") return "tw-project";
-  if (heading === "Editing") return "file-text";
-  return "tw-find";
+function paletteCommandIcon(actionId: string): string {
+  if (actionId === "file.settings") return "settings";
+  if (actionId === "file.plugins") return "plugin";
+  if (actionId === "file.openProject") return "folder";
+  if (actionId === "file.newFile") return "add";
+  if (actionId === "file.closeTab") return "close";
+  if (actionId === "file.languageServers") return "server";
+  if (actionId.startsWith("file.")) return "file-text";
+  if (actionId === "git.history") return "history";
+  if (actionId === "git.push") return "push";
+  if (actionId.startsWith("git.")) return "tw-vcs";
+  if (actionId.startsWith("agents.")) return "tw-agents";
+  if (actionId === "view.terminal") return "tw-terminal";
+  if (actionId === "view.problems") return "tw-problems";
+  if (actionId === "view.project") return "tw-project";
+  if (actionId === "view.git") return "tw-vcs";
+  if (actionId === "view.pluginViews") return "plugin";
+  if (actionId.includes("Down")) return "split-down";
+  if (actionId.includes("split") || actionId.includes("Split")) return "split-right";
+  if (actionId === "nav.classes" || actionId === "nav.symbols") return "tw-structure";
+  if (actionId === "nav.recent") return "history";
+  if (actionId.startsWith("nav.")) return "tw-find";
+  if (actionId === "edit.codeActions") return "intention-bulb";
+  if (actionId.startsWith("edit.")) return "code";
+  if (actionId.startsWith("updates.")) return "refresh";
+  return "code";
 }
 
 function paletteItemIcon(entry: CommandEntry): string {
-  if (entry.id.startsWith("command:")) return paletteGroupIcon(entry.group ?? "Actions");
+  if (entry.id.startsWith("command:")) return paletteCommandIcon(entry.id.slice("command:".length));
   if (entry.id.startsWith("symbol:")) return "tw-structure";
-  if (entry.id.startsWith("line:")) return "tw-find";
+  if (entry.id.startsWith("line:")) return "editor";
   return fileIcon(entry.label);
 }
 
-function HighlightedLabel(props: { text: string }) {
+function HighlightedLabel(props: { text: string; muted?: boolean }) {
   const query = () => paletteQuery().trim();
   const parts = () => {
     const needle = query();
@@ -778,7 +822,16 @@ function HighlightedLabel(props: { text: string }) {
     return { before: props.text.slice(0, index), match: props.text.slice(index, index + needle.length), after: props.text.slice(index + needle.length) };
   };
   return (
-    <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: fs(13), fontFamily: T.ui, numberOfLines: 1 }}>
+    <Text
+      style={{
+        flexShrink: props.muted ? 1 : 0,
+        minWidth: 0,
+        color: props.muted ? T.faint : T.fgStrong,
+        fontSize: props.muted ? M.tiny : fs(13),
+        fontFamily: T.ui,
+        numberOfLines: 1,
+      }}
+    >
       <If when={parts()} else={props.text}>
         {(hit) => (
           <>
@@ -801,28 +854,39 @@ function PaletteItemRow(props: { entry: CommandEntry }) {
       project: !!project(),
     });
   };
+  const isFileEntry = () =>
+    !props.entry.id.startsWith("command:") &&
+    !props.entry.id.startsWith("symbol:") &&
+    !props.entry.id.startsWith("line:");
+  const splitLabel = () => {
+    const label = props.entry.label;
+    if (!isFileEntry()) return { primary: label, secondary: "" };
+    const slash = label.lastIndexOf("/");
+    if (slash <= 0) return { primary: label, secondary: "" };
+    return { primary: label.slice(slash + 1), secondary: label.slice(0, slash) };
+  };
   const row = (
-    <View style={{ height: 42, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 10 }}>
+    <View style={{ height: 38, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10 }}>
       <View
         style={{
-          width: 26,
-          height: 26,
-          borderRadius: 7,
+          width: 22,
+          height: 22,
           alignItems: "center",
           justifyContent: "center",
-          borderWidth: 1,
-          borderColor: T.border,
-          backgroundColor: T.elev,
           flexShrink: 0,
         }}
       >
-        <Icon name={paletteItemIcon(props.entry)} size={14} opacity={0.8} />
+        <Icon name={paletteItemIcon(props.entry)} size={15} opacity={0.85} />
       </View>
-      <HighlightedLabel text={props.entry.label} />
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+        <HighlightedLabel text={splitLabel().primary} />
+        <If when={!!splitLabel().secondary}>
+          <HighlightedLabel text={splitLabel().secondary} muted />
+        </If>
+      </View>
       <If when={props.entry.shortcutLabel}>
         <PaletteKey label={props.entry.shortcutLabel ?? ""} />
       </If>
-      <Icon name="chevron-right" size={12} opacity={0.3} />
     </View>
   );
   return (
@@ -978,36 +1042,36 @@ export function SearchEverywhereDialog() {
           searchPrefix={<Icon name="tw-find" size={16} opacity={0.65} />}
           style={{ flex: 1, minHeight: 0, backgroundColor: T.island }}
           searchBarStyle={{
-            height: 54,
+            height: 50,
             flexDirection: "row",
             alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 13,
+            gap: 10,
+            paddingHorizontal: 14,
             borderBottomWidth: 1,
             borderBottomColor: T.border,
             backgroundColor: T.island,
           }}
           searchStyle={{
+            flex: 1,
+            minWidth: 0,
             height: 34,
             borderWidth: 0,
             backgroundColor: "transparent",
-            color: T.fg,
+            color: T.fgStrong,
             fontSize: fs(15),
             fontFamily: T.ui,
             placeholderColor: T.faint,
           }}
-          listStyle={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingTop: 4 }}
-          itemStyle={{ height: 42, padding: 0 }}
-          itemClass="rounded-md"
-          groupStyle={{ height: fs(24), fontSize: fs(10), fontFamily: T.ui, color: T.subtle, fontWeight: "700" }}
+          listStyle={{ flex: 1, minHeight: 0, backgroundColor: T.island, paddingVertical: 4 }}
+          itemStyle={{ height: 38, padding: 0 }}
+          itemClass={isDark() ? "rounded-md mx-1.5 hover:bg-[#2e2f30] focus:bg-[#2a4371]" : "rounded-md mx-1.5 hover:bg-[#ededed] focus:bg-[#d0dffe]"}
+          groupStyle={{ height: fs(26), fontSize: M.tiny, fontFamily: T.ui, color: T.subtle, fontWeight: "500" }}
           renderItem={(entry: CommandEntry) => <PaletteItemRow entry={entry} />}
           renderGroup={(group: CommandGroup) => (
-            <View style={{ height: fs(26), flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 }}>
-              <Icon name={paletteGroupIcon(group.heading)} size={11} opacity={0.55} />
-              <Text style={{ color: T.subtle, fontSize: fs(10), fontWeight: "700", fontFamily: T.ui }}>
-                {group.heading.toUpperCase()}
+            <View style={{ height: fs(26), flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 4 }}>
+              <Text style={{ color: T.muted, fontSize: M.tiny, fontWeight: "500", fontFamily: T.ui }}>
+                {group.heading}
               </Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: T.border }} />
             </View>
           )}
           footer={

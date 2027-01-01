@@ -110,19 +110,20 @@ function ChangeGroup(props: {
   return (
     <If when={props.rows().length > 0}>
       <View style={{ marginTop: 4 }}>
-        <View style={{ height: 24, flexDirection: "row", alignItems: "center", paddingLeft: 6, paddingRight: 2 }}>
+        <View style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 6, paddingRight: 2 }}>
           <Text
             style={{
-              flex: 1,
-              minWidth: 0,
-              color: T.subtle,
+              color: T.muted,
               fontSize: M.tiny,
-              fontWeight: "700",
+              fontWeight: "600",
               fontFamily: T.ui,
               numberOfLines: 1,
             }}
           >
-            {`${props.title} (${props.rows().length})`}
+            {props.title}
+          </Text>
+          <Text style={{ flex: 1, color: T.faint, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
+            {props.rows().length}
           </Text>
           <IconButton
             icon={props.actionIcon}
@@ -679,10 +680,13 @@ export function GitPanel(props: { onHistory?: () => void } = {}) {
                 </Each>
               </View>
             </If>
-            <View style={{ borderTopWidth: 1, borderTopColor: T.border, paddingTop: 4 }}>
-              <View style={{ height: 24, flexDirection: "row", alignItems: "center", paddingLeft: 6, paddingRight: 2 }}>
-                <Text style={{ flex: 1, minWidth: 0, color: T.fgStrong, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
-                  {`Changes (${changeRows().length})`}
+            <View style={{ paddingTop: 2 }}>
+              <View style={{ height: 26, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 6, paddingRight: 2 }}>
+                <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui, numberOfLines: 1 }}>
+                  Changes
+                </Text>
+                <Text style={{ flex: 1, color: T.faint, fontSize: M.tiny, fontFamily: T.mono, numberOfLines: 1 }}>
+                  {changeRows().length}
                 </Text>
                 <IconButton icon="history" label="Git History" size={13} style={{ width: 22, height: 22 }} onPress={() => (props.onHistory ? props.onHistory() : showTool("history"))} />
                 <IconButton icon="refresh" label="Refresh changes" size={13} disabled={isBusy()} style={{ width: 22, height: 22 }} onPress={() => void refresh()} />
@@ -704,10 +708,13 @@ export function GitPanel(props: { onHistory?: () => void } = {}) {
                 <ChangeGroup title="Unstaged" rows={unstagedRows} staged={false} actionIcon="add" actionLabel="Stage all" onAction={() => void stageAll()} />
               </If>
             </View>
-            <View style={{ borderTopWidth: 1, borderTopColor: T.border, marginTop: 6, paddingTop: 4 }}>
-              <View style={{ height: 26, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 6 }}>
-                <Text style={{ flex: 1, color: T.fgStrong, fontSize: M.tiny, fontWeight: "700", fontFamily: T.ui }}>
-                  {`Stashes (${stashes().length})`}
+            <View style={{ borderTopWidth: 1, borderTopColor: T.border, marginTop: 8, paddingTop: 6 }}>
+              <View style={{ height: 26, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 6 }}>
+                <Text style={{ color: T.fgStrong, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+                  Stashes
+                </Text>
+                <Text style={{ flex: 1, color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>
+                  {stashes().length}
                 </Text>
                 <IconButton
                   icon="stash"

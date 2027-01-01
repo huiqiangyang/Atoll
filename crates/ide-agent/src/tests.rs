@@ -77,6 +77,10 @@ struct FakeAgent {
     open_errors: Mutex<VecDeque<(i64, String, Option<Value>)>>,
     /// Recorded `(method, _meta.atoll.memory)` payloads across `session/new`, `session/load`, and `session/fork`.
     memory_calls: Mutex<Vec<(String, Option<Value>)>>,
+    /// Launch arguments of each connection the connector opened.
+    launch_args: Mutex<Vec<Vec<String>>>,
+    /// Number of `region refused` prompts that return Agy's location warning before succeeding.
+    region_refusals: AtomicU32,
 }
 
 impl FakeAgent {
@@ -308,6 +312,15 @@ impl Handler for FakeAgent {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_owned();
+                if text == "region refused" {
+                    if self.region_refusals.load(Ordering::Acquire) > 0 {
+                        self.region_refusals.fetch_sub(1, Ordering::AcqRel);
+                        self.say(&session, "\n⚠ This feature is not available in your location.\n");
+                        return Ok(json!({"stopReason": "end_turn"}));
+                    }
+                    self.say(&session, "recovered");
+                    return Ok(json!({"stopReason": "end_turn"}));
+                }
                 {
                     let mut remaining = self.capacity_errors.lock();
                     if *remaining > 0 {
@@ -669,7 +682,8 @@ fn manager_at(dir: &Path, models_file: &Path, agent: Arc<FakeAgent>) -> AgentMan
     let agents = dir.join("agents");
     provider::set_builtin_command(&agents, None, "claude", Some(&dir.join("missing-claude").to_string_lossy()))
         .unwrap();
-    let connector: Connector = Arc::new(move |_spec, _cwd, client, _stderr| {
+    let connector: Connector = Arc::new(move |spec, _cwd, client, _stderr| {
+        agent.launch_args.lock().push(spec.args.clone());
         let (a, b) = duplex(1 << 20);
         let (ar, aw) = tokio::io::split(a);
         let (br, bw) = tokio::io::split(b);
@@ -1165,10 +1179,10 @@ async fn registry_sign_in_errors_use_the_advertised_terminal_login() {
             ..Default::default()
         });
         let mgr = manager(tmp.path(), agent);
-        let program = tmp.path().join("Registry Tools").join("antigravity.cmd");
+        let program = tmp.path().join("Registry Tools").join("registry-cli.cmd");
         let mut spec = provider::builtin_spec("cursor").unwrap();
-        spec.id = "antigravity".into();
-        spec.name = "Google Antigravity".into();
+        spec.id = "registry-cli".into();
+        spec.name = "Registry CLI".into();
         spec.command = program.to_string_lossy().into_owned();
         spec.source = AgentSource::Registry { version: "1.4.5".into(), update: None };
         spec.login_hint = "Sign in with the agent's own command line first.".into();
@@ -1177,7 +1191,7 @@ async fn registry_sign_in_errors_use_the_advertised_terminal_login() {
             .create(NewAgentTask {
                 project_root: None,
                 prompt: text("again"),
-                provider: "antigravity".into(),
+                provider: "registry-cli".into(),
                 config: vec![],
                 isolation: Isolation::Local,
                 base: None,
@@ -1194,7 +1208,7 @@ async fn registry_sign_in_errors_use_the_advertised_terminal_login() {
                 _ => None,
             })
             .unwrap();
-        assert!(error.starts_with("Google Antigravity needs you to sign in. "), "{error}");
+        assert!(error.starts_with("Registry CLI needs you to sign in. "), "{error}");
         if terminal {
             assert!(error.contains(&*program.to_string_lossy()), "{error}");
             assert!(error.contains(" auth login` in a terminal."), "{error}");
@@ -3662,7 +3676,7 @@ async fn fork_session_rejects_invalid_input_before_starting() {
 
     // Non-native provider, malformed id, unknown session, wrong directory.
     let cases: [(&str, &str, &Path, ide_core::error::ErrorKind); 4] = [
-        ("gemini", NATIVE_SOURCE, tmp.path(), ide_core::error::ErrorKind::InvalidInput),
+        ("antigravity", NATIVE_SOURCE, tmp.path(), ide_core::error::ErrorKind::InvalidInput),
         ("claude", "not-a-uuid", tmp.path(), ide_core::error::ErrorKind::InvalidInput),
         ("claude", NATIVE_TARGET, tmp.path(), ide_core::error::ErrorKind::NotFound),
         ("claude", NATIVE_SOURCE, Path::new("/elsewhere"), ide_core::error::ErrorKind::InvalidInput),
@@ -4055,14 +4069,82 @@ fn usage_limits_and_cost_skip_what_is_malformed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn cursor_approval_switch_resolves_pending_and_survives_restart() {
+async fn antigravity_region_refusal_reconnects_and_retries_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent { region_refusals: AtomicU32::new(1), ..Default::default() });
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("region refused"),
+            provider: "antigravity".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    let entries = mgr.entries(&task.id, None).unwrap();
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    assert!(matches!(&entries[0], AgentEntry::User { text, .. } if text == "region refused"));
+    assert!(matches!(&entries[1], AgentEntry::Agent { text } if text == "recovered"));
+    assert_eq!(agent.launch_args.lock().len(), 2, "reconnected once");
+    assert_eq!(agent.prompts.lock().len(), 2, "retried the same prompt, no duplicate user row");
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn antigravity_region_refusal_gives_up_after_one_retry() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent { region_refusals: AtomicU32::new(2), ..Default::default() });
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("region refused"),
+            provider: "antigravity".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Failed).await;
+    let entries = mgr.entries(&task.id, None).unwrap();
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    assert!(matches!(&entries[0], AgentEntry::User { text, .. } if text == "region refused"));
+    assert!(matches!(&entries[1], AgentEntry::Error { message } if message.contains("Google Antigravity") && message.contains("provider")));
+    assert_eq!(agent.launch_args.lock().len(), 2, "one reconnect then stop");
+    assert_eq!(agent.prompts.lock().len(), 2);
+    mgr.shutdown();
+}
+
+#[test]
+fn region_refusal_phrases_are_recognized() {
+    assert!(is_region_refusal_warning("\n⚠ This feature is not available in your location.\n"));
+    assert!(!is_region_refusal_warning(
+        "The error said this feature is not available in your location, so I retried the request."
+    ));
+    assert!(!is_region_refusal_warning("unsupported region"));
+    assert!(is_region_refused_text("PERMISSION_DENIED (code 403): Your location is not eligible for this service at this time. Detected location: IR."));
+    assert!(is_region_refused_text("User location is not supported for the API use."));
+    assert!(!is_region_refused_text("network error"));
+    assert!(!is_region_refused_text("403 Forbidden: authentication required"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn client_approval_switch_resolves_pending_and_survives_restart() {
+    let provider = "cursor";
     let tmp = tempfile::tempdir().unwrap();
     let agent = Arc::new(FakeAgent::default());
     let mgr = manager(tmp.path(), agent.clone());
     let new = || NewAgentTask {
         project_root: None,
         prompt: text("Fix"),
-        provider: "cursor".into(),
+        provider: provider.into(),
         config: Vec::new(),
         isolation: Isolation::Local,
         base: None,
@@ -4087,7 +4169,7 @@ async fn cursor_approval_switch_resolves_pending_and_survives_restart() {
     mgr.prompt(&task.id, text("Fix again"), false).await.unwrap();
     wait_for(&mgr, &task.id, AgentStatus::Ready).await;
     assert!(!agent.calls.lock().iter().any(|c| c.contains("bypass")));
-    assert!(config::bypass_approvals(&mgr.shared.known_config("cursor")));
+    assert!(config::bypass_approvals(&mgr.shared.known_config(provider)));
     mgr.set_config(&task.id, config::CURSOR_APPROVAL, "ask".into()).await.unwrap();
     mgr.prompt(&task.id, text("Fix once more"), false).await.unwrap();
     wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
@@ -4098,6 +4180,183 @@ async fn cursor_approval_switch_resolves_pending_and_survives_restart() {
     wait_for(&mgr, &other.id, AgentStatus::NeedsInput).await;
     mgr.cancel(&other.id, None).unwrap();
     wait_for(&mgr, &other.id, AgentStatus::Ready).await;
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn antigravity_bypass_uses_skip_permissions_flag_and_restarts_on_mode_change() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("again"),
+            provider: "antigravity".into(),
+            config: vec![AgentConfigChoice { id: "mode".into(), value: "bypass".into() }],
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+
+    // Leaving bypass restarts the agent so the next process launches without the flag.
+    mgr.set_config(&task.id, "mode", "ask".into()).await.unwrap();
+    mgr.prompt(&task.id, text("Fix"), false).await.unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| !args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+    mgr.cancel(&task.id, None).unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+
+    // Entering bypass restarts too, and the next process carries the flag.
+    mgr.set_config(&task.id, "mode", "bypass".into()).await.unwrap();
+    mgr.prompt(&task.id, text("again"), false).await.unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn antigravity_scheduled_allow_all_restarts_non_bypass_worker_with_flag() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let allow_bypass = Arc::new(AtomicBool::new(false));
+    let flag = allow_bypass.clone();
+    mgr.set_new_task_approvals_hook(Arc::new(move || {
+        if flag.load(Ordering::Acquire) {
+            ide_core::settings::NewTaskApprovals::Bypass
+        } else {
+            ide_core::settings::NewTaskApprovals::Ask
+        }
+    }));
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("again"),
+            provider: "antigravity".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| !args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+
+    allow_bypass.store(true, Ordering::Release);
+    let handle = mgr.task(&task.id).unwrap();
+    handle
+        .enforce_scheduled_permissions_inner(Some(crate::automation::AutomationPermissionMode::AllowAll), &[])
+        .await
+        .unwrap();
+    assert!(handle.state.lock().task.config.iter().any(|o| {
+        (o.id == "mode" || o.category.as_deref() == Some("mode")) && o.current.as_deref() == Some("bypass")
+    }));
+
+    mgr.prompt(&task.id, text("again"), false).await.unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn antigravity_new_task_default_bypass_survives_session_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("again"),
+            provider: "antigravity".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+    let handle = mgr.task(&task.id).unwrap();
+    assert!(
+        handle.state.lock().task.config.iter().any(|o| {
+            (o.id == "mode" || o.category.as_deref() == Some("mode")) && o.current.as_deref() == Some("bypass")
+        }),
+        "{:?}",
+        handle.state.lock().task.config
+    );
+
+    handle.kill();
+    mgr.prompt(&task.id, text("again"), false).await.unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.launch_args.lock().last().is_some_and(|args| args.iter().any(|a| a == "--dangerously-skip-permissions")),
+        "{:?}",
+        agent.launch_args.lock()
+    );
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn antigravity_bypass_does_not_silently_approve_permission_requests() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("decide"),
+            provider: "antigravity".into(),
+            config: vec![AgentConfigChoice { id: "mode".into(), value: "bypass".into() }],
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
+    let permission = mgr
+        .entries(&task.id, None)
+        .unwrap()
+        .iter()
+        .find_map(|entry| match entry {
+            AgentEntry::Permission { id, chosen: None, .. } => Some(*id),
+            _ => None,
+        })
+        .expect("permission request stays pending");
+    assert!(mgr.task(&task.id).unwrap().permissions.lock().contains_key(&permission));
+    mgr.respond(&task.id, permission, Some("yes".into())).unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
     mgr.shutdown();
 }
 

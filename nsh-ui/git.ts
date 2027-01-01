@@ -10,7 +10,7 @@ import { clearAllDiagnostics } from "./lsp";
 import { errorText, rpc } from "./rpc";
 import { startProgress } from "./progress";
 import type { ChangeKind, FileStatus } from "./types";
-import { branch, closeTab, closeTabAt, openPath, project, refreshLoadedDirs, refreshVcs, showNotice, tabs, vcsFileStatus } from "./workbench";
+import { branch, closeTab, closeTabAt, openPath, project, refreshLoadedDirs, refreshVcs, relativePath, showNotice, tabs, vcsFileStatus } from "./workbench";
 
 export const commitMessage = signal("");
 export const amend = signal(false);
@@ -60,6 +60,9 @@ let commitDiffSeq = 0;
 export const historyText = signal("");
 export const historyAuthor = signal("");
 export const historyPath = signal<string | null>(null);
+// The raw text of the path filter. A controlled Input resets to its value on
+// every write to a signal it reads, so it must not bind to the normalized path.
+export const historyPathInput = signal("");
 export const historyBranch = signal<string | null>(null);
 export const historySince = signal<number | null>(null);
 export const blame = signal<{
@@ -320,10 +323,12 @@ export function showFileHistory(path: string): void {
   historyBranch.set(null);
   historySince.set(null);
   historyPath.set(path);
+  historyPathInput.set(relativePath(path));
   void loadHistory();
 }
 
 export function setHistoryPathInput(value: string): void {
+  historyPathInput.set(value);
   const trimmed = value.trim();
   if (!trimmed) {
     historyPath.set(null);
@@ -346,6 +351,7 @@ export function setHistorySince(value: number | null): void {
 
 export function clearHistoryPath(): void {
   historyPath.set(null);
+  historyPathInput.set("");
   void loadHistory();
 }
 
@@ -353,6 +359,7 @@ export function clearHistoryFilters(): void {
   historyText.set("");
   historyAuthor.set("");
   historyPath.set(null);
+  historyPathInput.set("");
   historyBranch.set(null);
   historySince.set(null);
   void loadHistory();

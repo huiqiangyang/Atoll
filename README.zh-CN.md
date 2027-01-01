@@ -81,7 +81,7 @@ atoll-server --web  ──►  ide-host（Rust，crates/）
 依赖：
 
 - Rust 1.100+（版本固定在 `rust-toolchain.toml`）
-- 构建客户端需要 [nsh](https://nsh.dev) CLI 0.11+（`export PATH="$PATH:$HOME/.nsh/bin"`）
+- 构建客户端需要 [nsh](https://nsh.dev) CLI 0.12+（`export PATH="$PATH:$HOME/.nsh/bin"`）
 - 仅在运行 mock 后端时需要 Bun；仅重建插件 `web-src/` 时需要 pnpm
 
 ```sh
@@ -172,8 +172,8 @@ Python 3。需要更高 API 配额或私有仓库时设 `GITHUB_TOKEN` / `GH_TOK
 - `notes.<tag>.md`（若 manifest 带多语言更新说明）
 
 无需重启服务：文件按请求实时读取。已连接的客户端下次检查更新即可发现 ——
-OTA `.nshpkg` 在下次启动生效，桌面整包下载后安装重启，Android 打开服务器上的
-APK 下载地址。
+OTA `.nshpkg` 在所有平台下载后重启即生效（NSH 0.12 之前的运行时在 Android/iOS 上
+于下次启动生效），桌面整包下载后安装重启，Android 打开服务器上的 APK 下载地址。
 
 也可以手动放置：
 

@@ -59,7 +59,7 @@ atoll-server --web  ──►  ide-host (Rust)
 # 1. Backend (once; Rust 1.100+)
 cargo build -p ide-host --bin atoll-server
 
-# 2. nsh build (nsh CLI 0.11+ on PATH)
+# 2. nsh build (nsh CLI 0.12+ on PATH)
 bash nsh-ui/build.sh
 
 # 3. Serve the frontend and the RPC from the same origin
@@ -230,7 +230,8 @@ The files in `updates/`:
   (never copy the GitHub release's top-level `latest.json`: that one points at
   `https://github.com/.../releases/download/<tag>/...`)
 - `Atoll-<version>.nshpkg` — signed OTA package of the workbench code (used on
-  every platform; applies from the next start, iOS/Android included)
+  every platform; `restartToPackage` switches to it at once, iOS/Android included;
+  runtimes before NSH 0.12 run it from the next start on phones)
 - `Atoll-<version>.from-<build>-<id>.nshpatch` — patch from an earlier OTA
   package (`nsh update-manifest --previous-package`), so apps already running
   one download only what changed and rebuild the new package locally
@@ -243,7 +244,7 @@ The files in `updates/`:
 
 No server restart or client change is needed. The next update check of a connected
 client fetches `latest.json` and its signature: OTA runs first (`checkForPackage` →
-`downloadPackage` → `restartToPackage` / next start), then whole-app updates
+`downloadPackage` → `restartToPackage`, or the next start on older phone runtimes), then whole-app updates
 (`checkForUpdate`: desktop downloads with progress and calls `installAndRestart`;
 Android/iOS opens the archive URL).
 

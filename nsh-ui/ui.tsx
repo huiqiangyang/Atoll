@@ -4,7 +4,7 @@ import { Button } from "./ui-button";
 import { iconAsset } from "./icons";
 import { M, T, disabled as disabledStyle, focusRing, fs } from "./theme";
 import { project } from "./workbench";
-export function Icon(props: { name: string; size?: number; opacity?: number; unfiltered?: boolean }) {
+export function Icon(props: { name: string; size?: number; opacity?: number; unfiltered?: boolean; onAccent?: boolean }) {
   const size = props.size ?? 16;
   const monochrome =
     !props.unfiltered &&
@@ -13,6 +13,15 @@ export function Icon(props: { name: string; size?: number; opacity?: number; unf
     !props.name.startsWith("iconTheme/") &&
     props.name !== "atoll-mark";
   const native = platform.os !== "web";
+  const tintStyle = props.onAccent
+    ? native
+      ? { tintColor: T.onAccent }
+      : { filter: "brightness(0) invert(1)" }
+    : monochrome
+      ? native
+        ? { tintColor: T.muted }
+        : { filter: T.iconFilter }
+      : {};
   return (
     <Image
       src={iconAsset(props.name)}
@@ -26,7 +35,7 @@ export function Icon(props: { name: string; size?: number; opacity?: number; unf
         backgroundColor: "transparent",
         // CSS filters on a native SVG image paint an opaque matte on macOS.
         // Tint its alpha instead; the web renderer keeps the filter path.
-        ...(monochrome ? (native ? { tintColor: T.muted } : { filter: T.iconFilter }) : {}),
+        ...tintStyle,
       }}
     />
   );
@@ -41,6 +50,7 @@ export function IconButton(props: {
   busy?: boolean;
   style?: Record<string, unknown>;
   unfiltered?: boolean;
+  onAccent?: boolean;
 }) {
   return (
     <Button
@@ -65,7 +75,7 @@ export function IconButton(props: {
       focusVisibleStyle={focusRing}
       accessibilityLabel={props.label}
     >
-      <Icon name={props.icon} size={props.size ?? 20} unfiltered={props.unfiltered} />
+      <Icon name={props.icon} size={props.size ?? 20} unfiltered={props.unfiltered} onAccent={props.onAccent} />
     </Button>
   );
 }

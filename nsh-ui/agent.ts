@@ -1,4 +1,4 @@
-// Agent sessions (Claude Code, pi, Codex, Gemini CLI… over ACP, run by
+// Agent sessions (Claude Code, pi, Codex, Google Antigravity… over ACP, run by
 // `ide-agent`).
 //
 // The Agents tool window only lists sessions; a session opens as a tab in the
@@ -533,7 +533,7 @@ export async function installAgent(id: string): Promise<void> {
   try {
     await rpc.invoke("agent_registry_install", { id, request: nextRequest(), onEvent: channel.arg });
     await refreshAgentProviders();
-    if (agentProviders().some((provider) => provider.id === id)) agentHomeProvider.set(id);
+    if (agentProviders().some((provider) => provider.id === id && provider.installed)) agentHomeProvider.set(id);
     showNotice("Agent installed");
   } catch (error) {
     showNotice(`Cannot install the agent: ${errorText(error)}`);
@@ -671,8 +671,17 @@ export function agentGroupLabel(task: AgentTask): string {
   }
 }
 
+function validTime(ms: number | null | undefined): number | null {
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+/** The session's last activity (falling back to creation for old/missing timestamps). */
+export function agentTaskTime(task: AgentTask): number | null {
+  return validTime(task.updatedMs) ?? validTime(task.createdMs);
+}
+
 const byUpdated = (a: AgentTask, b: AgentTask): number =>
-  (b.updatedMs ?? b.createdMs ?? 0) - (a.updatedMs ?? a.createdMs ?? 0);
+  (agentTaskTime(b) ?? 0) - (agentTaskTime(a) ?? 0);
 
 export type AgentGroup = { status: AgentGroupStatus; label: string; tasks: AgentTask[] };
 
@@ -712,25 +721,39 @@ export function toggleAgentGroup(key: string): void {
   agentCollapsedGroups.update((state) => ({ ...state, [key]: !state[key] }));
 }
 
-function startOfToday(now = new Date()): number {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Local calendar day number: subtract dates (not milliseconds) so DST changes never move a session to another group. */
+function localDayNumber(ms: number): number {
+  const date = new Date(ms);
+  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS);
+}
+
+/** Local calendar day shown by the session list; refreshed while the list stays open past midnight. */
+export const agentToday = signal(localDayNumber(Date.now()));
+export function refreshAgentToday(now = Date.now()): void {
+  agentToday.set(localDayNumber(now));
 }
 
 /** The session list grouped by when the session last changed, newest first. */
-export function agentTimeGroups(): AgentTimeGroup[] {
-  const day = 24 * 60 * 60 * 1000;
-  const today = startOfToday();
+export function agentTimeGroups(now?: number): AgentTimeGroup[] {
+  const current = now === undefined ? agentToday() : localDayNumber(now);
   const all = Object.values(agentTasks()).sort(byUpdated);
   const buckets: Record<Exclude<AgentTimeGroupKey, "archived">, AgentTask[]> = {
     today: [], yesterday: [], week: [], month: [], older: [],
   };
   for (const task of all) {
     if (task.status === "archived") continue;
-    const at = task.updatedMs ?? task.createdMs ?? 0;
-    if (at >= today) buckets.today.push(task);
-    else if (at >= today - day) buckets.yesterday.push(task);
-    else if (at >= today - 7 * day) buckets.week.push(task);
-    else if (at >= today - 30 * day) buckets.month.push(task);
+    const at = agentTaskTime(task);
+    if (at === null) {
+      buckets.older.push(task);
+      continue;
+    }
+    const days = current - localDayNumber(at);
+    if (days <= 0) buckets.today.push(task);
+    else if (days === 1) buckets.yesterday.push(task);
+    else if (days <= 7) buckets.week.push(task);
+    else if (days <= 30) buckets.month.push(task);
     else buckets.older.push(task);
   }
   const groups: AgentTimeGroup[] = [

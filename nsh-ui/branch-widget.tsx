@@ -62,11 +62,18 @@ function ActionRow(props: { action: BranchAction; close: () => void }) {
   );
 }
 
-function GroupLabel(props: { label: string }) {
+function GroupLabel(props: { label: string; count?: number }) {
   return (
-    <Text style={{ height: fs(19), paddingHorizontal: 7, color: T.faint, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui, numberOfLines: 1 }}>
-      {props.label.toUpperCase()}
-    </Text>
+    <View style={{ height: fs(24), flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingTop: 5 }}>
+      <Text style={{ color: T.muted, fontSize: M.tiny, fontWeight: "500", fontFamily: T.ui, numberOfLines: 1 }}>
+        {props.label}
+      </Text>
+      <If when={props.count !== undefined}>
+        <Text style={{ color: T.faint, fontSize: fs(10), fontFamily: T.mono, numberOfLines: 1 }}>
+          {props.count}
+        </Text>
+      </If>
+    </View>
   );
 }
 
@@ -180,12 +187,8 @@ function BranchPopup(props: {
           </View>
         )}
       </Each>
-      <View style={{ height: 1, backgroundColor: T.border, marginVertical: 3 }} />
-      <View style={{ height: fs(19), flexDirection: "row", alignItems: "center", paddingHorizontal: 7 }}>
-        <Text style={{ flex: 1, color: T.faint, fontSize: fs(9), fontWeight: "700", fontFamily: T.ui }}>
-          {`LOCAL BRANCHES (${rows().length})`}
-        </Text>
-      </View>
+      <View style={{ height: 1, backgroundColor: T.border, marginVertical: 4 }} />
+      <GroupLabel label="Local branches" count={rows().length} />
       <Scroll style={{ height: listHeight(), minHeight: 0 }} scrollbar={true}>
         <If
           when={rows().length > 0}
@@ -216,13 +219,14 @@ function BranchPopup(props: {
                 hoverStyle={{ backgroundColor: row().current ? T.selectedStrong : T.hover }}
                 focusVisibleStyle={focusRing}
               >
-                <Icon name={row().current ? "check" : "branch"} size={13} opacity={row().current ? 1 : 0.7} />
+                <Icon name={row().current ? "check" : "branch"} size={13} opacity={row().current ? 1 : 0.7} onAccent={row().current} />
                 <Text
                   style={{
                     flex: 1,
                     minWidth: 0,
                     color: row().current ? T.fgStrong : T.fg,
                     fontSize: M.small,
+                    fontWeight: row().current ? "500" : "400",
                     fontFamily: T.mono,
                     numberOfLines: 1,
                   }}
@@ -230,7 +234,7 @@ function BranchPopup(props: {
                   {row().name}
                 </Text>
                 <If when={row().current}>
-                  <Text style={{ color: T.accent, fontSize: M.tiny, fontFamily: T.ui }}>current</Text>
+                  <Text style={{ color: T.selectedMuted, fontSize: M.tiny, fontFamily: T.ui }}>current</Text>
                 </If>
               </Button>
             )}

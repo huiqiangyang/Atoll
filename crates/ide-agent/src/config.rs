@@ -9,8 +9,62 @@ use serde_json::{Value, json};
 
 /// Cursor exposes execution modes over ACP, but leaves approval policy to its client.
 pub(crate) const CURSOR_APPROVAL: &str = "atoll.cursor.approval";
+/// Legacy client-side approval option written by earlier Antigravity builds; migrated to
+/// the synthetic `mode = "bypass"` value by [`add_client_options`].
+pub(crate) const ANTIGRAVITY_APPROVAL: &str = "atoll.antigravity.approval";
+
+pub(crate) fn is_client_approval(id: &str) -> bool {
+    id == CURSOR_APPROVAL
+}
+
+/// Whether `option = value` is handled by Atoll for `provider` instead of the ACP session.
+pub(crate) fn is_client_only_choice(provider: &str, option: &str, value: &str) -> bool {
+    is_client_approval(option)
+        || (provider == "antigravity" && option == "mode" && value.eq_ignore_ascii_case("bypass"))
+}
+
+/// Whether an Antigravity session should launch with `--dangerously-skip-permissions`,
+/// honoring the latest explicit mode choice over the stored one.
+pub(crate) fn antigravity_launch_bypass(
+    config: &[AgentConfigOption],
+    wanted: &[crate::model::AgentConfigChoice],
+) -> bool {
+    let wanted_mode = wanted.iter().rev().find(|c| c.id == "mode").map(|c| c.value.as_str());
+    let current = config
+        .iter()
+        .find(|o| o.category.as_deref() == Some("mode"))
+        .and_then(|o| o.current.as_deref());
+    wanted_mode.or(current).is_some_and(|v| v.eq_ignore_ascii_case("bypass"))
+}
 
 pub(crate) fn add_client_options(provider: &str, config: &mut Vec<AgentConfigOption>) {
+    if provider == "antigravity" {
+        // Antigravity's ACP modes have no bypass mode; add a client-side `bypass` mode
+        // that auto-approves permission requests, so the Mode control matches other agents.
+        let legacy_bypass = config
+            .iter()
+            .position(|o| o.id == ANTIGRAVITY_APPROVAL)
+            .map(|index| {
+                let opt = config.remove(index);
+                opt.current.as_deref().is_some_and(|v| v.eq_ignore_ascii_case("bypass"))
+            });
+        if let Some(mode) = config.iter_mut().find(|o| o.id == "mode" || o.category.as_deref() == Some("mode")) {
+            if !mode.values.iter().any(|v| v.value == "bypass") {
+                mode.values.push(AgentConfigValue {
+                    value: "bypass".into(),
+                    name: "Bypass permissions".into(),
+                    description: Some("Automatically approve tool requests in this conversation".into()),
+                    cost_category: None,
+                    usage_multiplier: None,
+                    pricing: None,
+                });
+            }
+            if legacy_bypass == Some(true) {
+                mode.current = Some("bypass".into());
+            }
+        }
+        return;
+    }
     if provider != "cursor" || config.iter().any(|o| o.id == CURSOR_APPROVAL) {
         return;
     }
@@ -143,7 +197,7 @@ fn upsert_choice(wanted: &mut Vec<crate::model::AgentConfigChoice>, id: &str, va
 }
 
 pub(crate) fn is_approval_option(opt: &AgentConfigOption) -> bool {
-    opt.id == CURSOR_APPROVAL || matches!(opt.category.as_deref(), Some("mode" | "permissions" | "approval"))
+    is_client_approval(&opt.id) || matches!(opt.category.as_deref(), Some("mode" | "permissions" | "approval"))
 }
 
 fn wanted_val(wanted: &[crate::model::AgentConfigChoice], id: &str) -> Option<String> {
@@ -175,8 +229,9 @@ pub(crate) fn clamp_automation_permissions(
         wanted.retain(|c| match c.id.as_str() {
             "mode" => !is_bypass_mode(&c.value),
             "allow_all" | "permissions" => !matches!(c.value.to_ascii_lowercase().as_str(), "on" | "true"),
-            "approval" | CURSOR_APPROVAL => !c.value.eq_ignore_ascii_case("bypass"),
+            "approval" => !c.value.eq_ignore_ascii_case("bypass"),
             "approval_policy" => !c.value.eq_ignore_ascii_case("never"),
+            id if is_client_approval(id) => !c.value.eq_ignore_ascii_case("bypass"),
             _ => true,
         });
         ask_for_approvals(config);
@@ -479,6 +534,7 @@ pub(crate) fn parse_options(options: &Value) -> Vec<AgentConfigOption> {
 /// stand-ins stay, and initial `default_value`s survive same-model option edits for Reset.
 pub(crate) fn merge_update(config: &mut Vec<AgentConfigOption>, options: &Value) {
     let mut fresh = parse_options(options);
+    let old_mode = config.iter().find(|o| o.category.as_deref() == Some("mode")).cloned();
     let old_model = config.iter().find(|o| o.category.as_deref() == Some("model")).and_then(|o| o.current.as_deref());
     let new_model = fresh.iter().find(|o| o.category.as_deref() == Some("model")).and_then(|o| o.current.as_deref());
     let same_model = old_model == new_model;
@@ -495,10 +551,24 @@ pub(crate) fn merge_update(config: &mut Vec<AgentConfigOption>, options: &Value)
         }
     }
     let covered = |o: &AgentConfigOption| fresh.iter().any(|f| f.category.is_some() && f.category == o.category);
-    config.retain(|o| o.id == CURSOR_APPROVAL || (o.via != AgentConfigVia::Option && !covered(o)));
+    config.retain(|o| is_client_approval(&o.id) || (o.via != AgentConfigVia::Option && !covered(o)));
     let legacy = std::mem::take(config);
     config.extend(fresh);
     config.extend(legacy);
+    // Keep the client-side Antigravity bypass value and selection across agent updates.
+    if let Some(old_mode) = old_mode
+        && old_mode.values.iter().any(|v| v.value == "bypass")
+        && let Some(mode) = config.iter_mut().find(|o| o.id == "mode" || o.category.as_deref() == Some("mode"))
+    {
+        if !mode.values.iter().any(|v| v.value == "bypass")
+            && let Some(bypass) = old_mode.values.iter().find(|v| v.value == "bypass")
+        {
+            mode.values.push(bypass.clone());
+        }
+        if old_mode.current.as_deref() == Some("bypass") {
+            mode.current = Some("bypass".into());
+        }
+    }
     config.retain(|o| !o.values.is_empty());
 }
 
@@ -820,6 +890,48 @@ mod tests {
         ]}));
         ask_for_approvals(&mut c);
         assert_eq!(ids(&c), [("allow_all", Some("off")), ("approval", Some("ask"))]);
+    }
+
+    #[test]
+    fn antigravity_bypass_is_a_mode_value_and_migrates_legacy_approval() {
+        let mut c = options_of(&json!({"configOptions": [{
+            "id": "mode", "category": "mode", "type": "select", "currentValue": "default",
+            "defaultValue": "default",
+            "options": [{"value": "default"}, {"value": "accept-edits"}, {"value": "auto"}, {"value": "plan"}]
+        }]}));
+        add_client_options("antigravity", &mut c);
+        assert!(c[0].values.iter().any(|v| v.value == "bypass"));
+        apply_bypass_approvals(&mut c);
+        assert_eq!(c[0].current.as_deref(), Some("bypass"));
+        assert!(bypass_approvals(&c));
+        assert!(antigravity_launch_bypass(&c, &[]));
+        assert!(antigravity_launch_bypass(&c, &[crate::model::AgentConfigChoice { id: "mode".into(), value: "bypass".into() }]));
+        assert!(!antigravity_launch_bypass(
+            &c,
+            &[crate::model::AgentConfigChoice { id: "mode".into(), value: "default".into() }]
+        ));
+        ask_for_approvals(&mut c);
+        assert_eq!(c[0].current.as_deref(), Some("default"));
+        assert!(!bypass_approvals(&c));
+
+        // A task saved with the old separate approval option moves to bypass mode.
+        let mut legacy = options_of(&json!({"configOptions": [
+            {"id": "mode", "category": "mode", "type": "select", "currentValue": "default",
+             "options": [{"value": "default"}, {"value": "plan"}]},
+            {"id": ANTIGRAVITY_APPROVAL, "category": "approval", "type": "select", "currentValue": "bypass",
+             "options": [{"value": "ask"}, {"value": "bypass"}]}
+        ]}));
+        add_client_options("antigravity", &mut legacy);
+        assert!(legacy.iter().all(|o| o.id != ANTIGRAVITY_APPROVAL));
+        assert_eq!(legacy[0].current.as_deref(), Some("bypass"));
+
+        // Agent config updates keep the synthetic value and selection.
+        merge_update(
+            &mut c,
+            &json!([{"id": "mode", "category": "mode", "type": "select", "currentValue": "default",
+                     "options": [{"value": "default"}, {"value": "auto"}]}]),
+        );
+        assert!(c[0].values.iter().any(|v| v.value == "bypass"));
     }
 
     #[test]

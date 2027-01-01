@@ -16,6 +16,9 @@ export type Theme = {
   hover: string;
   selected: string;
   selectedStrong: string;
+  selectedMuted: string;
+  userBubbleBg: string;
+  userBubbleBorder: string;
   stripeHover: string;
   stripeSelected: string;
   tabSelected: string;
@@ -211,6 +214,9 @@ const DARK: Theme = {
   hover: "#2e2f30",
   selected: "#2a4371",
   selectedStrong: "#2e4d89",
+  selectedMuted: "#b4c5e2",
+  userBubbleBg: "#1e2736",
+  userBubbleBorder: "#2d3c54",
   stripeHover: "rgba(255, 255, 255, 0.09)",
   stripeSelected: "rgba(255, 255, 255, 0.16)",
   tabSelected: "#233558",
@@ -405,6 +411,9 @@ const LIGHT: Theme = {
   hover: "#ededed",
   selected: "#d0dffe",
   selectedStrong: "#bdd3ff",
+  selectedMuted: "#364d73",
+  userBubbleBg: "#edf3fe",
+  userBubbleBorder: "#cbdcfc",
   stripeHover: "#00000012",
   stripeSelected: "#00000020",
   tabSelected: "#e3ebfe",
