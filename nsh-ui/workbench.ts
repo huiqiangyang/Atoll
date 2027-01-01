@@ -6,6 +6,7 @@ import { closeCommitView } from "./commit-view-state";
 import { loadWorkbenchSettings } from "./settings";
 import { actionPaletteItems, runAction } from "./actions";
 import { errorText, rpc, type RpcStatus } from "./rpc";
+import { connectionSummary, type BootOutcome } from "./reconnect";
 import { startProgress } from "./progress";
 import { postFileClosed, postFileOpened, postFileSaved, postVcsChanged } from "./plugin-events";
 import { loadServerAddress } from "./server-settings";
@@ -935,23 +936,14 @@ export function activeTab(): Tab | undefined {
 }
 
 export function connLabel(): string {
-  switch (connection()) {
-    case "ready":
-      return "Connected";
-    case "connecting":
-      return "Connecting";
-    case "closed":
-      return "Disconnected";
-    default:
-      return "Offline";
-  }
+  return connectionSummary().label;
 }
 
 export function connColor(): string {
-  switch (connection()) {
-    case "ready":
+  switch (connectionSummary().tone) {
+    case "success":
       return T.success;
-    case "connecting":
+    case "warning":
       return T.warning;
     default:
       return T.danger;
@@ -1274,6 +1266,16 @@ export function vcsColor(path: string): string | null {
 export function resetTerminal(): void {
   const id = terminalId();
   if (id !== null) void rpc.invoke("term_kill", { id }).catch(() => undefined);
+  detachTerminal(true);
+  terminalRuntime.cols = 80;
+  terminalRuntime.rows = 24;
+  terminalTitle.set("");
+  terminalStarted.set(false);
+}
+
+/** Detaches this client's terminal channel without killing the PTY on the server,
+ *  so a transient WebSocket reconnect can reattach to the running shell. */
+export function detachTerminal(clearHistory = false): void {
   if (terminalChannelId > 0) {
     rpc.closeChannel(terminalChannelId);
     terminalChannelId = 0;
@@ -1281,17 +1283,17 @@ export function resetTerminal(): void {
   terminalId.set(null);
   terminalRuntime.ref = null;
   terminalRuntime.ready = false;
-  terminalRuntime.history = "";
-  terminalRuntime.cols = 80;
-  terminalRuntime.rows = 24;
-  terminalTitle.set("");
+  if (clearHistory) terminalRuntime.history = "";
   terminalError.set("");
-  terminalStarted.set(false);
 }
 
-function terminalOutputChannel(): { $channel: number } {
+function terminalOutputChannel(onChunk?: (text: string) => void): { $channel: number } {
   const channel = rpc.channel((data) => {
     const text = typeof data === "string" ? data : String(data);
+    if (onChunk) {
+      onChunk(text);
+      return;
+    }
     terminalRuntime.history += text;
     if (terminalRuntime.history.length > 500_000) {
       terminalRuntime.history = terminalRuntime.history.slice(-400_000);
@@ -1308,21 +1310,45 @@ function terminalOutputChannel(): { $channel: number } {
   return channel.arg;
 }
 
-/** Reuse a PTY this window left running before a reload, instead of spawning a
- *  new shell and orphaning the old one. Older leaks are extra sessions and are
- *  terminated once one is attached. */
+/** Reuse a PTY this window left running before a reload or disconnect, instead
+ *  of spawning a new shell and orphaning the old one. Older leaks are extra
+ *  sessions and are terminated once one is attached. */
 async function attachExistingTerminal(): Promise<boolean> {
   const sessions = await rpc.invoke<TerminalSessionInfo[]>("term_list").catch(() => []);
   if (sessions.length === 0) return false;
   const session = sessions[0];
-  const onOutput = terminalOutputChannel();
+  let liveDelta = "";
+  let attachedReady = false;
+  const onOutput = terminalOutputChannel((text) => {
+    if (!attachedReady) {
+      liveDelta += text;
+      return;
+    }
+    terminalRuntime.history += text;
+    if (terminalRuntime.history.length > 500_000) {
+      terminalRuntime.history = terminalRuntime.history.slice(-400_000);
+    }
+    if (terminalRuntime.ref && terminalRuntime.ready) {
+      try {
+        terminalRuntime.ref.write(text);
+      } catch {
+        terminalRuntime.ref = null;
+      }
+    }
+  });
   const attached = await rpc.invoke<TerminalAttach>("term_attach", {
     id: session.id,
-    cols: 80,
-    rows: 24,
+    cols: terminalRuntime.cols || 80,
+    rows: terminalRuntime.rows || 24,
     onOutput,
   });
-  terminalRuntime.history = attached.buffered + terminalRuntime.history;
+  // Replace local history with the server's ring buffer so reattaching does not
+  // duplicate output already rendered before the disconnect.
+  terminalRuntime.history = attached.buffered + liveDelta;
+  if (terminalRuntime.history.length > 500_000) {
+    terminalRuntime.history = terminalRuntime.history.slice(-400_000);
+  }
+  attachedReady = true;
   terminalId.set(attached.session.id);
   terminalTitle.set(attached.session.title);
   void rpc.invoke("term_resize", { id: attached.session.id, cols: terminalRuntime.cols, rows: terminalRuntime.rows }).catch(() => undefined);
@@ -1431,37 +1457,203 @@ export async function createEntry(): Promise<void> {
 // Backend actions
 // ---------------------------------------------------------------------------
 
-export async function boot(options: { quiet?: boolean } = {}): Promise<void> {
+let lastConnectedInstance = "";
+let lastConnectedUrl = "";
+
+/** Re-opens every open document handle on a freshly restarted server instance,
+ *  remapping editor group keys and preserving unsaved local edits. */
+async function reopenDocumentTabs(): Promise<void> {
+  const snapshot = tabs();
+  if (snapshot.length === 0) return;
+  const keyRemap = new Map<string, string>();
+  const toSync: number[] = [];
+  const nextTabs: Tab[] = [];
+
+  for (const tab of snapshot) {
+    if (tab.kind !== "doc" && tab.kind !== "pluginCustom") {
+      nextTabs.push(tab);
+      continue;
+    }
+    try {
+      const info = await rpc.invoke<DocumentInfo>("doc_open", { path: tab.path });
+      const oldKey = tabKey(tab);
+      const dirty = tab.dirty && tab.text !== info.text;
+      const updated: Tab = {
+        ...tab,
+        doc: info.id,
+        path: info.path,
+        version: info.version,
+        text: dirty ? tab.text : info.text,
+        sentText: info.text,
+        savedText: info.text,
+        encoding: info.encoding || tab.encoding,
+        lineEnding: info.lineEnding || tab.lineEnding,
+        readOnly: info.readOnly,
+        dirty,
+      };
+      const newKey = tabKey(updated);
+      if (oldKey !== newKey) keyRemap.set(oldKey, newKey);
+      nextTabs.push(updated);
+      if (dirty && !info.readOnly) toSync.push(info.id);
+    } catch {
+      // Keep dirty tabs so unsaved edits are never silently discarded.
+      if (tab.dirty) nextTabs.push(tab);
+    }
+  }
+
+  batch(() => {
+    tabs.set(nextTabs);
+    const groups = editorGroups();
+    const alive = new Set(nextTabs.map(tabKey));
+    const remapKeys = (keys: string[]) => keys.map((k) => keyRemap.get(k) ?? k).filter((k) => alive.has(k));
+    const remapActive = (key: string | null, keys: string[]) => {
+      const mapped = key !== null ? (keyRemap.get(key) ?? key) : null;
+      return mapped !== null && keys.includes(mapped) ? mapped : firstKey(keys);
+    };
+    const primaryKeys = remapKeys(groups.primary.keys);
+    const secondaryKeys = remapKeys(groups.secondary.keys);
+    editorGroups.set({
+      primary: { id: "primary", keys: primaryKeys, activeKey: remapActive(groups.primary.activeKey, primaryKeys) },
+      secondary: { id: "secondary", keys: secondaryKeys, activeKey: remapActive(groups.secondary.activeKey, secondaryKeys) },
+    });
+    if (nextTabs.length === 0) {
+      splitMode.set("none");
+      activePane.set("primary");
+      editorGroups.set(emptyGroups());
+      activeIndex.set(-1);
+    } else {
+      if (activeIndex() >= nextTabs.length) {
+        activeIndex.set(nextTabs.length - 1);
+      }
+      if (splitMode() !== "none" && (primaryKeys.length === 0 || secondaryKeys.length === 0)) {
+        unsplitEditor();
+      }
+    }
+  });
+
+  for (const doc of toSync) void requestSync(doc);
+}
+
+/** Flushes any edits buffered locally while the socket was disconnected. */
+function syncPendingDocumentEdits(): void {
+  for (const tab of tabs()) {
+    if ((tab.kind === "doc" || tab.kind === "pluginCustom") && !tab.readOnly && tab.text !== tab.sentText) {
+      void requestSync(tab.doc);
+    }
+  }
+}
+
+/** Restores the active project in place after a reconnect to the same project. */
+async function recoverSameProject(info: ProjectInfo, serverRestarted: boolean): Promise<void> {
+  project.set(info);
+  projectOpenError.set("");
+  welcome.set(false);
+  if (serverRestarted) {
+    await reopenDocumentTabs();
+    detachTerminal(true);
+    terminalStarted.set(true);
+    void ensureTerminal();
+  } else {
+    syncPendingDocumentEdits();
+    const wasStarted = terminalStarted();
+    detachTerminal(false);
+    if (wasStarted) {
+      terminalStarted.set(true);
+      void ensureTerminal();
+    }
+  }
+  refreshLoadedDirs();
+  void refreshVcs();
+  void loadWorkbenchSettings();
+  void rpc.invoke("lsp_resend_diagnostics").catch(() => undefined);
+}
+
+async function openProjectOnServer(path: string): Promise<ProjectInfo> {
+  const clean = path.trim();
+  const canonical = clean.replace(/[\\/]+$/, "");
+  await rpc.invoke("project_trust_set", { path: clean, trusted: true, folder: true }).catch(() => undefined);
+  try {
+    return await rpc.invoke<ProjectInfo>("open_project", { path: clean });
+  } catch (error) {
+    const current = await rpc.invoke<ProjectInfo | null>("project_current").catch(() => null);
+    if (!current || current.root !== canonical) throw error;
+    return current;
+  }
+}
+
+export async function boot(options: { quiet?: boolean } = {}): Promise<BootOutcome> {
   void loadRecentProjects();
   await loadServerAddress();
+  const prevInstance = lastConnectedInstance;
+  const prevUrl = lastConnectedUrl;
+  const prevRoot = project()?.root ?? null;
+
   try {
     connection.set("connecting");
     await rpc.connect();
     connection.set("ready");
 
+    const sameUrl = !!prevUrl && prevUrl === rpc.connectedUrl;
+    const switchedServer = !!prevUrl && prevUrl !== rpc.connectedUrl;
+    const serverRestarted =
+      !!prevInstance && !!rpc.serverInstance && prevInstance !== rpc.serverInstance && sameUrl;
+    lastConnectedInstance = rpc.serverInstance;
+    lastConnectedUrl = rpc.connectedUrl;
+
     const launch = await rpc.invoke<Launch | null>("window_take_launch").catch(() => null);
-    if (launch?.project) {
-      await openProject(launch.project);
-      for (const file of launch.files ?? []) void openPath(file);
-      await rpc.invoke("window_complete_launch").catch(() => undefined);
-      return;
+    const current = await rpc.invoke<ProjectInfo | null>("project_current").catch(() => null);
+
+    if (current) {
+      if (launch?.project) {
+        await rpc.invoke("window_complete_launch").catch(() => undefined);
+      }
+      if (!switchedServer && prevRoot === current.root) {
+        await recoverSameProject(current, serverRestarted);
+      } else {
+        await adoptProject(current, true);
+      }
+      for (const file of launch?.files ?? []) void openPath(file);
+      return { ok: true, serverRestarted };
     }
 
-    const current = await rpc.invoke<ProjectInfo | null>("project_current").catch(() => null);
-    if (current) {
-      // A reconnect to the same project keeps the open editors; a different
-      // project (or the first open) starts clean.
-      await adoptProject(current, project()?.root !== current.root);
-      return;
+    // Server has no open project yet (fresh launch or after a server restart).
+    const targetPath = launch?.project || (serverRestarted && sameUrl && prevRoot ? prevRoot : null);
+    if (targetPath) {
+      const info = await openProjectOnServer(targetPath);
+      if (launch?.project) {
+        await rpc.invoke("window_complete_launch").catch(() => undefined);
+      }
+      if (!switchedServer && prevRoot === info.root) {
+        await recoverSameProject(info, true);
+      } else {
+        await adoptProject(info, true);
+      }
+      pathInput.set(targetPath);
+      welcome.set(false);
+      for (const file of launch?.files ?? []) void openPath(file);
+      return { ok: true, serverRestarted };
     }
+
     tabs.set([]);
     activeIndex.set(-1);
     pendingClose.set(null);
+    project.set(null);
     welcome.set(true);
+    return { ok: true, serverRestarted };
   } catch (error) {
+    const message = errorText(error);
     connection.set("error");
-    if (!options.quiet) showNotice(`Cannot connect to the host server: ${errorText(error)}`);
-    welcome.set(true);
+    if (!options.quiet) {
+      showNotice(`Cannot connect to the host server: ${message}`, {
+        id: "connection-status",
+        kind: "error",
+      });
+    }
+    // Never pop the Welcome dialog over an already-open workspace during reconnect retries.
+    if (!options.quiet && !project()) {
+      welcome.set(true);
+    }
+    return { ok: false, serverRestarted: false, error: message };
   }
 }
 
@@ -1660,6 +1852,9 @@ export async function syncLoop(doc: number): Promise<void> {
     if (index < 0) return;
     const tab = tabs()[index];
     if (tab.readOnly || tab.text === tab.sentText) return;
+    // Wait for reconnect rather than spamming sync error toasts on every keystroke;
+    // `syncPendingDocumentEdits()` flushes buffered edits as soon as the socket is ready.
+    if (connection() !== "ready") return;
 
     const base = tab.sentText;
     const nextText = tab.text;

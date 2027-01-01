@@ -34,16 +34,19 @@ use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
-use tokio_tungstenite::tungstenite::protocol::Role;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role};
 
 /// Keepalive ping interval so reverse proxies do not drop idle WebSocket sessions.
 const WS_PING_INTERVAL: Duration = Duration::from_secs(25);
+/// Close a session whose peer stops answering pings or sending any frames.
+const WS_IDLE_TIMEOUT: Duration = Duration::from_secs(75);
 /// Minimum uncompressed asset size (bytes) before applying gzip compression.
 const GZIP_MIN_BYTES: usize = 1024;
 const AUTH_COOKIE_NAME: &str = "atoll_token";
@@ -133,6 +136,10 @@ enum ServerMessage {
     },
     /// Sent to an older browser tab when another tab attaches to the same server window label.
     Superseded,
+    /// Sent right before a graceful shutdown closes active sockets so clients can show why they lost the link.
+    Closing {
+        reason: &'static str,
+    },
     Pong,
 }
 
@@ -222,6 +229,9 @@ struct ServerState {
     auth_token: Option<String>,
     instance: String,
     plugins: Arc<crate::plugins::PluginHost>,
+    shutdown: watch::Sender<bool>,
+    ws_ping_interval: Duration,
+    ws_idle_timeout: Duration,
 }
 
 /// Starts the web server bound to `config.host:config.port` and returns a handle immediately.
@@ -308,6 +318,7 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         TcpListener::bind(&bind_addr).await.map_err(|e| IdeError::internal(format!("cannot bind {bind_addr}: {e}")))?;
     let addr = listener.local_addr().map_err(|e| IdeError::internal(e.to_string()))?;
 
+    let (ws_shutdown_tx, _) = watch::channel(false);
     let state = Arc::new(ServerState {
         host: host.clone(),
         dispatcher,
@@ -319,6 +330,9 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         auth_token: config.auth_token,
         instance: generate_token()[..16].to_owned(),
         plugins: plugin_host,
+        shutdown: ws_shutdown_tx,
+        ws_ping_interval: WS_PING_INTERVAL,
+        ws_idle_timeout: WS_IDLE_TIMEOUT,
     });
 
     if state.auth_token.is_none() && !addr.ip().is_loopback() {
@@ -355,6 +369,8 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
                 }
             }
         }
+        let _ = state.shutdown.send(true);
+        tokio::task::yield_now().await;
         host.mcp.stop(&host);
         state.plugins.shutdown();
         if tokio::time::timeout(Duration::from_secs(10), host.shutdown()).await.is_err() {
@@ -916,37 +932,92 @@ where
     // Unbounded like the stdio transport's writer: a dropped channel message or event would
     // leave a terminal, run console or tool window silently out of step.
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<ServerMessage>();
-    let (superseded_tx, mut superseded_rx) = oneshot::channel::<()>();
+    let (stop_tx, mut stop_rx) = oneshot::channel::<()>();
     let active_requests: Arc<Mutex<HashSet<RequestId>>> = Arc::new(Mutex::new(HashSet::new()));
+    let started_at = Instant::now();
+    let last_activity_ms = Arc::new(AtomicU64::new(0));
+    let writer_last_activity = last_activity_ms.clone();
+    let mut server_shutdown = state.shutdown.subscribe();
+    let ping_interval = state.ws_ping_interval;
+    let idle_timeout = state.ws_idle_timeout;
 
-    // Writer task forwards queued server messages and emits periodic keepalive pings.
+    // Writer task forwards queued server messages, emits periodic keepalive pings,
+    // closes unresponsive peers, and announces graceful server shutdown.
     let writer = tokio::spawn(async move {
-        let mut ping = tokio::time::interval(WS_PING_INTERVAL);
+        let mut ping = tokio::time::interval(ping_interval);
         ping.tick().await;
-        let mut superseded_tx = Some(superseded_tx);
+        let mut stop_tx = Some(stop_tx);
+        let mut signal_stop = move || {
+            if let Some(tx) = stop_tx.take() {
+                let _ = tx.send(());
+            }
+        };
+        if *server_shutdown.borrow() {
+            if let Ok(text) = serde_json::to_string(&ServerMessage::Closing { reason: "stopping" }) {
+                let _ = ws_tx.send(WsMessage::Text(text.into())).await;
+            }
+            let _ = ws_tx
+                .send(WsMessage::Close(Some(CloseFrame { code: CloseCode::Away, reason: "server stopping".into() })))
+                .await;
+            signal_stop();
+            return;
+        }
         loop {
             tokio::select! {
+                changed = server_shutdown.changed() => {
+                    if changed.is_err() || *server_shutdown.borrow() {
+                        if let Ok(text) = serde_json::to_string(&ServerMessage::Closing { reason: "stopping" }) {
+                            let _ = ws_tx.send(WsMessage::Text(text.into())).await;
+                        }
+                        let _ = ws_tx
+                            .send(WsMessage::Close(Some(CloseFrame {
+                                code: CloseCode::Away,
+                                reason: "server stopping".into(),
+                            })))
+                            .await;
+                        signal_stop();
+                        break;
+                    }
+                }
                 msg = out_rx.recv() => {
                     let Some(msg) = msg else { break };
                     let is_superseded = matches!(msg, ServerMessage::Superseded);
                     match serde_json::to_string(&msg) {
                         Ok(text) => {
                             if ws_tx.send(WsMessage::Text(text.into())).await.is_err() {
+                                signal_stop();
                                 break;
                             }
                         }
                         Err(e) => tracing::warn!("failed to serialize WebSocket message: {e}"),
                     }
                     if is_superseded {
-                        let _ = ws_tx.send(WsMessage::Close(None)).await;
-                        if let Some(tx) = superseded_tx.take() {
-                            let _ = tx.send(());
-                        }
+                        let _ = ws_tx
+                            .send(WsMessage::Close(Some(CloseFrame {
+                                code: CloseCode::Normal,
+                                reason: "superseded".into(),
+                            })))
+                            .await;
+                        signal_stop();
                         break;
                     }
                 }
                 _ = ping.tick() => {
+                    let now_ms = started_at.elapsed().as_millis() as u64;
+                    let seen_ms = writer_last_activity.load(Ordering::Relaxed);
+                    if Duration::from_millis(now_ms.saturating_sub(seen_ms)) >= idle_timeout {
+                        tracing::debug!("closing unresponsive WebSocket session after idle timeout");
+                        let _ = ws_tx
+                            .send(WsMessage::Close(Some(CloseFrame {
+                                code: CloseCode::Normal,
+                                reason: "heartbeat timeout".into(),
+                            })))
+                            .await;
+                        signal_stop();
+                        break;
+                    }
                     if ws_tx.send(WsMessage::Ping(Bytes::new())).await.is_err() {
+                        signal_stop();
                         break;
                     }
                 }
@@ -959,17 +1030,22 @@ where
 
     loop {
         let frame = tokio::select! {
-            _ = &mut superseded_rx => break,
+            _ = &mut stop_rx => break,
             next = ws_rx.next() => match next {
                 Some(f) => f,
                 None => break,
             },
         };
         let msg = match frame {
-            Ok(WsMessage::Text(text)) => text,
-            Ok(WsMessage::Ping(_)) | Ok(WsMessage::Pong(_)) => continue,
+            Ok(WsMessage::Text(text)) => {
+                last_activity_ms.store(started_at.elapsed().as_millis() as u64, Ordering::Relaxed);
+                text
+            }
+            Ok(WsMessage::Ping(_)) | Ok(WsMessage::Pong(_)) | Ok(WsMessage::Binary(_)) | Ok(WsMessage::Frame(_)) => {
+                last_activity_ms.store(started_at.elapsed().as_millis() as u64, Ordering::Relaxed);
+                continue;
+            }
             Ok(WsMessage::Close(_)) => break,
-            Ok(WsMessage::Binary(_)) | Ok(WsMessage::Frame(_)) => continue,
             Err(e) => {
                 tracing::debug!("WebSocket read error: {e}");
                 break;
@@ -1884,5 +1960,120 @@ mod tests {
         assert!(cookie.contains("HttpOnly"), "cookie={cookie}");
 
         server.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn announces_closing_message_on_graceful_shutdown() {
+        let tmp = tempfile::tempdir().unwrap();
+        let web_dir = tmp.path().join("dist");
+        let home_dir = tmp.path().join("home");
+        std::fs::create_dir_all(&web_dir).unwrap();
+        std::fs::write(web_dir.join("index.html"), "<!doctype html><html><head></head><body>ok</body></html>").unwrap();
+
+        let server = start(
+            WebServerConfig {
+                host: "127.0.0.1".into(),
+                port: 0,
+                base_path: None,
+                web_dir,
+                project: None,
+                trust_project: true,
+                auth_token: None,
+            },
+            home_dir,
+        )
+        .await
+        .unwrap();
+
+        let url = format!("ws://{}/api/ws", server.addr);
+        let (mut ws, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+        ws.send(WsMessage::Text(json!({ "type": "hello", "window": "main" }).to_string().into())).await.unwrap();
+        let ready: Value = serde_json::from_str(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap();
+        assert_eq!(ready["type"], "ready");
+
+        // Trigger graceful shutdown while the client is connected.
+        let shutdown = tokio::spawn(server.shutdown());
+        let closing_msg = tokio::time::timeout(Duration::from_secs(3), ws.next())
+            .await
+            .expect("closing frame arrives promptly")
+            .expect("stream still open")
+            .expect("valid ws frame");
+        let closing: Value = serde_json::from_str(&closing_msg.into_text().unwrap()).unwrap();
+        assert_eq!(closing["type"], "closing");
+        assert_eq!(closing["reason"], "stopping");
+
+        shutdown.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn closes_unresponsive_session_after_idle_timeout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let web_dir = tmp.path().join("dist");
+        let home_dir = tmp.path().join("home");
+        let config_dir = home_dir.join("config");
+        let data_dir = home_dir.join("data");
+        let updates_dir = home_dir.join("updates");
+        for dir in [&web_dir, &config_dir, &data_dir, &updates_dir] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(web_dir.join("index.html"), "<!doctype html><html><head></head><body>ok</body></html>").unwrap();
+
+        let hub = Arc::new(WebEventHub::default());
+        let sink_hub = hub.clone();
+        let languages = Arc::new(LanguageRegistry::load(Some(&config_dir.join("languages"))).unwrap());
+        let host = Arc::new(Host::new(HostConfig {
+            config_dir: config_dir.clone(),
+            local_data_dir: data_dir.clone(),
+            data_dir: data_dir.clone(),
+            languages,
+            syntax: Arc::default(),
+            sink_for: Box::new(move |window| sink_hub.sink_for(window.to_owned())),
+            owner: |w| w,
+            runtime: tokio::runtime::Handle::current(),
+            project_environment: true,
+        }));
+        let shell = Arc::new(WebShellState::new(&config_dir, None, true));
+        let plugin_host = plugins::start(&data_dir, &host).unwrap();
+        let (ws_shutdown_tx, _) = watch::channel(false);
+        let state = Arc::new(ServerState {
+            host: host.clone(),
+            dispatcher: Dispatcher::standard(),
+            shell,
+            hub: hub.clone(),
+            web_dir,
+            updates_dir,
+            base_path: None,
+            auth_token: None,
+            instance: "test-inst".into(),
+            plugins: plugin_host,
+            shutdown: ws_shutdown_tx,
+            ws_ping_interval: Duration::from_millis(30),
+            ws_idle_timeout: Duration::from_millis(90),
+        });
+
+        let (client_io, server_io) = tokio::io::duplex(4096);
+        let server_ws = WebSocketStream::from_raw_socket(server_io, Role::Server, None).await;
+        let mut client_ws = WebSocketStream::from_raw_socket(client_io, Role::Client, None).await;
+
+        let session = tokio::spawn(serve_ws_session(server_ws, state.clone()));
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "hello", "window": "silent" }).to_string().into()))
+            .await
+            .unwrap();
+        let ready: Value =
+            serde_json::from_str(&client_ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap();
+        assert_eq!(ready["type"], "ready");
+        assert!(hub.subscribers.read().contains_key("silent"));
+
+        // Stop reading/writing on client_ws so tungstenite cannot auto-reply with Pong;
+        // the server must detect the unresponsive peer and clean up the session.
+        tokio::time::timeout(Duration::from_secs(2), session)
+            .await
+            .expect("session closed on idle timeout")
+            .unwrap();
+        assert!(!hub.subscribers.read().contains_key("silent"));
+
+        state.plugins.shutdown();
+        host.shutdown().await;
     }
 }

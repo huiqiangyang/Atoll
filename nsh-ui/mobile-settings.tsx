@@ -19,7 +19,8 @@ import { T, focusRing, fs, setThemeMode, themeMode, type ThemeMode } from "./the
 import { ToggleSwitch } from "./ui-toggle";
 import { clampUiFontSize, prefs, setEditorSoftWrap, setUiFontSize, UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN } from "./settings";
 import { saveServerAddress, serverDisplayAddress } from "./server-settings";
-import { boot, connLabel, connection } from "./workbench";
+import { connLabel, connection } from "./workbench";
+import { connectionLatencyMs, connectionSummary, reconnectNow, reconnectPhase } from "./reconnect";
 import { rpc } from "./rpc";
 import { checkForUpdates, workbenchVersion } from "./updates";
 
@@ -123,19 +124,23 @@ function ServerSection() {
   const draft = signal(serverDisplayAddress());
   const dirty = () => draft().trim() !== serverDisplayAddress();
   const isLocal = () => draft().trim().toLowerCase() === "local";
-  const connecting = () => connection() === "connecting";
+  const connecting = () => reconnectPhase() === "connecting" || reconnectPhase() === "reconnecting";
   const primaryAction = () => dirty() || connection() !== "ready";
   const save = async () => {
     await saveServerAddress(draft());
     draft.set(serverDisplayAddress());
-    await boot();
+    await reconnectNow({ force: true });
   };
-  const stateTone = () =>
-    connection() === "ready" ? "success" : connection() === "connecting" ? "warning" : "danger";
+  const stateTone = () => connectionSummary().tone;
+  const pillLabel = () => {
+    const latency = connectionLatencyMs();
+    if (connection() === "ready" && latency !== null) return `${connLabel()} · ${latency}ms`;
+    return connLabel();
+  };
   return (
     <View>
       <MobileSectionHeader title="Server" topGap={4}>
-        <MobilePill label={connLabel()} tone={stateTone()} />
+        <MobilePill label={pillLabel()} tone={stateTone()} />
       </MobileSectionHeader>
       <MobileSurface>
         <View style={{ padding: 12, gap: 8 }}>
@@ -204,6 +209,11 @@ function ServerSection() {
           <If when={dirty()}>
             <Text style={{ paddingHorizontal: 2, color: T.warning, fontSize: MOBILE.micro, fontFamily: T.ui }}>
               Reconnecting drops unsaved tabs.
+            </Text>
+          </If>
+          <If when={!dirty() && connection() !== "ready"}>
+            <Text style={{ paddingHorizontal: 2, color: T.muted, fontSize: MOBILE.micro, fontFamily: T.ui }}>
+              {connectionSummary().detail}
             </Text>
           </If>
         </View>

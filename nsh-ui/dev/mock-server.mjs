@@ -186,6 +186,10 @@ const server = Bun.serve({
       } catch {
         return;
       }
+      if (message.type === "ping") {
+        socket.send(JSON.stringify({ type: "pong" }));
+        return;
+      }
       if (message.type === "hello") {
         socket.send(
           JSON.stringify({

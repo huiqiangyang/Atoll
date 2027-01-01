@@ -5,7 +5,8 @@ import { ToggleSwitch as Toggle } from "./ui-toggle";
 import { M, T, disabled, focusRing, fs, setThemeMode, themeMode } from "./theme";
 import { Icon, projectLabel } from "./ui";
 import { MenuItem } from "./ui-menu-item";
-import { boot, connLabel, connection, project } from "./workbench";
+import { connLabel, connection, project } from "./workbench";
+import { connectionLatencyMs, connectionSummary, reconnectNow, reconnectPhase } from "./reconnect";
 import { LanguageServersSettings } from "./language-servers-settings";
 import { PluginsSettings } from "./plugins-settings";
 import { actionGroups, actionShortcutLabel, type ActionDefinition } from "./actions";
@@ -759,9 +760,16 @@ function KeymapPage() {
 }
 function ServerPage() {
   const draft = signal(serverDisplayAddress());
+  const busy = () => reconnectPhase() === "connecting" || reconnectPhase() === "reconnecting";
   const save = async () => {
     await saveServerAddress(draft());
-    await boot();
+    await reconnectNow({ force: true });
+  };
+  const statusLine = () => {
+    const latency = connectionLatencyMs();
+    const version = rpc.serverVersion ? ` · v${rpc.serverVersion}` : "";
+    const ping = connection() === "ready" && latency !== null ? ` · ${latency} ms` : "";
+    return `${connLabel()}${version}${ping}`;
   };
   return (
     <View>
@@ -802,9 +810,9 @@ function ServerPage() {
           </Button>
         </View>
       </Row>
-      <Row label="Connection" description="The current socket and host version.">
-        <Text style={{ color: connection() === "ready" ? T.success : connection() === "connecting" ? T.warning : T.danger, fontSize: M.tiny, fontFamily: T.ui }}>
-          {connLabel()} · {rpc.serverVersion || "unknown"}
+      <Row label="Connection" description={connectionSummary().detail}>
+        <Text style={{ color: connection() === "ready" ? T.success : busy() ? T.warning : T.danger, fontSize: M.tiny, fontFamily: T.ui }}>
+          {statusLine()}
         </Text>
       </Row>
       <Row label="Host home" description="The data directory of the connected server.">
@@ -818,6 +826,7 @@ function ServerPage() {
         </Text>
         <Button
           onPress={() => void save()}
+          disabled={busy() && draft().trim() === serverDisplayAddress()}
           style={{ height: 28, paddingHorizontal: 12, borderRadius: M.controlRadius, backgroundColor: T.accent, cursor: "pointer" }}
           hoverStyle={{ filter: "brightness(1.08)" }}
           disabledStyle={disabled}

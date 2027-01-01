@@ -22,6 +22,7 @@ import { MobileFiles } from "./mobile-files";
 import { MobileGitChanges } from "./mobile-git";
 import { MobileAgents } from "./mobile-agents";
 import { MobileSettings } from "./mobile-settings";
+import { ConnectionBanner } from "./connection-banner";
 import { TerminalPanel } from "./terminal-panel";
 import { MenuItem } from "./ui-menu-item";
 import { DiffView } from "./diff-view";
@@ -452,6 +453,14 @@ export function MobileShell() {
         paddingBottom: "env(keyboard-inset-height)",
       }}
     >
+      <ConnectionBanner
+        mobile
+        onOpenServerSettings={() => {
+          closeDiffState();
+          closeCommitView();
+          showMobileRoot("settings");
+        }}
+      />
       <If when={!!diffView()}>
         <View style={{ flex: 1, minHeight: 0, paddingBottom: inset().bottom }}>
           <DiffView mobile />

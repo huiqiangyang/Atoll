@@ -53,6 +53,8 @@ export const PI_AGENT_ID = "pi-acp";
 
 let channelId = 0;
 let subscribedRoot: string | null = null;
+/** The project whose sessions are currently loaded on screen (survives transient reconnects). */
+let loadedRoot: string | null = null;
 let requestSeq = 1;
 const nextRequest = () => requestSeq++;
 
@@ -64,6 +66,7 @@ export function disconnectAgents(): void {
   if (channelId) rpc.closeChannel(channelId);
   channelId = 0;
   subscribedRoot = null;
+  loadedRoot = null;
   agentLoaded.set(false);
   agentTasks.set({});
   agentEntries.set({});
@@ -77,7 +80,7 @@ export function disconnectAgents(): void {
   }
 }
 
-/** Drops the event subscription without clearing the sessions on screen.
+/** Drops the event subscription without clearing the sessions or open tabs on screen.
  *  The next connectAgents() reattaches it to the reconnected socket. */
 export function resetAgentSubscription(): void {
   if (channelId) rpc.closeChannel(channelId);
@@ -93,8 +96,15 @@ export async function connectAgents(): Promise<void> {
     return;
   }
   if (subscribedRoot === root) return;
-  disconnectAgents();
+  const reattaching = loadedRoot === root;
+  if (!reattaching) {
+    disconnectAgents();
+  } else if (channelId) {
+    rpc.closeChannel(channelId);
+    channelId = 0;
+  }
   subscribedRoot = root;
+  loadedRoot = root;
   const channel = rpc.channel((data) => {
     if (data && typeof data === "object") onAgentEvent(data as AgentEvent);
   });
@@ -116,10 +126,16 @@ export async function connectAgents(): Promise<void> {
     agentProviders.set(providers);
     agentLoaded.set(true);
     agentError.set("");
-    // Events sent while the socket was down are not replayed; reload the
-    // conversations that are open in editor tabs.
+    // Close any agent tabs whose session no longer exists on the server, and
+    // reload open conversations to catch up on events missed while disconnected.
+    for (let index = tabs().length - 1; index >= 0; index--) {
+      const tab = tabs()[index];
+      if (tab?.kind === "agent" && tab.task && !byId[tab.task]) {
+        void closeTabAt(index);
+      }
+    }
     for (const tab of tabs()) {
-      if (tab.kind === "agent" && tab.task) void loadAgentEntries(tab.task);
+      if (tab.kind === "agent" && tab.task && byId[tab.task]) void loadAgentEntries(tab.task);
     }
     if (!agentHomeProvider()) {
       const installed = providers.find((provider) => provider.installed);

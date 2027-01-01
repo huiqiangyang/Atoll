@@ -1,9 +1,20 @@
 // Minimal client for `atoll-server --web`'s WebSocket RPC.
 //
 // The nsh workbench talks to this socket directly: hello -> ready, invoke -> response,
-// and the host's IdeEvent notifications. Channels (streaming commands) are not
-// needed by the project/editor slice yet.
+// ping -> pong keepalive, streaming channels and IdeEvent notifications.
 export type RpcStatus = "connecting" | "ready" | "error" | "closed";
+
+export type RpcCloseReason = "network" | "timeout" | "server_stopping" | "superseded";
+
+export type RpcCloseInfo = {
+  reason: RpcCloseReason;
+  code?: number;
+  message?: string;
+};
+
+export type RpcConnectOptions = {
+  timeoutMs?: number;
+};
 
 type Pending = {
   resolve: (value: unknown) => void;
@@ -11,6 +22,7 @@ type Pending = {
 };
 
 type Handler = (payload: unknown) => void;
+type CloseHandler = (info: RpcCloseInfo) => void;
 
 export class RpcError extends Error {
   readonly kind: string;
@@ -23,6 +35,11 @@ export class RpcError extends Error {
 
 import { bundledServerUrl } from "./bundled-server";
 import { configuredServerUrl } from "./server-settings";
+
+const DEFAULT_CONNECT_TIMEOUT_MS = 8_000;
+const HEARTBEAT_INTERVAL_MS = 20_000;
+const HEARTBEAT_TIMEOUT_MS = 6_000;
+const DEFAULT_PROBE_TIMEOUT_MS = 3_500;
 
 /** Window label sent in `hello`. The server keeps one project session per label
  *  and closes an older socket with `superseded` when another client attaches to
@@ -67,12 +84,24 @@ export class RpcClient {
   private statusValue: RpcStatus = "connecting";
   private generation = 0;
   private hadReady = false;
-  private closeListeners = new Set<() => void>();
+  private closeListeners = new Set<CloseHandler>();
+  private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  private heartbeatTimeout: ReturnType<typeof setTimeout> | null = null;
+  private pingSentAt: number | null = null;
+  private probeResolvers = new Set<(alive: boolean) => void>();
+  private lastActivityAt = 0;
   serverHome = "";
   serverVersion = "";
+  /** Changes whenever the server process restarts. */
+  serverInstance = "";
+  /** WebSocket URL of the current (or most recent) connection attempt. */
+  connectedUrl = "";
   /** HTTP origin/path of the connected server, for plugin web pages. */
   serverHttpBase = "";
+  /** Most recent ping/pong round-trip latency in ms, or null if not yet measured. */
+  lastLatencyMs: number | null = null;
   onStatus: ((status: RpcStatus) => void) | null = null;
+  onLatency: ((ms: number | null) => void) | null = null;
 
   get status(): RpcStatus {
     return this.statusValue;
@@ -81,6 +110,131 @@ export class RpcClient {
   private setStatus(status: RpcStatus): void {
     this.statusValue = status;
     this.onStatus?.(status);
+  }
+
+  private setLatency(ms: number | null): void {
+    this.lastLatencyMs = ms;
+    this.onLatency?.(ms);
+  }
+
+  private clearHeartbeat(): void {
+    if (this.heartbeatInterval !== null) {
+      clearInterval(this.heartbeatInterval);
+      this.heartbeatInterval = null;
+    }
+    if (this.heartbeatTimeout !== null) {
+      clearTimeout(this.heartbeatTimeout);
+      this.heartbeatTimeout = null;
+    }
+    this.pingSentAt = null;
+    if (this.probeResolvers.size > 0) {
+      const resolvers = [...this.probeResolvers];
+      this.probeResolvers.clear();
+      for (const resolve of resolvers) resolve(false);
+    }
+  }
+
+  private noteActivity(isPong = false): void {
+    const now = Date.now();
+    this.lastActivityAt = now;
+    if (this.heartbeatTimeout !== null) {
+      clearTimeout(this.heartbeatTimeout);
+      this.heartbeatTimeout = null;
+    }
+    if (isPong && this.pingSentAt !== null) {
+      this.setLatency(Math.max(0, now - this.pingSentAt));
+      this.pingSentAt = null;
+    }
+    if (this.probeResolvers.size > 0) {
+      const resolvers = [...this.probeResolvers];
+      this.probeResolvers.clear();
+      for (const resolve of resolvers) resolve(true);
+    }
+  }
+
+  private startHeartbeat(generation: number): void {
+    this.clearHeartbeat();
+    this.lastActivityAt = Date.now();
+    this.heartbeatInterval = setInterval(() => {
+      if (generation !== this.generation || this.statusValue !== "ready") return;
+      // Skip sending a ping if we heard from the server very recently.
+      if (Date.now() - this.lastActivityAt < HEARTBEAT_INTERVAL_MS * 0.75) return;
+      this.sendPing(generation, HEARTBEAT_TIMEOUT_MS);
+    }, HEARTBEAT_INTERVAL_MS);
+  }
+
+  private sendPing(generation: number, timeoutMs: number): boolean {
+    if (generation !== this.generation || !this.ws || this.ws.readyState !== WebSocket.OPEN || this.statusValue !== "ready") {
+      return false;
+    }
+    if (this.heartbeatTimeout !== null) {
+      // A ping is already awaiting a pong; tighten its deadline if this probe asks for a shorter one.
+      return true;
+    }
+    this.pingSentAt = Date.now();
+    try {
+      this.ws.send(JSON.stringify({ type: "ping" }));
+    } catch {
+      this.dropDeadSocket(generation, "network", "failed to send heartbeat");
+      return false;
+    }
+    this.heartbeatTimeout = setTimeout(() => {
+      this.heartbeatTimeout = null;
+      this.dropDeadSocket(generation, "timeout", "server did not respond to heartbeat");
+    }, timeoutMs);
+    return true;
+  }
+
+  private dropDeadSocket(generation: number, reason: RpcCloseReason, message: string): void {
+    if (generation !== this.generation) return;
+    const wasReady = this.hadReady;
+    const ws = this.ws;
+    this.generation += 1;
+    this.hadReady = false;
+    this.ws = null;
+    this.clearHeartbeat();
+    this.setLatency(null);
+    if (ws) {
+      try {
+        ws.close();
+      } catch {
+        /* already closed */
+      }
+    }
+    this.setStatus("closed");
+    for (const pending of this.pending.values()) pending.reject(new Error(message));
+    this.pending.clear();
+    this.channels.clear();
+    if (wasReady) {
+      const info: RpcCloseInfo = { reason, message };
+      for (const listener of this.closeListeners) listener(info);
+    }
+  }
+
+  /** Actively verifies that the current `ready` socket is still alive (e.g. after
+   *  device wake, app foregrounding or network path changes). Drops the socket and
+   *  triggers `onClose({ reason: "timeout" })` if no reply arrives within `timeoutMs`. */
+  probe(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): Promise<boolean> {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || this.statusValue !== "ready") {
+      return Promise.resolve(false);
+    }
+    const generation = this.generation;
+    return new Promise<boolean>((resolve) => {
+      this.probeResolvers.add(resolve);
+      // If a periodic ping is already in flight with a longer timeout, tighten it to `timeoutMs`.
+      if (this.heartbeatTimeout !== null) {
+        clearTimeout(this.heartbeatTimeout);
+        this.heartbeatTimeout = setTimeout(() => {
+          this.heartbeatTimeout = null;
+          this.dropDeadSocket(generation, "timeout", "server did not respond to heartbeat");
+        }, timeoutMs);
+        return;
+      }
+      if (!this.sendPing(generation, timeoutMs)) {
+        this.probeResolvers.delete(resolve);
+        resolve(false);
+      }
+    });
   }
 
   /** `api/ws` resolved from the page, so reverse-proxy subpaths keep working.
@@ -102,8 +256,9 @@ export class RpcClient {
     return "ws://127.0.0.1:8090/api/ws";
   }
 
-  async connect(url?: string): Promise<void> {
+  async connect(url?: string, options: RpcConnectOptions = {}): Promise<void> {
     const target = url ?? (await RpcClient.url());
+    this.connectedUrl = target;
     try {
       const http = new URL(target);
       http.protocol = http.protocol === "wss:" ? "https:" : "http:";
@@ -115,7 +270,10 @@ export class RpcClient {
       this.serverHttpBase = "";
     }
     const generation = ++this.generation;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
     this.hadReady = false;
+    this.clearHeartbeat();
+    this.setLatency(null);
     if (this.ws) {
       try {
         this.ws.close();
@@ -131,13 +289,59 @@ export class RpcClient {
     return new Promise((resolve, reject) => {
       let settled = false;
       let superseded = false;
-      const ws = new WebSocket(target);
+      let closingReason: RpcCloseReason | null = null;
+      let connectTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearConnectTimer = () => {
+        if (connectTimer !== null) {
+          clearTimeout(connectTimer);
+          connectTimer = null;
+        }
+      };
+
+      const failConnect = (error: Error) => {
+        clearConnectTimer();
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      };
+
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(target);
+      } catch (error) {
+        this.setStatus("error");
+        reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
       this.ws = ws;
       this.setStatus("connecting");
 
+      if (timeoutMs > 0) {
+        connectTimer = setTimeout(() => {
+          connectTimer = null;
+          if (generation !== this.generation || settled) return;
+          this.generation += 1;
+          this.ws = null;
+          try {
+            ws.close();
+          } catch {
+            /* already closed */
+          }
+          this.setStatus("error");
+          failConnect(new Error("connection timed out"));
+        }, timeoutMs);
+      }
+
       ws.onopen = () => {
         if (generation !== this.generation) return;
-        ws.send(JSON.stringify({ type: "hello", window: windowLabel() }));
+        try {
+          ws.send(JSON.stringify({ type: "hello", window: windowLabel() }));
+        } catch (error) {
+          this.setStatus("error");
+          failConnect(error instanceof Error ? error : new Error(String(error)));
+        }
       };
 
       ws.onmessage = (event) => {
@@ -148,17 +352,27 @@ export class RpcClient {
         } catch {
           return;
         }
+        this.noteActivity(message.type === "pong");
         switch (message.type) {
           case "ready": {
+            clearConnectTimer();
             const server = message.server ?? {};
             this.serverHome = String(server.home ?? "");
             this.serverVersion = String(server.version ?? "");
+            this.serverInstance = String(message.instance ?? "");
             this.hadReady = true;
             this.setStatus("ready");
+            this.startHeartbeat(generation);
             if (!settled) {
               settled = true;
               resolve();
             }
+            return;
+          }
+          case "pong":
+            return;
+          case "closing": {
+            closingReason = "server_stopping";
             return;
           }
           case "response": {
@@ -191,6 +405,7 @@ export class RpcClient {
             // Another client attached to this window label. The server closes
             // this socket next; don't reclaim the label in a reconnect loop.
             superseded = true;
+            closingReason = "superseded";
             this.emit("superseded", null);
             return;
           }
@@ -202,24 +417,35 @@ export class RpcClient {
       ws.onerror = () => {
         if (generation !== this.generation || superseded) return;
         this.setStatus("error");
-        if (!settled) {
-          settled = true;
-          reject(new Error("cannot connect to atoll-server"));
-        }
+        failConnect(new Error("cannot connect to atoll-server"));
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (generation !== this.generation) return;
+        clearConnectTimer();
+        this.clearHeartbeat();
+        this.setLatency(null);
         const wasReady = this.hadReady;
         this.hadReady = false;
+        this.ws = null;
         this.setStatus("closed");
         for (const pending of this.pending.values()) pending.reject(new Error("connection closed"));
         this.pending.clear();
         this.channels.clear();
-        // A failed first connect is not a disconnect: the Settings dialog can
-        // retry it. Only a socket that reached `ready` wakes the reconnector,
-        // and a superseded socket was closed on purpose by the server.
-        if (wasReady && !superseded) for (const listener of this.closeListeners) listener();
+        const code = typeof event?.code === "number" ? event.code : undefined;
+        const reasonText = typeof event?.reason === "string" ? event.reason : "";
+        const reason: RpcCloseReason = superseded
+          ? "superseded"
+          : closingReason ?? (code === 1001 || code === 1012 ? "server_stopping" : "network");
+        if (!settled) {
+          failConnect(new Error(reasonText || (superseded ? "window superseded" : "cannot connect to atoll-server")));
+        }
+        // Only a socket that reached `ready` wakes the close listeners;
+        // a superseded socket was closed on purpose by the server.
+        if (wasReady && !superseded) {
+          const info: RpcCloseInfo = { reason, code, message: reasonText || undefined };
+          for (const listener of this.closeListeners) listener(info);
+        }
       };
     });
   }
@@ -262,7 +488,7 @@ export class RpcClient {
     return () => set!.delete(handler);
   }
 
-  onClose(handler: () => void): () => void {
+  onClose(handler: CloseHandler): () => void {
     this.closeListeners.add(handler);
     return () => this.closeListeners.delete(handler);
   }

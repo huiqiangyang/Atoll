@@ -21,6 +21,7 @@ import {
   createEntry,
   cursor,
   discardAndClosePending,
+  dismissNotice,
   newEntryError,
   newEntryKind,
   newEntryName,
@@ -30,7 +31,6 @@ import {
   languageLabel,
   advanceNotices,
   cancelNewestNotice,
-  dismissNotice,
   noticeValue,
   onPaletteQuery,
   openAgentHomeTab,
@@ -76,7 +76,18 @@ import {
   type ToolId,
 } from "./tools";
 import { DockZones } from "./dock-zones";
-import { Choice, Icon, IconButton, ProjectAvatar, projectHue, projectLabel } from "./ui";
+import { Choice, Icon, IconButton, ProjectAvatar, TooltipHint, projectHue, projectLabel } from "./ui";
+import { ConnectionBanner } from "./connection-banner";
+import {
+  connectionLatencyMs,
+  connectionSummary,
+  installReconnectController,
+  notifySocketClosed,
+  notifySocketSuperseded,
+  reconnectNow,
+  reconnectPhase,
+  startInitialConnect,
+} from "./reconnect";
 import { BottomPanel, LeftPanel, RightPanel } from "./panels";
 import { EditorIsland } from "./editor";
 import { initLsp } from "./lsp";
@@ -409,10 +420,40 @@ export function StatusBar() {
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>UTF-8</Text>
           <Text style={{ color: T.faint, fontSize: M.tiny, fontFamily: T.mono }}>LF</Text>
         </If>
-        <If when={connection() !== "ready"}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4 }}>
-            <View style={[S.dot, { backgroundColor: connColor() }]} />
-            <Text style={{ color: T.subtle, fontSize: M.small, fontFamily: T.ui }}>{connLabel()}</Text>
+        <If when={connection() !== "ready" || reconnectPhase() !== "connected"}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+            <Button
+              onPress={() => {
+                if (connectionSummary().canRetry) void reconnectNow({ force: true });
+                else void openSettings("server");
+              }}
+              tooltip={
+                <TooltipHint
+                  placement="top"
+                  text={
+                    connectionSummary().canRetry
+                      ? `${connectionSummary().detail} — Click to reconnect`
+                      : connectionSummary().detail
+                  }
+                />
+              }
+              style={statusItemStyle}
+              hoverStyle={{ backgroundColor: T.hover }}
+              focusVisibleStyle={focusRing}
+              accessibilityLabel={connectionSummary().detail}
+            >
+              <View style={[S.dot, { backgroundColor: connColor() }]} />
+              <Text style={{ color: T.fg, fontSize: M.small, fontFamily: T.ui }}>{connLabel()}</Text>
+            </Button>
+            <If when={connectionSummary().canRetry}>
+              <IconButton
+                icon="refresh"
+                label="Reconnect now"
+                size={12}
+                style={{ width: 20, height: 20 }}
+                onPress={() => void reconnectNow({ force: true })}
+              />
+            </If>
           </View>
         </If>
       </View>
@@ -738,29 +779,44 @@ export function OpenProjectDialog() {
         <If when={connection() !== "ready"}>
           <View
             style={{
-              padding: 8,
+              padding: 10,
               borderRadius: M.controlRadius,
               borderWidth: 1,
               borderColor: T.dangerBorder,
               backgroundColor: T.dangerSurface,
-              gap: 3,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
             }}
           >
-            <Text style={{ color: T.danger, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
-              Host server is not connected
-            </Text>
-            <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.ui }}>
-              Serve this build with `atoll-server --web --web-dir nsh-ui/dist`.
-            </Text>
-            <Button
-              onPress={() => void boot()}
-              style={[S.button, { alignSelf: "flex-start", height: 22 }]}
-              hoverStyle={S.buttonHover}
-              focusVisibleStyle={focusRing}
-              accessibilityLabel="Reconnect"
-            >
-              <Text style={{ color: T.danger, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>Reconnect</Text>
-            </Button>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ color: T.danger, fontSize: M.small, fontWeight: "600", fontFamily: T.ui }}>
+                {connectionSummary().detail}
+              </Text>
+              <Text style={{ color: T.muted, fontSize: M.tiny, fontFamily: T.ui }}>
+                Check that `atoll-server --web` is running or update the address in Settings › Server.
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
+              <IconButton
+                icon="refresh"
+                label="Reconnect now"
+                size={15}
+                disabled={reconnectPhase() === "connecting" || reconnectPhase() === "reconnecting"}
+                style={{ width: 26, height: 26 }}
+                onPress={() => void reconnectNow({ force: true })}
+              />
+              <IconButton
+                icon="settings"
+                label="Server settings"
+                size={15}
+                style={{ width: 26, height: 26 }}
+                onPress={() => {
+                  welcome.set(false);
+                  void openSettings("server");
+                }}
+              />
+            </View>
           </View>
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
@@ -847,6 +903,7 @@ function paletteCommandIcon(actionId: string): string {
   if (actionId.startsWith("nav.")) return "tw-find";
   if (actionId === "edit.codeActions") return "intention-bulb";
   if (actionId.startsWith("edit.")) return "code";
+  if (actionId.startsWith("connection.")) return "refresh";
   if (actionId.startsWith("updates.")) return "refresh";
   return "code";
 }
@@ -1492,6 +1549,7 @@ export function App() {
       </If>
       <If when={!mobile()}>
         <TitleBar />
+        <ConnectionBanner onOpenServerSettings={() => void openSettings("server")} />
         <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
           <LeftStripe />
           <If when={leftOpen()}>
@@ -1559,25 +1617,19 @@ export function App() {
 }
 
 // ---------------------------------------------------------------------------
-// Boot
+// Boot & reconnection
 // ---------------------------------------------------------------------------
 
 rpc.onStatus = (status) => {
   connection.set(status);
-  if (status === "ready") {
-    // The socket's channels die with it. Reattach the Agents subscription to
-    // the new socket before the user sends another prompt.
-    resetAgentSubscription();
-    void connectAgents();
-  }
+};
+
+rpc.onLatency = (ms) => {
+  connectionLatencyMs.set(ms);
 };
 
 rpc.on("superseded", () => {
-  showNotice("This window was taken over in another tab", {
-    kind: "error",
-    actionLabel: "Reconnect",
-    onAction: () => void boot(),
-  });
+  notifySocketSuperseded();
 });
 
 rpc.on("ide", (payload) => {
@@ -1586,55 +1638,47 @@ rpc.on("ide", (payload) => {
   if (event.type === "fsChanged") scheduleTreeRefresh();
 });
 
-let reconnectAttempt = 0;
-let reconnecting = false;
-let reconnectPending = false;
-async function reconnectLoop(): Promise<void> {
-  if (reconnecting) return;
-  reconnecting = true;
-  try {
-    while (connection() !== "ready") {
-      await boot({ quiet: true });
-      if (connection() === "ready") break;
-      const delay = Math.min(1000 * 2 ** Math.min(reconnectAttempt, 3), 8000);
-      reconnectAttempt += 1;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    }
-    reconnectAttempt = 0;
-    showNotice("Reconnected to the host server");
-  } finally {
-    reconnecting = false;
-    if (reconnectPending) {
-      reconnectPending = false;
-      // A drop while the loop was finishing must not be lost: retry unless
-      // that loop's socket is still the live one.
-      if (connection() !== "ready") void reconnectLoop();
+let updatesCheckedOnce = false;
+
+async function connectWorkbench(options: { quiet: boolean }) {
+  const outcome = await boot(options);
+  if (outcome.ok) {
+    // Reattach agent subscriptions after boot has adopted/reopened the project
+    // so a restarted server has the project open before agent_subscribe runs.
+    resetAgentSubscription();
+    void connectAgents();
+    void loadWorkbenchSettings();
+    void ensureLspToolsLoaded();
+    void refreshPlugins();
+    if (!updatesCheckedOnce) {
+      updatesCheckedOnce = true;
+      checkForUpdatesQuietly();
     }
   }
+  return outcome;
 }
 
-rpc.onClose(() => {
-  if (reconnecting) {
-    reconnectPending = true;
-    return;
-  }
-  showNotice("Connection lost; reconnecting…");
-  void reconnectLoop();
+installReconnectController({
+  connect: connectWorkbench,
+  probe: (timeoutMs) => rpc.probe(timeoutMs),
+  getTargetUrl: () => rpc.connectedUrl,
+  getStatus: () => rpc.status,
+  showNotice,
+  dismissNotice,
+});
+
+rpc.onClose((info) => {
+  notifySocketClosed(info);
 });
 
 installCommands();
 
 initLsp();
 initFileEvents();
+initPluginEvents();
 void loadThemeMode();
 void loadKeymapPreset();
 void loadLayout();
 void loadToolLayout();
 mount(App);
-void boot().then(() => {
-  checkForUpdatesQuietly();
-  void loadWorkbenchSettings();
-  void ensureLspToolsLoaded();
-  void refreshPlugins();
-  initPluginEvents();
-});
+void startInitialConnect();
