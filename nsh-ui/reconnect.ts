@@ -206,6 +206,10 @@ export type ReconnectControllerDeps = {
     options?: { id?: string; kind?: "info" | "error" | "success"; actionLabel?: string; onAction?: () => void; timeout?: number },
   ) => void;
   dismissNotice: (id: string) => void;
+  /** Tells the RPC layer the host app is backgrounded (`true`) or foregrounded
+   *  (`false`) so the server exempts the session from idle eviction while no
+   *  heartbeat can run. */
+  setSuspended?: (suspended: boolean) => void;
   onReconnectedHaptic?: () => void;
   now?: () => number;
   backoffMs?: (attempt: number) => number;
@@ -218,6 +222,7 @@ export type ReconnectController = {
   handleClose: (info: RpcCloseInfo) => void;
   handleSuperseded: () => void;
   handleOnlineChange: (online: boolean, kindChanged?: boolean) => void;
+  handleBackground: () => void;
   handleForeground: (awayMs: number) => void;
   handleWake: () => void;
   dispose: () => void;
@@ -239,6 +244,8 @@ export function createReconnectController(deps: ReconnectControllerDeps): Reconn
   let hadConnectedOnce = false;
   let stoppedForSuperseded = false;
   let retryRequestedDuringConnect = false;
+  /** Mirrors the host app's background state, so `setSuspended` fires on edges only. */
+  let suspendedNow = false;
 
   const setNextAt = (value: number | null) => {
     reconnectNextAt.set(value);
@@ -533,8 +540,24 @@ export function createReconnectController(deps: ReconnectControllerDeps): Reconn
     }
   };
 
+  /** The host app moved to the background: tell the server, which then exempts
+   *  the session from idle eviction until the app reports itself back. */
+  const handleBackground = (): void => {
+    if (disposed || suspendedNow) return;
+    suspendedNow = true;
+    deps.setSuspended?.(true);
+  };
+
+  const resumeSuspension = (): void => {
+    if (disposed || !suspendedNow) return;
+    suspendedNow = false;
+    deps.setSuspended?.(false);
+  };
+
   const handleForeground = (awayMs: number): void => {
-    if (disposed || stoppedForSuperseded) return;
+    if (disposed) return;
+    resumeSuspension();
+    if (stoppedForSuperseded) return;
     if (deps.getStatus() === "ready") {
       if (awayMs >= FOREGROUND_PROBE_AFTER_MS) void deps.probe();
       return;
@@ -547,7 +570,12 @@ export function createReconnectController(deps: ReconnectControllerDeps): Reconn
   };
 
   const handleWake = (): void => {
-    if (disposed || stoppedForSuperseded) return;
+    if (disposed) return;
+    // If the host app is still hidden/backgrounded when the OS wakes, keep it
+    // suspended and avoid starting a probe timer on a throttled/frozen page.
+    if (deps.isBackground()) return;
+    resumeSuspension();
+    if (stoppedForSuperseded) return;
     if (deps.getStatus() === "ready") {
       void deps.probe();
       return;
@@ -572,6 +600,7 @@ export function createReconnectController(deps: ReconnectControllerDeps): Reconn
     handleClose,
     handleSuperseded,
     handleOnlineChange,
+    handleBackground,
     handleForeground,
     handleWake,
     dispose,
@@ -643,11 +672,24 @@ export function installReconnectController(deps: Omit<ReconnectControllerDeps, "
       if (state === lastLife) return;
       const prev = lastLife;
       lastLife = state;
+      if (state === "background") {
+        if (prev === "active") leftActiveAt = Date.now();
+        controller?.handleBackground();
+        return;
+      }
+      if (prev === "background") {
+        // Leaving background (to `active`, or via `inactive` on iOS / unfocused
+        // desktop windows) always resumes suspension and probes liveness.
+        const awayMs = leftActiveAt !== null ? Date.now() - leftActiveAt : 0;
+        leftActiveAt = state === "active" ? null : Date.now();
+        controller?.handleForeground(Math.max(awayMs, FOREGROUND_PROBE_AFTER_MS));
+        return;
+      }
       if (state === "active") {
         const awayMs = leftActiveAt !== null ? Date.now() - leftActiveAt : 0;
         leftActiveAt = null;
-        if (prev === "background" || awayMs >= FOREGROUND_PROBE_AFTER_MS) {
-          controller?.handleForeground(Math.max(awayMs, prev === "background" ? FOREGROUND_PROBE_AFTER_MS : 0));
+        if (awayMs >= FOREGROUND_PROBE_AFTER_MS) {
+          controller?.handleForeground(awayMs);
         }
       } else if (prev === "active") {
         leftActiveAt = Date.now();

@@ -100,6 +100,8 @@ export class RpcClient {
   serverHttpBase = "";
   /** Most recent ping/pong round-trip latency in ms, or null if not yet measured. */
   lastLatencyMs: number | null = null;
+  /** Whether the host app is currently backgrounded (see `setSuspended`). */
+  private suspendedValue = false;
   onStatus: ((status: RpcStatus) => void) | null = null;
   onLatency: ((ms: number | null) => void) | null = null;
 
@@ -237,6 +239,31 @@ export class RpcClient {
     });
   }
 
+  /** Tells the server the host app moved to the background (`true`) or came
+   *  back (`false`). While suspended the server exempts this session from its
+   *  idle-timeout eviction, because the OS freezes the page's timers and no
+   *  heartbeat can be answered. Suspending here also stops the JS heartbeat:
+   *  its timer would only fire late in the background and read as a timeout. */
+  setSuspended(suspended: boolean): void {
+    if (this.suspendedValue === suspended) return;
+    this.suspendedValue = suspended;
+    if (suspended) {
+      // Keep the socket open; just stop the heartbeat that the frozen page
+      // could not maintain anyway.
+      this.clearHeartbeat();
+    }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.statusValue === "ready") {
+      try {
+        this.ws.send(JSON.stringify({ type: "sleep", suspended }));
+      } catch {
+        /* the close handler reports the failure */
+      }
+      if (!suspended) {
+        this.startHeartbeat(this.generation);
+      }
+    }
+  }
+
   /** `api/ws` resolved from the page, so reverse-proxy subpaths keep working.
    *  A native package (import.meta.url is `file:`) talks to a local
    *  `atoll-server --web` on its default port instead. */
@@ -362,7 +389,17 @@ export class RpcClient {
             this.serverInstance = String(message.instance ?? "");
             this.hadReady = true;
             this.setStatus("ready");
-            this.startHeartbeat(generation);
+            // The app may have gone to the background while reconnecting; tell
+            // the new session so it is exempted from the idle timeout too.
+            if (this.suspendedValue) {
+              try {
+                ws.send(JSON.stringify({ type: "sleep", suspended: true }));
+              } catch {
+                /* the close handler reports the failure */
+              }
+            } else {
+              this.startHeartbeat(generation);
+            }
             if (!settled) {
               settled = true;
               resolve();

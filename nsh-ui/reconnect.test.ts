@@ -11,7 +11,7 @@ import {
   showConnectionBanner,
   type BootOutcome,
 } from "./reconnect";
-import type { RpcStatus } from "./rpc";
+import { RpcClient, type RpcStatus } from "./rpc";
 
 const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -281,5 +281,161 @@ test("foreground and wake trigger active liveness probe on live sockets", async 
     expect(probes).toBe(2);
   } finally {
     ctrl.dispose();
+  }
+});
+
+test("setSuspended follows background and foreground transitions", async () => {
+  let status: RpcStatus = "ready";
+  let background = false;
+  let probes = 0;
+  const suspensions: boolean[] = [];
+
+  const ctrl = createReconnectController({
+    connect: async () => {
+      status = "ready";
+      return { ok: true, serverRestarted: false };
+    },
+    probe: async () => {
+      probes += 1;
+      return true;
+    },
+    isOnline: () => true,
+    isBackground: () => background,
+    getTargetUrl: () => "ws://192.168.1.31:8090/api/ws",
+    getStatus: () => status,
+    showNotice: () => undefined,
+    dismissNotice: () => undefined,
+    setSuspended: (suspended) => suspensions.push(suspended),
+  });
+
+  try {
+    await ctrl.startInitialConnect();
+    background = true;
+    ctrl.handleBackground();
+    ctrl.handleBackground(); // repeated background edges are idempotent
+    expect(suspensions).toEqual([true]);
+
+    // A system wake while still backgrounded must not clear suspension or probe.
+    ctrl.handleWake();
+    expect(suspensions).toEqual([true]);
+    expect(probes).toBe(0);
+
+    background = false;
+    ctrl.handleForeground(4_000);
+    expect(suspensions).toEqual([true, false]);
+    expect(probes).toBe(1);
+    ctrl.handleWake();
+    expect(suspensions).toEqual([true, false]);
+    expect(probes).toBe(2);
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test("superseded still clears suspension on foreground without auto-reconnecting", async () => {
+  let status: RpcStatus = "ready";
+  let connectCalls = 0;
+  const suspensions: boolean[] = [];
+
+  const ctrl = createReconnectController({
+    connect: async () => {
+      connectCalls += 1;
+      status = "ready";
+      return { ok: true, serverRestarted: false };
+    },
+    probe: async () => true,
+    isOnline: () => true,
+    isBackground: () => false,
+    getTargetUrl: () => "ws://192.168.1.31:8090/api/ws",
+    getStatus: () => status,
+    showNotice: () => undefined,
+    dismissNotice: () => undefined,
+    setSuspended: (suspended) => suspensions.push(suspended),
+  });
+
+  try {
+    await ctrl.startInitialConnect();
+    status = "closed";
+    ctrl.handleSuperseded();
+    ctrl.handleBackground();
+    ctrl.handleForeground(4_000);
+    expect(suspensions).toEqual([true, false]);
+    expect(connectCalls).toBe(1);
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test("RpcClient.setSuspended stops and restarts heartbeat and carries suspension across reconnect", async () => {
+  const globalObj = globalThis as unknown as {
+    WebSocket: typeof WebSocket;
+    setInterval: typeof setInterval;
+    clearInterval: typeof clearInterval;
+  };
+  const origWebSocket = globalObj.WebSocket;
+  const origSetInterval = globalObj.setInterval;
+  const origClearInterval = globalObj.clearInterval;
+
+  const sent: Array<Record<string, unknown>> = [];
+  const sockets: FakeSocket[] = [];
+  const activeIntervals = new Set<number>();
+  let nextIntervalId = 1;
+
+  class FakeSocket {
+    static readonly OPEN = 1;
+    readyState = 1;
+    onopen: (() => void) | null = null;
+    onmessage: ((event: { data: string }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    onclose: ((event: { code?: number; reason?: string }) => void) | null = null;
+    constructor(_url: string) {
+      sockets.push(this);
+      queueMicrotask(() => {
+        this.onopen?.();
+        this.onmessage?.({ data: JSON.stringify({ type: "ready", instance: "inst-1", server: {} }) });
+      });
+    }
+    send(raw: string): void {
+      sent.push(JSON.parse(raw));
+    }
+    close(): void {
+      this.readyState = 3;
+    }
+  }
+
+  globalObj.WebSocket = FakeSocket as unknown as typeof WebSocket;
+  globalObj.setInterval = ((_fn: () => void) => {
+    const id = nextIntervalId++;
+    activeIntervals.add(id);
+    return id as unknown as ReturnType<typeof setInterval>;
+  }) as typeof setInterval;
+  globalObj.clearInterval = ((id: ReturnType<typeof setInterval>) => {
+    activeIntervals.delete(id as unknown as number);
+  }) as typeof clearInterval;
+
+  try {
+    const client = new RpcClient();
+    await client.connect("ws://127.0.0.1:8090/api/ws");
+    expect(activeIntervals.size).toBe(1);
+
+    client.setSuspended(true);
+    expect(activeIntervals.size).toBe(0);
+    expect(sent[sent.length - 1]).toEqual({ type: "sleep", suspended: true });
+
+    client.setSuspended(false);
+    expect(activeIntervals.size).toBe(1);
+    expect(sent[sent.length - 1]).toEqual({ type: "sleep", suspended: false });
+
+    // Reconnecting while suspended must report sleep and keep heartbeat stopped.
+    client.setSuspended(true);
+    expect(activeIntervals.size).toBe(0);
+    await client.connect("ws://127.0.0.1:8090/api/ws");
+    expect(activeIntervals.size).toBe(0);
+    expect(sent[sent.length - 1]).toEqual({ type: "sleep", suspended: true });
+    expect(sockets.length).toBe(2);
+  } finally {
+    globalObj.WebSocket = origWebSocket;
+    globalObj.setInterval = origSetInterval;
+    globalObj.clearInterval = origClearInterval;
   }
 });

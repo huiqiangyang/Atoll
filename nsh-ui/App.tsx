@@ -1665,6 +1665,7 @@ installReconnectController({
   getStatus: () => rpc.status,
   showNotice,
   dismissNotice,
+  setSuspended: (suspended) => rpc.setSuspended(suspended),
 });
 
 rpc.onClose((info) => {

@@ -33,7 +33,7 @@ use std::io::Write as _;
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -104,6 +104,13 @@ enum ClientMessage {
         args: Value,
     },
     Ping,
+    /// The client's host app moved to the background (`suspended`) or came back:
+    /// a suspended client cannot answer pings, so the idle timeout exempts the
+    /// session until any message (usually `suspended: false`) arrives again.
+    Sleep {
+        #[serde(default)]
+        suspended: bool,
+    },
 }
 
 #[derive(Serialize)]
@@ -937,6 +944,10 @@ where
     let started_at = Instant::now();
     let last_activity_ms = Arc::new(AtomicU64::new(0));
     let writer_last_activity = last_activity_ms.clone();
+    // Set while the client's host app is backgrounded: the OS freezes its timers
+    // and sockets still deliver, so the writer skips the idle-timeout eviction.
+    let suspended = Arc::new(AtomicBool::new(false));
+    let writer_suspended = suspended.clone();
     let mut server_shutdown = state.shutdown.subscribe();
     let ping_interval = state.ws_ping_interval;
     let idle_timeout = state.ws_idle_timeout;
@@ -1003,18 +1014,26 @@ where
                     }
                 }
                 _ = ping.tick() => {
-                    let now_ms = started_at.elapsed().as_millis() as u64;
-                    let seen_ms = writer_last_activity.load(Ordering::Relaxed);
-                    if Duration::from_millis(now_ms.saturating_sub(seen_ms)) >= idle_timeout {
-                        tracing::debug!("closing unresponsive WebSocket session after idle timeout");
-                        let _ = ws_tx
-                            .send(WsMessage::Close(Some(CloseFrame {
-                                code: CloseCode::Normal,
-                                reason: "heartbeat timeout".into(),
-                            })))
-                            .await;
-                        signal_stop();
-                        break;
+                    // A suspended (backgrounded) client cannot answer pings, but its
+                    // socket stays open and delivers events; exempt it from the idle
+                    // timeout so the session survives until the app comes back.
+                    // Load `suspended` with Acquire before `last_activity_ms` so a
+                    // waking client's activity update (stored before Release-clearing
+                    // `suspended`) is always visible here.
+                    if !writer_suspended.load(Ordering::Acquire) {
+                        let seen_ms = writer_last_activity.load(Ordering::Relaxed);
+                        let now_ms = started_at.elapsed().as_millis() as u64;
+                        if Duration::from_millis(now_ms.saturating_sub(seen_ms)) >= idle_timeout {
+                            tracing::debug!("closing unresponsive WebSocket session after idle timeout");
+                            let _ = ws_tx
+                                .send(WsMessage::Close(Some(CloseFrame {
+                                    code: CloseCode::Normal,
+                                    reason: "heartbeat timeout".into(),
+                                })))
+                                .await;
+                            signal_stop();
+                            break;
+                        }
                     }
                     if ws_tx.send(WsMessage::Ping(Bytes::new())).await.is_err() {
                         signal_stop();
@@ -1062,9 +1081,14 @@ where
 
         match parsed {
             ClientMessage::Ping => {
+                suspended.store(false, Ordering::Release);
                 let _ = out_tx.send(ServerMessage::Pong);
             }
+            ClientMessage::Sleep { suspended: value } => {
+                suspended.store(value, Ordering::Release);
+            }
             ClientMessage::Hello { window, project } => {
+                suspended.store(false, Ordering::Release);
                 if let (Some(old_w), Some(old_id)) = (window_label.take(), sub_id.take()) {
                     state.hub.unsubscribe(&old_w, old_id);
                 }
@@ -1086,6 +1110,7 @@ where
                 }
             }
             ClientMessage::Invoke { id, cmd, args } => {
+                suspended.store(false, Ordering::Release);
                 let window = match &window_label {
                     Some(w) => w.clone(),
                     None => {
@@ -2072,6 +2097,171 @@ mod tests {
             .expect("session closed on idle timeout")
             .unwrap();
         assert!(!hub.subscribers.read().contains_key("silent"));
+
+        state.plugins.shutdown();
+        host.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn suspended_session_survives_idle_timeout_until_wake() {
+        let tmp = tempfile::tempdir().unwrap();
+        let web_dir = tmp.path().join("dist");
+        let home_dir = tmp.path().join("home");
+        let config_dir = home_dir.join("config");
+        let data_dir = home_dir.join("data");
+        let updates_dir = home_dir.join("updates");
+        for dir in [&web_dir, &config_dir, &data_dir, &updates_dir] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(web_dir.join("index.html"), "<!doctype html><html><head></head><body>ok</body></html>").unwrap();
+
+        let hub = Arc::new(WebEventHub::default());
+        let sink_hub = hub.clone();
+        let languages = Arc::new(LanguageRegistry::load(Some(&config_dir.join("languages"))).unwrap());
+        let host = Arc::new(Host::new(HostConfig {
+            config_dir: config_dir.clone(),
+            local_data_dir: data_dir.clone(),
+            data_dir: data_dir.clone(),
+            languages,
+            syntax: Arc::default(),
+            sink_for: Box::new(move |window| sink_hub.sink_for(window.to_owned())),
+            owner: |w| w,
+            runtime: tokio::runtime::Handle::current(),
+            project_environment: true,
+        }));
+        let shell = Arc::new(WebShellState::new(&config_dir, None, true));
+        let plugin_host = plugins::start(&data_dir, &host).unwrap();
+        let (ws_shutdown_tx, _) = watch::channel(false);
+        let state = Arc::new(ServerState {
+            host: host.clone(),
+            dispatcher: Dispatcher::standard(),
+            shell,
+            hub: hub.clone(),
+            web_dir,
+            updates_dir,
+            base_path: None,
+            auth_token: None,
+            instance: "test-inst".into(),
+            plugins: plugin_host,
+            shutdown: ws_shutdown_tx,
+            ws_ping_interval: Duration::from_millis(30),
+            ws_idle_timeout: Duration::from_millis(90),
+        });
+
+        let (client_io, server_io) = tokio::io::duplex(4096);
+        let server_ws = WebSocketStream::from_raw_socket(server_io, Role::Server, None).await;
+        let mut client_ws = WebSocketStream::from_raw_socket(client_io, Role::Client, None).await;
+
+        let session = tokio::spawn(serve_ws_session(server_ws, state.clone()));
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "hello", "window": "asleep" }).to_string().into()))
+            .await
+            .unwrap();
+        let ready: Value =
+            serde_json::from_str(&client_ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap();
+        assert_eq!(ready["type"], "ready");
+        assert!(hub.subscribers.read().contains_key("asleep"));
+
+        // Announce the app is backgrounded, then go silent well past the idle
+        // timeout: the session must stay subscribed.
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "sleep", "suspended": true }).to_string().into()))
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(hub.subscribers.read().contains_key("asleep"));
+
+        // Waking the client re-arms the idle timeout, so silence again evicts it.
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "sleep", "suspended": false }).to_string().into()))
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), session)
+            .await
+            .expect("session closed after wake + idle timeout")
+            .unwrap();
+        assert!(!hub.subscribers.read().contains_key("asleep"));
+
+        state.plugins.shutdown();
+        host.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn suspended_session_rearms_idle_timeout_on_client_message() {
+        let tmp = tempfile::tempdir().unwrap();
+        let web_dir = tmp.path().join("dist");
+        let home_dir = tmp.path().join("home");
+        let config_dir = home_dir.join("config");
+        let data_dir = home_dir.join("data");
+        let updates_dir = home_dir.join("updates");
+        for dir in [&web_dir, &config_dir, &data_dir, &updates_dir] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(web_dir.join("index.html"), "<!doctype html><html><head></head><body>ok</body></html>").unwrap();
+
+        let hub = Arc::new(WebEventHub::default());
+        let sink_hub = hub.clone();
+        let languages = Arc::new(LanguageRegistry::load(Some(&config_dir.join("languages"))).unwrap());
+        let host = Arc::new(Host::new(HostConfig {
+            config_dir: config_dir.clone(),
+            local_data_dir: data_dir.clone(),
+            data_dir: data_dir.clone(),
+            languages,
+            syntax: Arc::default(),
+            sink_for: Box::new(move |window| sink_hub.sink_for(window.to_owned())),
+            owner: |w| w,
+            runtime: tokio::runtime::Handle::current(),
+            project_environment: true,
+        }));
+        let shell = Arc::new(WebShellState::new(&config_dir, None, true));
+        let plugin_host = plugins::start(&data_dir, &host).unwrap();
+        let (ws_shutdown_tx, _) = watch::channel(false);
+        let state = Arc::new(ServerState {
+            host: host.clone(),
+            dispatcher: Dispatcher::standard(),
+            shell,
+            hub: hub.clone(),
+            web_dir,
+            updates_dir,
+            base_path: None,
+            auth_token: None,
+            instance: "test-inst".into(),
+            plugins: plugin_host,
+            shutdown: ws_shutdown_tx,
+            ws_ping_interval: Duration::from_millis(30),
+            ws_idle_timeout: Duration::from_millis(90),
+        });
+
+        let (client_io, server_io) = tokio::io::duplex(4096);
+        let server_ws = WebSocketStream::from_raw_socket(server_io, Role::Server, None).await;
+        let mut client_ws = WebSocketStream::from_raw_socket(client_io, Role::Client, None).await;
+
+        let session = tokio::spawn(serve_ws_session(server_ws, state.clone()));
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "hello", "window": "asleep-ping" }).to_string().into()))
+            .await
+            .unwrap();
+        let ready: Value =
+            serde_json::from_str(&client_ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap();
+        assert_eq!(ready["type"], "ready");
+
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "sleep", "suspended": true }).to_string().into()))
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(hub.subscribers.read().contains_key("asleep-ping"));
+
+        // Any regular client message (e.g. Ping) also clears suspended and re-arms idle timeout.
+        client_ws
+            .send(WsMessage::Text(json!({ "type": "ping" }).to_string().into()))
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), session)
+            .await
+            .expect("session closed after ping re-armed idle timeout")
+            .unwrap();
+        assert!(!hub.subscribers.read().contains_key("asleep-ping"));
 
         state.plugins.shutdown();
         host.shutdown().await;
