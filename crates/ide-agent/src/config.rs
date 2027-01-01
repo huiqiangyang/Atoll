@@ -161,11 +161,16 @@ pub(crate) fn ask_for_approvals(config: &mut [AgentConfigOption]) {
 /// Moves approval-bearing options (`mode`, `permissions`, `approval`) to their approving value.
 pub(crate) fn apply_bypass_approvals(config: &mut [AgentConfigOption]) {
     for option in config {
-        let Some(bypass) = option.category.as_deref().and_then(bypass_value) else { continue };
-        if let Some(value) = option.values.iter().find(|v| bypass(&v.value)) {
-            option.current = Some(value.value.clone());
+        if let Some(value) = bypass_value_of(option) {
+            option.current = Some(value.to_owned());
         }
     }
+}
+
+/// The value this approval-bearing option offers that approves everything, if any.
+pub(crate) fn bypass_value_of(option: &AgentConfigOption) -> Option<&str> {
+    let bypass = option.category.as_deref().and_then(bypass_value)?;
+    option.values.iter().map(|v| v.value.as_str()).find(|value| bypass(value))
 }
 
 /// Applies provider-specific defaults to per-model options for new tasks without altering `default_value`.

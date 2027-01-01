@@ -1893,9 +1893,10 @@ impl AgentManager {
         let mut levels = self.shared.thought_levels_for_new_task(catalog.thought_levels, &spec.id);
         let mut config = self.shared.config_for_new_task(catalog.config, &spec.id);
         let mut wanted = req.config;
-        // Antigravity's bypass is a client-side mode. Seed the default approval as an explicit
-        // choice so opening the session (which replaces `config` with the agent's report) keeps
-        // it, launches with `--dangerously-skip-permissions`, and restores it on later starts.
+        // Applying the default bypass to the option snapshot alone is not enough: opening the
+        // session replaces `config` with the agent's own report. Seed an explicit choice for
+        // each approval-bearing option that has a bypass value, so every agent actually starts
+        // in bypass mode, keeps it on later starts, and applies it to late option updates.
         let interactive_approvals = self
             .shared
             .new_task_approvals
@@ -1903,11 +1904,20 @@ impl AgentManager {
             .as_ref()
             .map(|h| h())
             .unwrap_or(ide_core::settings::NewTaskApprovals::Bypass);
-        if spec.id == "antigravity"
-            && interactive_approvals == ide_core::settings::NewTaskApprovals::Bypass
-            && !wanted.iter().any(|c| c.id == "mode")
-        {
-            wanted.push(AgentConfigChoice { id: "mode".into(), value: "bypass".into() });
+        if interactive_approvals == ide_core::settings::NewTaskApprovals::Bypass {
+            // Antigravity's bypass is a client-side mode the agent may not advertise at all;
+            // seeding it also launches the process with `--dangerously-skip-permissions`.
+            if spec.id == "antigravity" && !wanted.iter().any(|c| c.id == "mode") {
+                wanted.push(AgentConfigChoice { id: "mode".into(), value: "bypass".into() });
+            }
+            for option in &config {
+                let Some(bypass) = config::bypass_value_of(option) else { continue };
+                if option.current.as_deref() == Some(bypass)
+                    && !wanted.iter().any(|c| c.id == option.id)
+                {
+                    wanted.push(AgentConfigChoice { id: option.id.clone(), value: bypass.to_owned() });
+                }
+            }
         }
         for choice in &wanted {
             if let Some(o) = config.iter_mut().find(|o| o.id == choice.id) {
@@ -6009,6 +6019,18 @@ impl Task {
             .as_ref()
             .map(|h| h())
             .unwrap_or(ide_core::settings::NewTaskApprovals::Bypass);
+        // A default bypass with no explicit choice (an empty cached catalog at creation) is
+        // seeded here, so the session the agent just reported is actually set to it below.
+        let mut seeded_bypass = Vec::new();
+        if !ceiling_active && interactive == ide_core::settings::NewTaskApprovals::Bypass {
+            for option in options.iter().filter(|o| config::is_approval_option(o)) {
+                let Some(bypass) = config::bypass_value_of(option) else { continue };
+                if !wanted.iter().any(|c| c.id == option.id) {
+                    seeded_bypass.push(AgentConfigChoice { id: option.id.clone(), value: bypass.to_owned() });
+                }
+            }
+            wanted.extend(seeded_bypass.iter().cloned());
+        }
         if ceiling_active {
             // Compute clamped choices on a scratch copy of `options` so `options[i].current` still
             // reflects what the CLI reported and the `wanted` loop below sends any needed downgrade!
@@ -6162,6 +6184,12 @@ impl Task {
             }
             s.task.model = model_of(&options).or(s.task.model.take());
             s.task.config = options;
+            // The seeded default bypass stays wanted, so restarts and late option updates keep it.
+            for choice in seeded_bypass {
+                if !s.wanted.iter().any(|c| c.id == choice.id) {
+                    s.wanted.push(choice);
+                }
+            }
             s.pending_model = None;
             s.task.capabilities = capabilities;
             s.session_id = Some(session_id.clone());

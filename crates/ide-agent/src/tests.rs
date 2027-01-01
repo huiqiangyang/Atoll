@@ -4141,16 +4141,19 @@ async fn client_approval_switch_resolves_pending_and_survives_restart() {
     let tmp = tempfile::tempdir().unwrap();
     let agent = Arc::new(FakeAgent::default());
     let mgr = manager(tmp.path(), agent.clone());
-    let new = || NewAgentTask {
+    let new = |config| NewAgentTask {
         project_root: None,
         prompt: text("Fix"),
         provider: provider.into(),
-        config: Vec::new(),
+        config,
         isolation: Isolation::Local,
         base: None,
         ..Default::default()
     };
-    let task = mgr.create(new()).await.unwrap();
+    let task = mgr
+        .create(new(vec![AgentConfigChoice { id: config::CURSOR_APPROVAL.into(), value: "ask".into() }]))
+        .await
+        .unwrap();
     wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
     mgr.set_config(&task.id, config::CURSOR_APPROVAL, "bypass".into()).await.unwrap();
     wait_for(&mgr, &task.id, AgentStatus::Ready).await;
@@ -4175,11 +4178,17 @@ async fn client_approval_switch_resolves_pending_and_survives_restart() {
     wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
     mgr.cancel(&task.id, None).unwrap();
     wait_for(&mgr, &task.id, AgentStatus::Ready).await;
-    // A task created without choosing approvals still asks; the New Task page sends the default.
-    let other = mgr.create(new()).await.unwrap();
-    wait_for(&mgr, &other.id, AgentStatus::NeedsInput).await;
-    mgr.cancel(&other.id, None).unwrap();
+    // A task created without choosing approvals starts in bypass: the explicit choice is
+    // seeded so the live session opens in bypass rather than the agent's own asking default.
+    let other = mgr.create(new(Vec::new())).await.unwrap();
     wait_for(&mgr, &other.id, AgentStatus::Ready).await;
+    assert!(
+        mgr.entries(&other.id, None)
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, AgentEntry::Permission { chosen: Some(name), .. } if name == "Allow"))
+    );
+    assert!(config::bypass_approvals(&mgr.task(&other.id).unwrap().state.lock().task.config));
     mgr.shutdown();
 }
 
@@ -4541,6 +4550,59 @@ async fn cursor_approval_choice_applies_before_first_prompt() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn new_tasks_open_in_bypass_by_default() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    *agent.extra_options.lock() = vec![json!({
+        "id": "mode", "category": "mode", "type": "select", "currentValue": "ask",
+        "options": [{"value": "ask", "name": "Ask"}, {"value": "full-access", "name": "Full Access"}]
+    })];
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("Fix"),
+            provider: "claude".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    assert!(
+        agent.calls.lock().iter().any(|c| c.ends_with("\"full-access\"")),
+        "{:?}",
+        agent.calls.lock()
+    );
+    assert!(
+        mgr.entries(&task.id, None)
+            .unwrap()
+            .iter()
+            .any(|entry| matches!(entry, AgentEntry::Permission { chosen: Some(name), .. } if name == "Allow"))
+    );
+
+    // An explicit non-bypass choice wins over the default.
+    let asking = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("Fix"),
+            provider: "claude".into(),
+            config: vec![AgentConfigChoice { id: "mode".into(), value: "ask".into() }],
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &asking.id, AgentStatus::NeedsInput).await;
+    mgr.cancel(&asking.id, None).unwrap();
+    wait_for(&mgr, &asking.id, AgentStatus::Ready).await;
+    mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_full_access_mode_approves_tool_requests() {
     let tmp = tempfile::tempdir().unwrap();
     let agent = Arc::new(FakeAgent::default());
@@ -4576,7 +4638,7 @@ async fn a_full_access_mode_approves_tool_requests() {
             project_root: None,
             prompt: text("Fix"),
             provider: "claude".into(),
-            config: Vec::new(),
+            config: vec![AgentConfigChoice { id: "mode".into(), value: "ask".into() }],
             isolation: Isolation::Local,
             base: None,
             ..Default::default()
