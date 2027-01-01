@@ -87,6 +87,7 @@ import { SettingsSurface } from "./settings-dialog";
 import { BranchWidget } from "./branch-widget";
 import { ReplaceDialog } from "./replace-dialog";
 import { MobileShell } from "./mobile-shell";
+import { MOBILE, mobileDockShadow, mobileToneWash } from "./mobile-ui";
 import { installCommands } from "./commands";
 import { loadKeymapPreset, shortcutLabel } from "./keymap-preset";
 import { ProjectFolderPicker, openFolderPicker } from "./project-picker";
@@ -426,6 +427,8 @@ export function ToastHost() {
     const timer = setInterval(() => advanceNotices(expanded()), 50);
     return () => clearInterval(timer);
   });
+  const tone = (kind: ReturnType<typeof noticeValue>["kind"]) =>
+    kind === "error" ? "danger" : kind === "success" ? "success" : "accent";
   return (
     <If when={toastEntries().length > 0}>
       <View
@@ -435,9 +438,9 @@ export function ToastHost() {
             ? {
                 position: "absolute",
                 zIndex: 60,
-                left: 16,
-                right: 16,
-                bottom: safeArea().bottom + 64,
+                left: MOBILE.page - 4,
+                right: MOBILE.page - 4,
+                bottom: safeArea().bottom + MOBILE.tabBar + 28,
                 alignItems: "center",
               }
             : { position: "absolute", zIndex: 60, right: 14, bottom: M.statusbar + 10, width: 380, maxWidth: 460 }
@@ -450,64 +453,107 @@ export function ToastHost() {
           onCancel={cancelNewestNotice}
         >
           <Each of={toastEntries()} key={(entry: ToastEntry) => entry.id}>
-            {(entry) => (
-              <Toast
-                transitionStatus={entry().status}
-                accessibilityLabel={noticeValue(entry()).text}
-                swipeDirection={mobile() ? "down" : "right"}
-                onDismissRequest={() => dismissNotice(entry().id)}
-                style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 9,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: noticeValue(entry()).kind === "error" ? T.dangerBorder : T.borderStrong,
-                  backgroundColor: T.popup,
-                  boxShadow: T.shadowTooltip,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text
-                    style={{
-                      color:
-                        noticeValue(entry()).kind === "error"
-                          ? T.danger
-                          : noticeValue(entry()).kind === "success"
-                            ? T.success
-                            : T.warning,
-                      fontSize: fs(12),
-                      fontWeight: "800",
-                      fontFamily: T.ui,
-                    }}
-                  >
-                    {noticeValue(entry()).kind === "success" ? "✓" : "!"}
-                  </Text>
-                  <Text style={{ flex: 1, minWidth: 0, color: T.fg, fontSize: mobile() ? fs(13) : M.small, fontFamily: T.ui, numberOfLines: 2 }}>
-                    {noticeValue(entry()).text}
-                  </Text>
-                  <If when={!!noticeValue(entry()).actionLabel}>
-                    <Button
-                      onPress={() => runNoticeAction(entry().id)}
-                      style={{ height: 24, paddingHorizontal: 7, borderRadius: 4, cursor: "pointer" }}
-                      hoverStyle={{ backgroundColor: T.hover }}
-                      focusVisibleStyle={focusRing}
-                      accessibilityLabel={noticeValue(entry()).actionLabel ?? ""}
+            {(entry) => {
+              const value = () => noticeValue(entry());
+              const wash = () => mobileToneWash(tone(value().kind));
+              return (
+                <Toast
+                  transitionStatus={entry().status}
+                  accessibilityLabel={value().text}
+                  swipeDirection={mobile() ? "down" : "right"}
+                  onDismissRequest={() => dismissNotice(entry().id)}
+                  style={
+                    mobile()
+                      ? {
+                          paddingHorizontal: 12,
+                          paddingVertical: 10,
+                          borderRadius: MOBILE.radius,
+                          borderWidth: 1,
+                          borderColor: wash().border,
+                          backgroundColor: T.popup,
+                          boxShadow: mobileDockShadow(),
+                        }
+                      : {
+                          paddingHorizontal: 12,
+                          paddingVertical: 9,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: value().kind === "error" ? T.dangerBorder : T.borderStrong,
+                          backgroundColor: T.popup,
+                          boxShadow: T.shadowTooltip,
+                        }
+                  }
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+                    <View
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: wash().border,
+                        backgroundColor: wash().bg,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
                     >
-                      <Text style={{ color: T.link, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
-                        {noticeValue(entry()).actionLabel ?? ""}
+                      <Text
+                        style={{
+                          color: wash().fg,
+                          fontSize: fs(12),
+                          fontWeight: "700",
+                          fontFamily: T.ui,
+                        }}
+                      >
+                        {value().kind === "success" ? "✓" : value().kind === "error" ? "!" : "i"}
                       </Text>
-                    </Button>
-                  </If>
-                  <IconButton
-                    icon="close"
-                    label="Dismiss"
-                    size={11}
-                    style={{ width: 22, height: 22 }}
-                    onPress={() => dismissNotice(entry().id)}
-                  />
-                </View>
-              </Toast>
-            )}
+                    </View>
+                    <Text
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        color: T.fgStrong,
+                        fontSize: mobile() ? MOBILE.body : M.small,
+                        fontWeight: "500",
+                        fontFamily: T.ui,
+                        numberOfLines: 2,
+                      }}
+                    >
+                      {value().text}
+                    </Text>
+                    <If when={!!value().actionLabel}>
+                      <Button
+                        onPress={() => runNoticeAction(entry().id)}
+                        style={{
+                          height: 28,
+                          paddingHorizontal: 10,
+                          borderRadius: 8,
+                          backgroundColor: wash().bg,
+                          borderWidth: 1,
+                          borderColor: wash().border,
+                          cursor: "pointer",
+                        }}
+                        hoverStyle={{ backgroundColor: T.hover }}
+                        focusVisibleStyle={focusRing}
+                        accessibilityLabel={value().actionLabel ?? ""}
+                      >
+                        <Text style={{ color: wash().fg, fontSize: M.tiny, fontWeight: "600", fontFamily: T.ui }}>
+                          {value().actionLabel ?? ""}
+                        </Text>
+                      </Button>
+                    </If>
+                    <IconButton
+                      icon="close"
+                      label="Dismiss"
+                      size={11}
+                      style={{ width: 24, height: 24 }}
+                      onPress={() => dismissNotice(entry().id)}
+                    />
+                  </View>
+                </Toast>
+              );
+            }}
           </Each>
         </ToastStack>
       </View>

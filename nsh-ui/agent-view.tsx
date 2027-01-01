@@ -222,6 +222,22 @@ function MessageBody(props: { text: () => string; markdown?: boolean }) {
   );
 }
 
+function hasTextSelection(): boolean {
+  try {
+    const sel = (globalThis as { getSelection?: () => { toString(): string } | null }).getSelection?.();
+    return !!sel && sel.toString().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function collapseOnTap(fn: () => void): () => void {
+  return () => {
+    if (hasTextSelection()) return;
+    fn();
+  };
+}
+
 function copy(text: string) {
   void Clipboard.writeText(text).then(
     () => showNotice("Copied"),
@@ -285,24 +301,30 @@ function DiffFileRow(props: { diff: AgentToolDiff }) {
             <Text style={{ color: T.danger, fontSize: M.tiny, fontFamily: T.ui }}>{error()}</Text>
           </If>
           <If when={text() !== null && !error()}>
-            <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
-              <Each of={(text() || "No textual diff for this file.").split("\n")} key="index">
-                {(line) => (
-                  <Text
-                    style={{
-                      color: line().startsWith("+") && !line().startsWith("+++") ? T.success
-                        : line().startsWith("-") && !line().startsWith("---") ? T.danger
-                          : line().startsWith("@@") ? T.accent : T.muted,
-                      fontSize: M.tiny,
-                      lineHeight: fs(16),
-                      fontFamily: T.mono,
-                    }}
-                  >
-                    {line() || " "}
-                  </Text>
-                )}
-              </Each>
-            </Scroll>
+            <View
+              onPress={collapseOnTap(() => open.set(false))}
+              style={{ cursor: "pointer" }}
+              accessibilityHint="Tap to collapse diff"
+            >
+              <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
+                <Each of={(text() || "No textual diff for this file.").split("\n")} key="index">
+                  {(line) => (
+                    <Text
+                      style={{
+                        color: line().startsWith("+") && !line().startsWith("+++") ? T.success
+                          : line().startsWith("-") && !line().startsWith("---") ? T.danger
+                            : line().startsWith("@@") ? T.accent : T.muted,
+                        fontSize: M.tiny,
+                        lineHeight: fs(16),
+                        fontFamily: T.mono,
+                      }}
+                    >
+                      {line() || " "}
+                    </Text>
+                  )}
+                </Each>
+              </Scroll>
+            </View>
           </If>
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 2 }}>
             <IconButton icon="editor" label="Open file" size={12} style={{ width: 22, height: 22 }} onPress={() => void openPath(props.diff.path)} />
@@ -404,6 +426,7 @@ function ToolRow(props: {
   entryKey: string;
   task: string;
   index: () => number;
+  onCollapseGroup?: () => void;
 }) {
   const entry = () => props.entry();
   const open = () => isOpen(props.entryKey);
@@ -438,7 +461,10 @@ function ToolRow(props: {
   return (
     <View style={{ gap: 1 }}>
       <Button
-        onPress={() => expandable() && toggle(props.entryKey)}
+        onPress={() => {
+          if (expandable()) toggle(props.entryKey);
+          else props.onCollapseGroup?.();
+        }}
         style={{
           minHeight: 22,
           flexDirection: "row",
@@ -447,12 +473,12 @@ function ToolRow(props: {
           paddingHorizontal: 4,
           paddingVertical: 1,
           borderRadius: 5,
-          cursor: expandable() ? "pointer" : "default",
+          cursor: expandable() || props.onCollapseGroup ? "pointer" : "default",
         }}
-        hoverStyle={expandable() ? { backgroundColor: T.hover } : undefined}
+        hoverStyle={expandable() || props.onCollapseGroup ? { backgroundColor: T.hover } : undefined}
         focusVisibleStyle={focusRing}
         accessibilityLabel={`${entry().title}, ${entry().status}`}
-        accessibilityHint={expandable() ? "Shows the tool's details" : undefined}
+        accessibilityHint={expandable() ? "Shows or hides the tool's details" : props.onCollapseGroup ? "Collapses the step group" : undefined}
       >
         <Text style={{ color: markColor(), fontSize: fs(11), fontFamily: T.mono }}>{mark()}</Text>
         <View style={{ flex: 1, minWidth: 0, gap: 0 }}>
@@ -505,7 +531,9 @@ function ToolRow(props: {
           }}
         >
           <If when={images().length > 0}>
-            <EntryImages task={props.task} index={props.index} images={images} />
+            <View onPress={collapseOnTap(() => toggle(props.entryKey))} style={{ cursor: "pointer" }}>
+              <EntryImages task={props.task} index={props.index} images={images} />
+            </View>
           </If>
           <If when={diffs().length > 0}>
             <View style={{ gap: 2 }}>
@@ -515,14 +543,18 @@ function ToolRow(props: {
             </View>
           </If>
           <If when={!!command()}>
-            <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.mono }}>
-              {`$ ${command() ?? ""}`}
-            </Text>
+            <View onPress={collapseOnTap(() => toggle(props.entryKey))} style={{ cursor: "pointer" }}>
+              <Text style={{ color: T.fg, fontSize: M.small, lineHeight: fs(18), fontFamily: T.mono }}>
+                {`$ ${command() ?? ""}`}
+              </Text>
+            </View>
           </If>
           <If when={!!output()}>
-            <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
-              <Lines text={() => output()} color={T.subtle} mono />
-            </Scroll>
+            <View onPress={collapseOnTap(() => toggle(props.entryKey))} style={{ cursor: "pointer" }}>
+              <Scroll style={{ maxHeight: 240 }} contentStyle={{ paddingRight: 4 }}>
+                <Lines text={() => output()} color={T.subtle} mono />
+              </Scroll>
+            </View>
             <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
               <IconButton icon="copy" label="Copy the output" size={12} style={{ width: 22, height: 22 }} onPress={() => copy(output())} />
             </View>
@@ -797,10 +829,64 @@ function RunGroup(props: { task: string; run: () => Extract<ConversationRow, { k
           </If>
         </Button>
         <If when={open()}>
-          <View style={{ marginTop: 4, paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 2, borderLeftColor: T.border, gap: 1 }}>
-            <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
-              {(item) => <EntryRow task={props.task} entry={() => item().entry} index={() => item().index} />}
-            </Each>
+          <View style={{ marginTop: 4, flexDirection: "row", alignItems: "stretch" }}>
+            <Button
+              onPress={() => toggle(key())}
+              accessibilityLabel={`Collapse ${summary()}`}
+              style={{
+                width: 14,
+                alignSelf: "stretch",
+                marginLeft: -4,
+                marginRight: 2,
+                flexDirection: "column",
+                alignItems: "center",
+                borderRadius: 4,
+                cursor: "pointer",
+              }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              focusVisibleStyle={focusRing}
+            >
+              <View style={{ width: 2, flex: 1, borderRadius: 1, backgroundColor: T.border }} />
+            </Button>
+            <View style={{ flex: 1, minWidth: 0, paddingVertical: 2, gap: 2 }}>
+              <Each of={props.entries().map((entry, offset) => ({ entry, index: run().start + offset }))} key={(item) => String(item.index)}>
+                {(item) => (
+                  <EntryRow
+                    task={props.task}
+                    entry={() => item().entry}
+                    index={() => item().index}
+                    onCollapseGroup={() => toggle(key())}
+                  />
+                )}
+              </Each>
+              <If when={props.entries().length >= 2}>
+                <Button
+                  onPress={() => toggle(key())}
+                  accessibilityLabel={`Collapse ${summary()}`}
+                  style={{
+                    alignSelf: "flex-start",
+                    height: 24,
+                    marginTop: 4,
+                    paddingHorizontal: 8,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: T.border,
+                    backgroundColor: T.elev,
+                    cursor: "pointer",
+                  }}
+                  hoverStyle={{ backgroundColor: T.hover, borderColor: T.borderStrong }}
+                  focusVisibleStyle={focusRing}
+                >
+                  <Icon name="collapse-all" size={11} opacity={0.65} />
+                  <Text style={{ color: T.subtle, fontSize: M.tiny, fontFamily: T.ui }}>
+                    Collapse
+                  </Text>
+                </Button>
+              </If>
+            </View>
           </View>
         </If>
       </View>
@@ -943,7 +1029,7 @@ function ReplyCopyButton(props: { text: () => string; size?: number; compact?: b
   );
 }
 
-function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number }) {
+function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => number; onCollapseGroup?: () => void }) {
   const entry = () => props.entry();
   const key = () => `${props.task}:${props.index()}`;
   const replyHover = signal(false);
@@ -1051,7 +1137,13 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
               <Icon name={isOpen(`${key()}:context`) ? "chevron-down" : "chevron-right"} size={12} opacity={0.55} />
             </Button>
             <If when={isOpen(`${key()}:context`)}>
-              <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+              <View
+                onPress={collapseOnTap(() => toggle(`${key()}:context`))}
+                style={{ cursor: "pointer" }}
+                accessibilityHint="Tap to collapse session context"
+              >
+                <MessageBody text={() => (entry() as Extract<AgentEntry, { type: "agent" }>).text} />
+              </View>
               <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 2 }}>
                 <IconButton
                   icon="copy"
@@ -1175,7 +1267,19 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
             </If>
           </Button>
           <If when={isOpen(`${key()}:thought`)}>
-            <View style={{ paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: T.borderStrong }}>
+            <View
+              onPress={collapseOnTap(() => toggle(`${key()}:thought`))}
+              style={{
+                paddingLeft: 8,
+                paddingVertical: 2,
+                borderLeftWidth: 2,
+                borderLeftColor: T.borderStrong,
+                borderRadius: 4,
+                cursor: "pointer",
+              }}
+              hoverStyle={{ backgroundColor: T.hover }}
+              accessibilityHint="Tap to collapse reasoning"
+            >
               <Lines text={() => (entry() as Extract<AgentEntry, { type: "thought" }>).text} color={T.subtle} italic />
             </View>
           </If>
@@ -1187,6 +1291,7 @@ function EntryRow(props: { task: string; entry: () => AgentEntry; index: () => n
           entryKey={`${key()}:tool`}
           task={props.task}
           index={() => props.index()}
+          onCollapseGroup={props.onCollapseGroup}
         />
       </If>
       <If when={entry().type === "question"}>
