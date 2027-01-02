@@ -122,7 +122,139 @@ function CODE_STYLE() {
   };
 }
 
-/** One Markdown block: a heading, a line, a list item, a quote, code or a rule. */
+/** Approximate visual units for a cell so CJK and Latin columns size cleanly. */
+function cellDisplayUnits(text: string): number {
+  let maxUnits = 0;
+  for (const line of text.split("\n")) {
+    let units = 0;
+    for (const ch of line) {
+      const cp = ch.codePointAt(0) ?? 0;
+      units += cp > 0x2e7f ? 1.85 : 1;
+    }
+    if (units > maxUnits) maxUnits = units;
+  }
+  return maxUnits;
+}
+
+/** A Markdown table: deterministic aligned columns inside a horizontal scroll container. */
+function TableBlock(props: { block: () => Extract<Block, { kind: "table" }> }) {
+  const widths = () => {
+    const b = props.block();
+    const unitPx = chatFs(13) * 0.58;
+    const padPx = 22;
+    const minPx = 64;
+    const maxPx = 280;
+    return b.headers.map((header, col) => {
+      let units = cellDisplayUnits(header);
+      for (const row of b.rows) {
+        const cellUnits = cellDisplayUnits(row[col] ?? "");
+        if (cellUnits > units) units = cellUnits;
+      }
+      return Math.round(Math.max(minPx, Math.min(maxPx, units * unitPx + padPx)));
+    });
+  };
+  const totalWidth = () => widths().reduce((sum, w) => sum + w, 0);
+
+  return (
+    <View
+      style={{
+        marginVertical: 2,
+        borderRadius: M.controlRadius,
+        borderWidth: 1,
+        borderColor: T.border,
+        backgroundColor: T.island,
+        overflow: "hidden",
+      }}
+    >
+      <Scroll horizontal style={{ width: "100%" }}>
+        <View style={{ minWidth: "100%", width: totalWidth() }}>
+          <View
+            style={{
+              flexDirection: "row",
+              backgroundColor: T.elev,
+              borderBottomWidth: 1,
+              borderBottomColor: T.borderStrong,
+            }}
+          >
+            <Each of={props.block().headers} key="index">
+              {(header, col) => (
+                <View
+                  style={{
+                    flexGrow: widths()[col()] ?? 80,
+                    flexShrink: 0,
+                    flexBasis: widths()[col()] ?? 80,
+                    minWidth: widths()[col()] ?? 80,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRightWidth: col() < props.block().headers.length - 1 ? 1 : 0,
+                    borderRightColor: T.border,
+                    overflow: "hidden",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: T.fgStrong,
+                      fontSize: chatFs(12),
+                      fontWeight: "600",
+                      lineHeight: chatFs(18),
+                      fontFamily: chatFontStack(),
+                      textAlign: props.block().align[col()] ?? "left",
+                    }}
+                  >
+                    {header() || " "}
+                  </Text>
+                </View>
+              )}
+            </Each>
+          </View>
+          <Each of={props.block().rows} key="index">
+            {(row, rowIndex) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  borderBottomWidth: rowIndex() < props.block().rows.length - 1 ? 1 : 0,
+                  borderBottomColor: T.border,
+                }}
+              >
+                <Each of={row()} key="index">
+                  {(cell, col) => (
+                    <View
+                      style={{
+                        flexGrow: widths()[col()] ?? 80,
+                        flexShrink: 0,
+                        flexBasis: widths()[col()] ?? 80,
+                        minWidth: widths()[col()] ?? 80,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRightWidth: col() < props.block().headers.length - 1 ? 1 : 0,
+                        borderRightColor: T.border,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: T.fg,
+                          fontSize: chatFs(13),
+                          lineHeight: chatFs(19),
+                          fontFamily: chatFontStack(),
+                          textAlign: props.block().align[col()] ?? "left",
+                        }}
+                      >
+                        {cell() || " "}
+                      </Text>
+                    </View>
+                  )}
+                </Each>
+              </View>
+            )}
+          </Each>
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
+/** One Markdown block: a heading, a line, a list item, a quote, code, a table or a rule. */
 function BlockView(props: { block: () => Block }) {
   const block = () => props.block();
   return (
@@ -192,6 +324,9 @@ function BlockView(props: { block: () => Block }) {
             onPress={() => copy((block() as Extract<Block, { kind: "code" }>).text)}
           />
         </View>
+      </If>
+      <If when={block().kind === "table"}>
+        <TableBlock block={() => block() as Extract<Block, { kind: "table" }>} />
       </If>
       <If when={block().kind === "hr"}>
         <View style={{ height: 1, marginVertical: 4, backgroundColor: T.borderStrong }} />
